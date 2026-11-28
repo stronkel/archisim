@@ -25,8 +25,8 @@ pub struct UpdateState {
     asked: bool,
     /// Started on its own when opening: only a note if there is something.
     quiet: bool,
-    check: Option<Answer>,
-    found: Option<Release>,
+    pub(super) check: Option<Answer>,
+    pub(super) found: Option<Release>,
     error: Option<String>,
     download: Option<Arc<Mutex<Download>>>,
     /// The note of a new version, put away for this session.

@@ -1794,7 +1794,12 @@ impl ArchiSimApp {
                 self.file_name_stem(),
                 archisim_file::EXTENSION
             ));
-        if let Some(dir) = self.start_dir() {
+        // In the library's «Plantillas» folder, where the start screen
+        // finds them (W6).
+        let folder = crate::editor::library::library_dir().join("Plantillas");
+        if !cfg!(test) && std::fs::create_dir_all(&folder).is_ok() {
+            d = d.set_directory(folder);
+        } else if let Some(dir) = self.start_dir() {
             d = d.set_directory(dir);
         }
         let Some(path) = d.save_file() else {
@@ -2603,7 +2608,10 @@ impl ArchiSimApp {
             ViewMode::Drafting(d) => self.ed.model().draft_view(d).map_or(20.0, |v| v.scale),
             _ => self.plan_scale,
         });
-        if self.maquette {
+        if self.start.open {
+            // The start screen is a window of its own (W6).
+            self.start_page(ui);
+        } else if self.maquette {
             self.maquette_frame(ui);
         } else {
             crate::profile::time("ventana", || self.technical_frame(ui));
@@ -2796,7 +2804,6 @@ impl ArchiSimApp {
         self.price_pick_window(&ctx);
         self.symbol_pick_window(&ctx);
         self.missions_frame(&ctx);
-        self.start_screen(&ctx);
         self.sync_prefs(&ctx);
         self.thumbs.end_frame();
     }
@@ -3615,12 +3622,14 @@ mod framing_ui;
 mod ghost3d;
 mod glyphs;
 mod grips3d;
+mod guides;
 mod handles;
 mod hatch_ui;
 mod icons;
 mod keypad_ui;
 mod levels_ui;
 mod library_ui;
+mod logo;
 mod map_ui;
 mod maquette_ui;
 mod marking_ui;

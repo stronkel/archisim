@@ -29,14 +29,7 @@ impl ArchiSimApp {
             ui.set_min_height(36.0);
             // The mark of the application.
             let (r, _) = ui.allocate_exact_size(Vec2::new(26.0, 26.0), Sense::hover());
-            ui.painter()
-                .rect_filled(r, egui::CornerRadius::same(7), p.accent);
-            icons::paint(
-                ui.painter(),
-                r.shrink(5.0),
-                Icon::Wall,
-                egui::Color32::WHITE,
-            );
+            super::logo::paint(ui.painter(), r);
             ui.label(
                 egui::RichText::new("ArchiSim")
                     .font(strong_font(14.0))

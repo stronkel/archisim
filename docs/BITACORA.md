@@ -6,6 +6,17 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-11-28 (205) · v0.118: W6, identidad y arranque
+
+Rama `bloque/w6-arranque`, sobre la de W9 (PR #246). Sin cambios de formato ni de IFC.
+
+- **Hecho**:
+  - **Logo nuevo** (`scripts/make_icon.py`, `assets/icon.png` e `icon.ico`; el mismo dibujo en `app/logo.rs` para la barra superior y la pantalla de inicio): la sección de una casa bajo una cubierta a dos aguas, en blanco sobre un azul que aclara hacia arriba, con el muro de la derecha cortado en terracota y rayado (lo que hace el programa: construir, cortar y dibujar con sus capas) y el barrido de una puerta en el suelo.
+  - **Pantalla de inicio en su propia ventana** (`start_page` en lugar de la caja encima del programa): ocupa toda la ventana con una columna de secciones (`StartSection`): Inicio (cinco formas de empezar en tarjetas y los recientes con su planta), Plantillas (la de ArchiSim, las de la carpeta «Plantillas» de la biblioteca —donde «Guardar como plantilla…» guarda ahora por defecto— y cualquier otra), Aprender (las misiones y una tarjeta animada por herramienta), Familias (qué son las recetas y la Biblioteca), Preguntas frecuentes (`QUESTIONS`) y Novedades (las cuatro últimas versiones de `NOVEDADES.md`, con buscar versiones nuevas al abrir o ahora). El aviso de una versión nueva sale en la columna, delante; los avisos y la ventana de actualizar ya no quedan detrás.
+  - **Herramientas con más vida** (`app/guides.rs`: `GUIDES`, `Motion`, `card`, `animate`): Muro, Forjado, Puerta, Ventana, Cubierta, Escalera, Local, Cota, Pilar y Objeto llevan qué hace, qué sale y una animación corta que lo dibuja; salen al dejar el ratón sobre su ficha y en Aprender.
+- **Pendiente**: vídeos de verdad en lugar de animaciones dibujadas; la suscripción (no hay a qué suscribirse todavía: Novedades lleva el aviso de versiones); un editor de recetas de familia dentro del programa.
+- **Qué debe probar Antonio**: abre ArchiSim sin fichero: la pantalla de inicio llena la ventana; recorre sus seis secciones; en Aprender, mira las animaciones; dentro del programa, deja el ratón sobre la ficha Muro o Puerta; mira el icono nuevo en el escritorio y en la barra de tareas tras instalar.
+
 ## 2026-11-28 (204) · v0.117: W9, varios proyectos a la vez
 
 Antonio pidió unir la cola a `main` (hecho: #241–#245 y #240, v0.116) y seguir el orden de la tanda. Rama `bloque/w9-proyectos`. Sin cambios de formato ni de IFC.
