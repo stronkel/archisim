@@ -4,6 +4,55 @@ Lo que cambia en cada versión, en pocas líneas. ArchiSim enseña la parte de s
 
 Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): es la que busca la publicación.
 
+## 0.116.0
+
+- **Tramas con piezas teñidas**: como en ArchKit, algunas piedras, tablas, baldosas y ladrillos van un tono más oscuros, y el dibujo gana vida.
+- **Nueve tramas nuevas**: escama, octógono y taco, baldosa con puntos, ladrillo flamenco, ladrillo vertical, hormigón en sección, tapial, aislante en serpentina y celosía de rombos.
+- **Cinco estilos de presentación nuevos**: Editorial, Sol marengo, Terracota maximalista, Botánico y salvia y Cobalto y rosa.
+- **Pestañas de texto y capas a mano**: «Modelo · Proyecto» en el navegador y «Propiedades · Capas» bajo las herramientas, con las capas del dibujo, su ojo y su candado. Con varios elementos de valores distintos, el campo dice «Varios».
+- **Detalles numerados**: a 1:20 y 1:10, las secciones y sus vistas de detalle numeran cada material cortado y llevan su leyenda.
+- **Muebles con más vida**: dormitorios montados (cama, mesitas con lámpara y alfombra con flecos), sofás con sus cojines y botones de capitoné en planta, y alfombras con flecos.
+- **Sombra editorial bajo los muebles**: los estilos de ArchKit dibujan una sombra suave bajo sofás, mesas, camas y cocinas; cualquier estilo puede llevarla. El formato del fichero sube a la versión 126.
+- **Mini barra junto al dibujo**: medir, acotar, escribir, acercar, alejar y ajustar, a la derecha de la planta.
+- **La ventana de una pieza**: barras, cinta y columnas van de borde a borde, separadas por líneas finas, y el dibujo es el único recuadro redondeado.
+- **Paneles flotantes, a prueba**: Vista → «Paneles flotantes» lleva el dibujo a toda la ventana con los paneles flotando encima. Por defecto, los paneles siguen a los lados.
+- **Paneles más limpios**: títulos de grupo en versalitas, columnas que se pliegan con ‹ y ›, deslizadores con su casilla para la escala y el giro de las tramas, y un selector de tramas con buscador y familias.
+
+## 0.115.0
+
+- **La planta, bonita desde el principio**: un proyecto nuevo dibuja su planta con el estilo «Lápiz», con muros macizos en gris oscuro, líneas grises finas y rellenos muy claros, como una planta de presentación. **F7** o el botón «Presentada» de la barra inferior enseñan la planta técnica y vuelven.
+- **Árboles y camas con más vida**: los árboles de la plantilla salen con una copa dibujada hoja a hoja, con su borde de lóbulos, sus matas y sus trazos de hojas; las camas, con almohadas mullidas, edredón con su embozo y sus pliegues y una manta a los pies. Los árboles de la vegetación de la biblioteca (los del jardín y los que trae el entorno) estrenan el estilo «dibujada», con el mismo trazo cuidado.
+- **Árboles y plantas blancos** en la planta presentada: el estilo «Lápiz» pasa los colores a aguadas claras, así que la vegetación sale dibujada con sus líneas, sin manchas grises. El formato del fichero sube a la versión 122: los proyectos guardados con esta versión no se abren en las anteriores.
+- **Pavimentos colocados a mano**: con un local elegido, arrastra en planta el círculo para mover su trama, el punto naranja para girarla (se engancha a los muros y cada 15°) y la flecha para cambiar su tamaño. Los pavimentos empiezan en una esquina del local y lo acompañan al moverlo o girarlo; las tablas de la tarima se ven ya en la planta presentada. El formato del fichero sube a la versión 123.
+- **Trece tramas nuevas con trazo de dibujo**: tarima en espiga, parqué en damero, baldosa hexagonal, hidráulica, gres gran formato, azulejo metro, arena, césped dibujado, cubierta vegetal, ladrillo en hiladas, enlucido, lana mineral y tierra con piedras.
+- **Secciones y alzados con tramas**: el estilo «Lápiz con tramas» dibuja cada capa cortada, y cada fachada vista de frente, con la trama de su material (ladrillo, aislante, hormigón, tierra…). Cada material la elige en Tipos y materiales → «Trama en las secciones». El formato del fichero sube a la versión 124.
+- **Comedores y salones montados**: comedores de 4, 6 y 8 con sus sillas, mesas redondas con las sillas en corro y un conjunto de salón (sofá, alfombra, mesa de centro y butacas), en planta y en 3D.
+- **Pinos, coníferas, arbustos y palmeras** con el mismo trazo cuidado que los demás árboles.
+- **Cantos de forjado rematados**: en los proyectos nuevos, el revoco, la hoja exterior y el aislamiento de la fachada pasan por delante del canto de los forjados y de la solera, y la hoja interior se para en ellos, como se construye.
+- **Muros rematados**: los tipos de muro de la plantilla doblan sus revestimientos alrededor de los extremos libres, en lugar de enseñar todas las capas al final del muro.
+- **Muebles con mejor dibujo en planta**: sofás, butacas, camas, mesas con sus sillas, armarios, sanitarios, electrodomésticos, la cocina, estanterías, pianos, plantas de interior con sus hojas, el mobiliario de terraza, oficina, bares y tiendas, bancos y papeleras con esquinas redondeadas, cojines y almohadas, y rellenos de blanco que tapan el suelo. Las alfombras quedan debajo de los muebles. En los proyectos que ya tienes, cada familia se pone al día con su botón «Actualizar» de la ventana Biblioteca.
+- **Sofás y butacas limpios en alzados y secciones**: los cojines y las partes acolchadas se dibujan por su contorno y sus pliegues marcados, sin las decenas de líneas de sus caras redondeadas.
+- **Suelo según el local**: al nombrar un local, su pavimento sale solo en las plantas presentadas: tarima en dormitorios y estancias, baldosa en cocinas y baños, losas en terrazas, hormigón en garajes y trasteros. Si eliges otro a mano, se respeta.
+
+## 0.114.0
+
+- **Espacio invierte el muro** mientras lo dibujas: la cara exterior pasa al otro lado de la línea, para ese muro y los siguientes, hasta pulsar Espacio otra vez.
+- **Las puertas se eligen por su hoja**: un clic en la hoja o en el arco de apertura elige la puerta, sin coger el muro ni el local.
+- **Tiradores más grandes** en muros, puertas, ventanas y objetos, que se cogen desde más lejos.
+- **Ver antes de colocar**: el ascensor, los aparatos y las escaleras se ven bajo el cursor antes del clic, en planta y en 3D; en planta, lo que vas a poner lleva un velo azul transparente.
+- **Encajar el entorno con precisión**: al moverlo o girarlo, los clics se pegan a las esquinas y bordes de los edificios, calles y parcelas, y junto al cursor sale el ángulo.
+
+## 0.113.0
+
+- **La prueba de los 10 minutos** (bloque W0, `docs/WORKFEEL.md` §4) ya es una prueba automática: una vivienda de 90 m² con salón-cocina, dos dormitorios y baño, una puerta de entrada, tres de paso y cuatro ventanas, el forjado, los cuatro locales con nombre y una lámina A3 de presentación en PDF, dibujada con clics y teclas como lo haría una persona. Cuenta lo que cuesta cada paso (hoy, 90 acciones: 28 clics en el dibujo, 52 teclas y 10 clics en paneles) y avisa si una versión necesita más que la anterior.
+
+## 0.112.0
+
+- **Puntería al dibujar** (bloque W2a, `docs/WORKFEEL.md`):
+  - Los puntos (extremos, esquinas, puntos medios, intersecciones…) se cogen desde unos 18 píxeles, casi el doble que antes.
+  - El punto cogido se queda aunque la mano tiemble: solo se suelta al alejarse una vez y media esa distancia, o al acercarse claramente a otro.
+  - Junto al cursor aparece lo que vas a coger: Extremo, Esquina, Punto medio, Sobre la cara, Intersección, Perpendicular… Con el muro, además, «continúa el muro», «encuentro en T» o «Cerrar».
+  - La cadena de muros se cierra al volver cerca del primer punto, sin tener que acertar en él.
 
 ## 0.110.0
 

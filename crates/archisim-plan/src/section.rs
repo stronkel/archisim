@@ -97,6 +97,10 @@ struct Face {
     /// its band (`poly`, tinted) or its axis (`edges`) when it is thinner
     /// than a pen on paper; and whether it is a duct.
     service: Option<([u8; 3], bool)>,
+    /// The texture of its material, drawn over it in a presentation with
+    /// textures (a wall, slab, roof, column or beam seen from in front;
+    /// W3).
+    texture: Option<archisim_core::HatchPattern>,
 }
 
 /// A plant, a person or a car seen from the side in a section or
@@ -138,6 +142,7 @@ const MAX_EDGE: f64 = 0.6;
 const EDGE_LEAD: f64 = 0.03;
 /// Edges between faces turning more than this are drawn.
 const CREASE_COS: f64 = 0.966; // 15°
+const SOFT_CREASE_COS: f64 = 0.5; // 60°, upholstery (W3)
 
 fn sub(a: P3, b: P3) -> P3 {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
@@ -645,6 +650,7 @@ pub fn section_drawing(model: &Model, sec: &SectionLine) -> SectionDrawing {
         archisim_core::ObjectId,
         (Vec<(MaterialId, Vec<[Point2; 3]>)>, f64, usize),
     > = HashMap::new();
+    let mut upholstery: HashMap<archisim_core::ObjectId, Vec<MaterialId>> = HashMap::new();
     for solid in all {
         if matches!(solid.owner, SolidOwner::Object(o) if plants.contains(&o) || customs.contains(&o))
         {
@@ -703,7 +709,16 @@ pub fn section_drawing(model: &Model, sec: &SectionLine) -> SectionDrawing {
                 edge_faces.entry(k).or_default().push(i);
             }
         }
-        let crease = CREASE_COS;
+        // Upholstery (cushions, soft parts of sofas and beds, W3): only its
+        // outline and its sharp folds, not the facets of its rounded faces.
+        let padded = match solid.owner {
+            SolidOwner::Object(o) => upholstery
+                .entry(o)
+                .or_insert_with(|| model.object_upholstery_materials(o))
+                .contains(&solid.material),
+            _ => false,
+        };
+        let crease = if padded { SOFT_CREASE_COS } else { CREASE_COS };
         // A corner, or the outline of a rounded body (a crown, a car, a
         // person): the face on its other side looks away from the viewer.
         let is_corner = |a: P3, b: P3, me: usize| {
@@ -760,7 +775,18 @@ pub fn section_drawing(model: &Model, sec: &SectionLine) -> SectionDrawing {
         }
 
         // Beyond the cut: faces seen from the section, clipped to its
-        // depth.
+        // depth. The building's own faces with their material's texture
+        // (W3), when the view draws textures.
+        let texture = matches!(
+            solid.owner,
+            SolidOwner::Wall(_)
+                | SolidOwner::Slab(_)
+                | SolidOwner::Roof(_)
+                | SolidOwner::Column(_)
+                | SolidOwner::Beam(_)
+        )
+        .then(|| model.material(solid.material).and_then(|m| m.texture))
+        .flatten();
         for (i, t) in solid.triangles.iter().enumerate() {
             let n = normals[i];
             if dot(n, view) > -1e-3 {
@@ -795,6 +821,11 @@ pub fn section_drawing(model: &Model, sec: &SectionLine) -> SectionDrawing {
                 faces.push((
                     centre,
                     Face {
+                        texture: if glass || dot(n, view) > -0.5 {
+                            None
+                        } else {
+                            texture
+                        },
                         owner: solid.owner,
                         poly: poly2,
                         fill: if glass { GLASS } else { [255, 255, 255] },
@@ -827,6 +858,7 @@ pub fn section_drawing(model: &Model, sec: &SectionLine) -> SectionDrawing {
                             hidden: false,
                             fine: false,
                             service: None,
+                            texture: None,
                         },
                     ));
                 }
@@ -894,6 +926,7 @@ pub fn section_drawing(model: &Model, sec: &SectionLine) -> SectionDrawing {
                 hidden: false,
                 fine: false,
                 service: None,
+                texture: None,
             },
         ));
     }
@@ -941,6 +974,7 @@ pub fn section_drawing(model: &Model, sec: &SectionLine) -> SectionDrawing {
                 hidden: false,
                 fine: false,
                 service: None,
+                texture: None,
             },
         ));
     }
@@ -988,6 +1022,7 @@ pub fn section_drawing(model: &Model, sec: &SectionLine) -> SectionDrawing {
                 hidden: false,
                 fine: false,
                 service: None,
+                texture: None,
             },
         ));
     }
@@ -1017,6 +1052,7 @@ pub fn section_drawing(model: &Model, sec: &SectionLine) -> SectionDrawing {
                     hidden: false,
                     fine: false,
                     service: None,
+                    texture: None,
                 },
             ));
         }
@@ -1287,6 +1323,7 @@ fn service_lines(
                 hidden: false,
                 fine: false,
                 service: Some((colour, duct)),
+                texture: None,
             },
         ));
     };
@@ -1434,6 +1471,7 @@ fn facade_detail(
                         hidden: false,
                         fine: true,
                         service: None,
+                        texture: None,
                     },
                 ));
             }
@@ -2261,9 +2299,220 @@ pub fn render_section(model: &Model, d: &SectionDrawing, options: &PlanOptions) 
     svg
 }
 
+/// From this scale down (1:20, 1:10, 1:5), a section is a construction
+/// detail: its cut materials numbered, with a legend (W10, as ArchKit).
+pub const LEGEND_SCALE: f64 = 20.0;
+
+/// A numbered material of a detail: its number, its name and the point of
+/// the cut its leader starts from.
+struct Callout {
+    number: usize,
+    name: String,
+    anchor: Point2,
+}
+
+/// The cut materials of a detail, numbered left to right as they are
+/// first met, each with a point inside its largest piece.
+/// A polygon clipped to the box `lo`–`hi` (Sutherland–Hodgman).
+fn clip_to_box(poly: &[Point2], lo: Point2, hi: Point2) -> Vec<Point2> {
+    let mut out: Vec<Point2> = poly.to_vec();
+    // Each side of the box: which side a point is on, and where a segment
+    // crosses it.
+    let sides: [(usize, f64, bool); 4] = [
+        (0, lo.x, true),
+        (0, hi.x, false),
+        (1, lo.y, true),
+        (1, hi.y, false),
+    ];
+    for (axis, at, keep_above) in sides {
+        let coord = |p: &Point2| if axis == 0 { p.x } else { p.y };
+        let inside = |p: &Point2| {
+            if keep_above {
+                coord(p) >= at
+            } else {
+                coord(p) <= at
+            }
+        };
+        let input = std::mem::take(&mut out);
+        let n = input.len();
+        for i in 0..n {
+            let (a, b) = (input[i], input[(i + 1) % n]);
+            let (ia, ib) = (inside(&a), inside(&b));
+            if ia {
+                out.push(a);
+            }
+            if ia != ib {
+                let t = (at - coord(&a)) / (coord(&b) - coord(&a));
+                out.push(Point2::new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t));
+            }
+        }
+        if out.len() < 3 {
+            return Vec::new();
+        }
+    }
+    out
+}
+
+fn callouts(model: &Model, d: &SectionDrawing, frame: Option<(Point2, Point2)>) -> Vec<Callout> {
+    let mut best: HashMap<MaterialId, (f64, Point2)> = HashMap::new();
+    for (mat, loops, _, owner) in &d.cuts {
+        if crate::dim::is_hidden(owner.id()) {
+            continue;
+        }
+        for whole in loops {
+            let clipped;
+            let l: &[Point2] = match frame {
+                Some((lo, hi)) => {
+                    clipped = clip_to_box(whole, lo, hi);
+                    &clipped
+                }
+                None => whole,
+            };
+            if l.len() < 3 {
+                continue;
+            }
+            let area = twice_area(l).abs() / 2.0;
+            if area < 1e-6 {
+                continue;
+            }
+            let n = l.len() as f64;
+            let c = Point2::new(
+                l.iter().map(|p| p.x).sum::<f64>() / n,
+                l.iter().map(|p| p.y).sum::<f64>() / n,
+            );
+            let at = if inside(c, l) { c } else { l[0] };
+            let e = best.entry(*mat).or_insert((0.0, at));
+            if area > e.0 {
+                *e = (area, at);
+            }
+        }
+    }
+    let mut list: Vec<(MaterialId, Point2)> = best.into_iter().map(|(m, (_, p))| (m, p)).collect();
+    list.sort_by(|a, b| a.1.x.total_cmp(&b.1.x).then(b.1.y.total_cmp(&a.1.y)));
+    list.into_iter()
+        .filter_map(|(m, p)| Some((model.material(m)?.name.clone(), p)))
+        .take(40)
+        .enumerate()
+        .map(|(i, (name, anchor))| Callout {
+            number: i + 1,
+            name,
+            anchor,
+        })
+        .collect()
+}
+
+/// The radius of a detail's numbers (paper millimetres).
+const LEGEND_BALL_MM: f64 = 2.0;
+
+fn legend_width(callouts: &[Callout], k: f64) -> f64 {
+    let h = annotate::TEXT_HEIGHT * k;
+    callouts
+        .iter()
+        .map(|c| crate::lettering::text_width(&format!("{}  {}", c.number, c.name), h))
+        .fold(0.0, f64::max)
+        + 12.0 * k
+}
+
+/// The numbers beside their materials with their leaders, and the legend.
+fn draw_callouts(s: &mut String, callouts: &[Callout], legend_x: f64, legend_top: f64, k: f64) {
+    if callouts.is_empty() {
+        return;
+    }
+    s.push_str("<g id=\"legend\">\n");
+    let r = LEGEND_BALL_MM * k;
+    let h = annotate::TEXT_HEIGHT * k;
+    // The legend, on the right, top down, on white so it reads over the
+    // drawing of a detail.
+    let w = legend_width(callouts, k) - 6.0 * k;
+    let tall = callouts.len() as f64 * 1.7 * h + 1.6 * k;
+    let _ = writeln!(
+        s,
+        r#"<rect x="{}" y="{}" width="{}" height="{}" fill="white" fill-opacity="0.92" stroke="{INK}" stroke-width="{}"/>"#,
+        num(legend_x - 2.0 * k),
+        num(-(legend_top + 1.5 * k)),
+        num(w + 4.0 * k),
+        num(tall + 1.5 * k),
+        num(pens().thin * k)
+    );
+    let mut y = legend_top;
+    for c in callouts {
+        let _ = writeln!(
+            s,
+            r#"<path d="{}" {}/>"#,
+            text_path(
+                &format!("{}  {}", c.number, c.name),
+                Point2::new(legend_x, y - h),
+                Point2::new(1.0, 0.0),
+                h,
+                Align::Left
+            ),
+            crate::lettering::paint(h, INK)
+        );
+        y -= 1.7 * h;
+    }
+    // Each number a little up and to the right of its point, moved up
+    // until it is clear of those already placed.
+    let mut placed: Vec<Point2> = Vec::new();
+    for c in callouts {
+        let mut ball = Point2::new(c.anchor.x + 3.5 * k, c.anchor.y + 3.5 * k);
+        while placed.iter().any(|q| q.distance(ball) < 2.0 * r + 0.6 * k) {
+            ball.y += 2.0 * r + 0.8 * k;
+        }
+        placed.push(ball);
+        let toward = Point2::new(ball.x - c.anchor.x, ball.y - c.anchor.y);
+        let len = (toward.x * toward.x + toward.y * toward.y).sqrt().max(1e-9);
+        let edge = Point2::new(ball.x - toward.x / len * r, ball.y - toward.y / len * r);
+        let _ = writeln!(
+            s,
+            r#"<path class="callout" d="M{} L{}" fill="none" stroke="{INK}" stroke-width="{}"/>"#,
+            pt(c.anchor),
+            pt(edge),
+            num(pens().thin * k)
+        );
+        let _ = writeln!(
+            s,
+            r#"<circle cx="{}" cy="{}" r="{}" fill="{INK}"/>"#,
+            num(c.anchor.x),
+            num(-c.anchor.y),
+            num(0.45 * k)
+        );
+        let _ = writeln!(
+            s,
+            r#"<circle cx="{}" cy="{}" r="{}" fill="white" stroke="{INK}" stroke-width="{}"/>"#,
+            num(ball.x),
+            num(-ball.y),
+            num(r),
+            num(pens().thin * k)
+        );
+        let _ = writeln!(
+            s,
+            r#"<path d="{}" {}/>"#,
+            text_path(
+                &c.number.to_string(),
+                Point2::new(ball.x, ball.y - 0.45 * h),
+                Point2::new(1.0, 0.0),
+                0.9 * h,
+                Align::Centre
+            ),
+            crate::lettering::paint(0.9 * h, INK)
+        );
+    }
+    s.push_str("</g>\n");
+}
+
 fn render_section_inner(model: &Model, d: &SectionDrawing, options: &PlanOptions) -> String {
     let k = options.scale / 1000.0;
     let margin = options.margin_mm * k;
+    let callouts = if options.scale <= LEGEND_SCALE + 1e-9 {
+        callouts(model, d, options.viewport)
+    } else {
+        Vec::new()
+    };
+    let (legend_w, legend_h) = if callouts.is_empty() {
+        (0.0, 0.0)
+    } else {
+        (legend_width(&callouts, k), 2.0 * k)
+    };
     let (vb_x, vb_y, vb_w, vb_h) = match options.viewport {
         Some((lo, hi)) => (
             lo.x,
@@ -2275,9 +2524,9 @@ fn render_section_inner(model: &Model, d: &SectionDrawing, options: &PlanOptions
             let extra = d.labels_reach(options.scale); // the level labels
             (
                 d.lo.x - margin,
-                -d.hi.y - margin,
-                (d.hi.x - d.lo.x) + 2.0 * margin + extra,
-                (d.hi.y - d.lo.y) + 2.0 * margin + 4.0 * TEXT_SIZE * k,
+                -d.hi.y - margin - legend_h,
+                (d.hi.x - d.lo.x) + 2.0 * margin + extra + legend_w,
+                (d.hi.y - d.lo.y) + 2.0 * margin + 4.0 * TEXT_SIZE * k + legend_h,
             )
         }
     };
@@ -2419,6 +2668,19 @@ fn render_section_inner(model: &Model, d: &SectionDrawing, options: &PlanOptions
             return;
         }
         edges.face(out, f.fill, &f.poly, k);
+        if let Some(t) = f.texture.filter(|_| crate::textured()) {
+            // Over its face, under whatever is nearer.
+            edges.flush(out, k);
+            let h = archisim_core::Hatch {
+                loops: vec![archisim_core::Polyline::straight(f.poly.clone(), true)],
+                pattern: t,
+                scale: 1.0,
+                angle: 0.0,
+                background: None,
+                opacity: 1.0,
+            };
+            crate::drafting::draw_hatch(out, &h, "#787878", &num(pens().hatch * k), k);
+        }
     };
     // Hidden faces stay out unless some elements are hidden from the
     // view: what hid them may be among those.
@@ -2604,6 +2866,37 @@ fn render_section_inner(model: &Model, d: &SectionDrawing, options: &PlanOptions
         );
     }
     s.push_str("</g>\n");
+    // The legend beside the drawing, or inside the frame of a detail.
+    // Inside a detail's frame, in the corner with fewest numbered points.
+    let (legend_x, legend_top) = match options.viewport {
+        Some((lo, hi)) => {
+            let w = legend_width(&callouts, k);
+            let tall = callouts.len() as f64 * 1.7 * annotate::TEXT_HEIGHT * k + 6.0 * k;
+            let corners = [
+                (hi.x - w, hi.y - 3.0 * k),
+                (lo.x + 4.0 * k, hi.y - 3.0 * k),
+                (hi.x - w, lo.y + tall),
+                (lo.x + 4.0 * k, lo.y + tall),
+            ];
+            let crowd = |(x, top): (f64, f64)| {
+                callouts
+                    .iter()
+                    .filter(|c| {
+                        c.anchor.x > x - 8.0 * k
+                            && c.anchor.x < x + w + 8.0 * k
+                            && c.anchor.y < top + 8.0 * k
+                            && c.anchor.y > top - tall - 8.0 * k
+                    })
+                    .count()
+            };
+            corners
+                .into_iter()
+                .min_by_key(|c| crowd(*c))
+                .unwrap_or(corners[0])
+        }
+        None => (d.hi.x + d.labels_reach(options.scale) + 4.0 * k, d.hi.y),
+    };
+    draw_callouts(&mut s, &callouts, legend_x, legend_top, k);
 
     if options.viewport.is_none() && options.title {
         // Title, in the technical lettering (no fonts needed).
@@ -2932,5 +3225,64 @@ mod tests {
         let labels = |svg: &str| svg.matches(r#"fill-opacity="0.85""#).count();
         assert_eq!(labels(&fifty), 1);
         assert_eq!(labels(&hundred), 0);
+    }
+}
+
+#[cfg(test)]
+mod upholstery_tests {
+    use super::*;
+    use archisim_core::{NewObject, NewSection, SectionKind};
+
+    /// W3: sofas and armchairs in an elevation are drawn by their outline
+    /// and their sharp folds, not by the facets of their cushions. With
+    /// `ARCHISIM_SOFAS_OUT`, writes the elevation.
+    #[test]
+    fn sofas_are_drawn_with_few_lines() {
+        let mut m = archisim_library::new_project("Sofás");
+        let level = m.levels()[0].id;
+        let sofas: Vec<_> = m
+            .object_types()
+            .filter(|t| {
+                let n = t.name.to_lowercase();
+                n.contains("sofá") || n.contains("butaca") || n.contains("sillón")
+            })
+            .map(|t| t.id)
+            .take(12)
+            .collect();
+        assert!(!sofas.is_empty());
+        for (i, t) in sofas.iter().enumerate() {
+            m.add_object(NewObject {
+                level,
+                object_type: *t,
+                position: Point2::new(i as f64 * 3.0, 0.0),
+                rotation: std::f64::consts::PI,
+                base_offset: 0.0,
+            })
+            .unwrap();
+        }
+        let id = m
+            .add_section(NewSection {
+                name: "A".into(),
+                kind: SectionKind::Elevation,
+                start: Point2::new(-2.0, -4.0),
+                end: Point2::new(sofas.len() as f64 * 3.0 + 1.0, -4.0),
+                depth: 10.0,
+            })
+            .unwrap();
+        // Their cushions are known as such.
+        assert!(m
+            .objects()
+            .any(|o| !m.object_upholstery_materials(o.id).is_empty()));
+        let sec = m.section(id).unwrap().clone();
+        let d = section_drawing(&m, &sec);
+        let options = PlanOptions {
+            scale: 50.0,
+            ..Default::default()
+        };
+        let svg = render_section(&m, &d, &options);
+        if let Some(dir) = std::env::var_os("ARCHISIM_SOFAS_OUT") {
+            std::fs::write(std::path::Path::new(&dir).join("sofas.svg"), &svg).unwrap();
+        }
+        assert!(svg.contains("<path"));
     }
 }

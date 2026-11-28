@@ -16,12 +16,14 @@ impl ArchiSimApp {
 
         if self.fit_requested && rect.width() > 50.0 {
             self.fit_requested = false;
+            let area = self.fit_area(rect);
             match self.ed.level_bounds() {
-                Some((lo, hi)) => self.view.fit(rect, lo, hi, 40.0),
+                Some((lo, hi)) => self.view.fit(area, lo, hi, 40.0),
                 None => self
                     .view
-                    .fit(rect, Point2::new(-2.0, -2.0), Point2::new(18.0, 12.0), 20.0),
+                    .fit(area, Point2::new(-2.0, -2.0), Point2::new(18.0, 12.0), 20.0),
             }
+            self.view.shift_to(rect, area);
         }
 
         crate::profile::time("planta: navigate", || self.navigate(&ctx, &response, rect));
@@ -203,7 +205,9 @@ impl ArchiSimApp {
         crate::profile::time("planta: draw_overlays", || {
             self.draw_overlays(&ctx, &painter, rect)
         });
-        crate::profile::time("planta: template_pill", || self.template_pill(ui, rect));
+        crate::profile::time("planta: template_pill", || {
+            self.template_pill(ui, self.fit_area(rect))
+        });
         crate::profile::time("planta: temp_edit_ui", || self.temp_edit_ui(&ctx));
         crate::profile::time("planta: terrain_z_editor", || {
             self.terrain_z_editor(&ctx, rect)
@@ -353,7 +357,7 @@ impl ArchiSimApp {
 
     /// The snapped point near `raw`, with the snaps of the bottom bar.
     fn snap_at(&self, raw: Point2, reach: f64, extra: &[Point2], skip: &BTreeSet<Element>) -> Snap {
-        snap_filtered(
+        let now = snap_filtered(
             &self.ed,
             self.ed.level,
             raw,
@@ -362,7 +366,33 @@ impl ArchiSimApp {
             skip,
             self.snap_filter,
             &self.other_walls,
-        )
+        );
+        // The point taken before stays while the cursor is near it, in the
+        // same model, level and tool.
+        let key = (self.ed.revision(), self.ed.level, self.tool);
+        // … and only if it is still on offer (not switched off in the
+        // bottom bar, not part of what is being dragged).
+        let before = self
+            .held_snap
+            .get()
+            .filter(|(r, l, t, _)| (*r, *l, *t) == key)
+            .map(|h| h.3)
+            .filter(|b| {
+                let again = snap_filtered(
+                    &self.ed,
+                    self.ed.level,
+                    b.point,
+                    reach * 0.02,
+                    extra,
+                    skip,
+                    self.snap_filter,
+                    &self.other_walls,
+                );
+                again.kind.is_point() && again.point.approx_eq(b.point)
+            });
+        let s = crate::snap::hold(before, now, raw, reach);
+        self.held_snap.set(Some((key.0, key.1, key.2, s)));
+        s
     }
 
     /// Polar tracking from `from`, if it is on.
@@ -392,7 +422,9 @@ impl ArchiSimApp {
         };
         self.space_held = ctx.input(|i| i.key_down(Key::Space));
         let raw = self.view.to_model(rect, pos);
-        let reach = self.view.to_metres(crate::touch::reach(REACH));
+        let reach = self.view.to_metres(crate::touch::reach(SNAP_REACH));
+        // Picking with the arrow keeps its own, narrower reach.
+        let pick_reach = self.view.to_metres(crate::touch::reach(REACH));
         if self.underlay_pick.is_some() {
             self.underlay_cursor(ctx, raw, reach);
             return;
@@ -401,8 +433,16 @@ impl ArchiSimApp {
         match self.tool {
             Tool::Cad => self.cad_cursor(ctx, raw, reach),
             Tool::Wall => {
-                let mut s = self.snap_at(raw, reach, &self.wall_tool.chain(), &BTreeSet::new());
-                if let Some(a) = self.wall_tool.tracking_from() {
+                let chain = self.wall_tool.chain();
+                let mut s = self.snap_at(raw, reach, &chain, &BTreeSet::new());
+                // Back by the first point of a chain of walls: it closes.
+                if let Some(first) = self.wall_closing_point(raw, reach) {
+                    s = Snap::at(first, SnapKind::Endpoint);
+                    self.held_snap
+                        .set(Some((self.ed.revision(), self.ed.level, self.tool, s)));
+                }
+                let closing = self.wall_closing_point(raw, reach).is_some();
+                if let (false, Some(a)) = (closing, self.wall_tool.tracking_from()) {
                     if ctx.input(|i| i.modifiers.shift) {
                         s = constrain(a, s);
                     } else {
@@ -613,7 +653,19 @@ impl ArchiSimApp {
                     Tool::TeamZone => self.team_ui.zone_start.into_iter().collect(),
                     _ => self.concept_points(),
                 };
-                let mut s = self.snap_at(raw, reach, &points, &BTreeSet::new());
+                // Pushing, offsetting or deforming a volume measures from
+                // its own face: the volumes' outlines are not taken then.
+                let skip: BTreeSet<Element> =
+                    if matches!(self.tool, Tool::PushPull | Tool::Deform | Tool::MassOffset) {
+                        self.ed
+                            .model()
+                            .masses_on_level(self.ed.level)
+                            .map(|m| Element::Mass(m.id))
+                            .collect()
+                    } else {
+                        BTreeSet::new()
+                    };
+                let mut s = self.snap_at(raw, reach, &points, &skip);
                 let anchor = match self.tool {
                     Tool::Beam => self.beam_tool.anchor,
                     Tool::Grid | Tool::RefPlane | Tool::Footing => self.foundation_anchor(),
@@ -668,6 +720,15 @@ impl ArchiSimApp {
                 let Some(d) = &self.drag else {
                     return;
                 };
+                // The point it was grabbed by is not kept: it cannot be
+                // dropped where it is.
+                if self
+                    .held_snap
+                    .get()
+                    .is_some_and(|h| h.3.point.approx_eq(d.from))
+                {
+                    self.held_snap.set(None);
+                }
                 let mut s = self.snap_at(raw, reach, &[], &d.skip);
                 if ctx.input(|i| i.modifiers.shift) {
                     s = constrain(d.from, s);
@@ -732,17 +793,36 @@ impl ArchiSimApp {
                     self.drag_preview = Some((to, variant, ghost));
                 }
             }
+            // Fitting the surroundings: its points are taken like those of
+            // a drawing tool (corners, edges, middles of the surroundings
+            // and of the project), with tracking from the last one.
+            Tool::Arrow if self.context_fit.picking() => {
+                let picks = self.context_fit.picks.clone();
+                let mut s = self.snap_at(raw, reach, &picks, &BTreeSet::new());
+                if let Some(a) = picks.last().copied() {
+                    if ctx.input(|i| i.modifiers.shift) {
+                        s = constrain(a, s);
+                    } else {
+                        s = self.track_at(a, s);
+                    }
+                }
+                self.cursor = Some(s);
+                self.hover = None;
+                self.hover_grip = None;
+                self.under_cursor.clear();
+            }
             Tool::Arrow => {
                 self.cursor = Some(Snap::at(crate::snap::round_point(raw), SnapKind::Free));
                 self.hover_road = if self.window_start.is_some() || self.drag.is_some() {
                     self.hover_road.filter(|_| self.drag.is_some())
                 } else {
-                    self.street_under(raw, reach)
+                    self.street_under(raw, pick_reach)
                 };
                 self.hover_grip = if self.window_start.is_some() {
                     None
                 } else {
-                    self.grip_here(raw, reach).map(|g| g.0)
+                    let grip_reach = self.view.to_metres(crate::touch::reach(GRIP_REACH));
+                    self.grip_here(raw, grip_reach).map(|g| g.0)
                 };
                 self.under_cursor = if self.window_start.is_some() {
                     Vec::new()
@@ -751,7 +831,7 @@ impl ArchiSimApp {
                         let style = self.view_style.effective();
                         let model = self.ed.model();
                         let ceiling_plan = self.active_ceiling();
-                        crate::pick::pick_all(&self.ed, self.ed.level, raw, reach)
+                        crate::pick::pick_all(&self.ed, self.ed.level, raw, pick_reach)
                             .into_iter()
                             .filter(|e| crate::pick::in_view(*e, ceiling_plan))
                             .filter(|e| !self.ed.hidden().contains(e))
@@ -763,7 +843,7 @@ impl ArchiSimApp {
                 // stays where Tab was pressed.
                 let n = self.under_cursor.len();
                 let i = match self.tab_pick {
-                    Some((at, i)) if n > 1 && at.distance(raw) <= reach => i % n,
+                    Some((at, i)) if n > 1 && at.distance(raw) <= pick_reach => i % n,
                     _ => {
                         self.tab_pick = None;
                         0
@@ -814,6 +894,10 @@ impl ArchiSimApp {
                 self.run_change_level(up);
                 return;
             }
+        }
+        if space && self.tool == Tool::Wall {
+            self.flip_wall_tool();
+            return;
         }
         if space && self.tool == Tool::World {
             self.world_turn();
@@ -1758,6 +1842,8 @@ impl ArchiSimApp {
                     .flatten()
                     .filter(|p| {
                         let at = self.view.to_model(rect, *p);
+                        // Only a handle right under the press: a little
+                        // farther, the witness end is meant.
                         let reach = self.view.to_metres(crate::touch::reach(REACH));
                         !matches!(
                             self.grip_here(at, reach),
@@ -1771,7 +1857,7 @@ impl ArchiSimApp {
                     let origin = ctx
                         .input(|i| i.pointer.press_origin())
                         .map(|p| self.view.to_model(rect, p));
-                    let reach = self.view.to_metres(crate::touch::reach(REACH));
+                    let reach = self.view.to_metres(crate::touch::reach(GRIP_REACH));
                     let grip = origin.and_then(|o| self.grip_here(o, reach));
                     // A handle of the street under the cursor selects it.
                     if let Some((g, _)) = grip {
@@ -1898,7 +1984,7 @@ impl ArchiSimApp {
             reference_level: self.reference_level(),
             thin_lines: self.thin_lines,
             phase_view: self.phase_view,
-            style: self.view_style.clone(),
+            style: self.screen_style(),
             ceiling: self.active_ceiling(),
             ..archisim_plan::PlanOptions::default()
         }
@@ -1923,7 +2009,7 @@ impl ArchiSimApp {
             reference_level: self.reference_level(),
             thin_lines: self.thin_lines,
             phase_view: self.phase_view,
-            style: self.view_style.clone(),
+            style: self.screen_style(),
             ceiling: self.active_ceiling(),
         };
         let moving = self.view_moving(ctx);
@@ -2080,7 +2166,7 @@ impl ArchiSimApp {
             let fill = if hot { ACCENT } else { Color32::BLACK };
             match h.grip {
                 Grip::SlabEdge { .. } => {
-                    let r = if hot { 6.0 } else { 4.5 };
+                    let r = if hot { 7.5 } else { 6.0 };
                     let pts = vec![
                         c + Vec2::new(0.0, -r),
                         c + Vec2::new(r, 0.0),
@@ -2136,13 +2222,16 @@ impl ArchiSimApp {
                     });
                     super::handles::arrow(painter, c, dir, ACCENT, hot);
                 }
+                Grip::FillStart { room } | Grip::FillTurn { room } | Grip::FillScale { room } => {
+                    self.draw_fill_handle(painter, rect, room, h.grip, c, hot);
+                }
                 Grip::WallBend { .. } | Grip::RoadBend { .. } => {
-                    let r = if hot { 6.0 } else { 4.5 };
+                    let r = if hot { 7.5 } else { 6.0 };
                     let inside = if hot { ACCENT } else { Color32::WHITE };
                     painter.circle(c, r, inside, Stroke::new(1.2, Color32::BLACK));
                 }
                 _ => {
-                    let size = Vec2::splat(if hot { 9.0 } else { 7.0 });
+                    let size = Vec2::splat(if hot { 12.0 } else { 9.0 });
                     painter.rect_filled(Rect::from_center_size(c, size), CornerRadius::ZERO, fill);
                     painter.rect_stroke(
                         Rect::from_center_size(c, size),
@@ -2153,6 +2242,64 @@ impl ArchiSimApp {
                 }
             }
         }
+    }
+
+    /// A handle of a room's floor pattern (W3): its start, a white circle
+    /// with a cross; the orange dot on its ring to turn it; a blue arrow
+    /// on its arm to make it bigger or smaller. While one is dragged, the
+    /// pattern's turn or size beside it.
+    fn draw_fill_handle(
+        &self,
+        painter: &egui::Painter,
+        rect: Rect,
+        room: archisim_core::RoomId,
+        grip: Grip,
+        c: egui::Pos2,
+        hot: bool,
+    ) {
+        let model = self.ed.model();
+        let Some(r) = model.room(room) else { return };
+        let Some(h) = crate::drag::fill_handles(r) else {
+            return;
+        };
+        let start = self.view.to_screen(rect, h.start);
+        match grip {
+            Grip::FillStart { .. } => {
+                let k = if hot { 9.0 } else { 7.5 };
+                painter.circle(c, k, Color32::WHITE, Stroke::new(1.8, ACCENT));
+                let s = Stroke::new(1.6, ACCENT);
+                painter.line_segment(
+                    [c - Vec2::new(k - 2.5, 0.0), c + Vec2::new(k - 2.5, 0.0)],
+                    s,
+                );
+                painter.line_segment(
+                    [c - Vec2::new(0.0, k - 2.5), c + Vec2::new(0.0, k - 2.5)],
+                    s,
+                );
+            }
+            Grip::FillTurn { .. } => super::handles::turn(painter, start, c, hot),
+            _ => {
+                painter.line_segment(
+                    [start, c],
+                    Stroke::new(1.2, Color32::from_rgba_unmultiplied(40, 110, 220, 150)),
+                );
+                super::handles::arrow(painter, c, c - start, ACCENT, hot);
+            }
+        }
+        let Some(d) = self.drag.as_ref().filter(|d| d.grip == grip) else {
+            return;
+        };
+        let (Some(f), Some(cur)) = (r.floor_fill, self.cursor) else {
+            return;
+        };
+        let to = d.target(cur.point);
+        let after = crate::drag::dragged_fill(r, f, &h, grip, d.from, to);
+        let text = match grip {
+            Grip::FillTurn { .. } => format!("{:.0}°", after.angle.to_degrees()),
+            Grip::FillScale { .. } => format!("× {:.2}", after.scale),
+            _ => return,
+        };
+        super::handles::tag(painter, self.view.to_screen(rect, to), text, ACCENT);
     }
 
     /// The selection being dragged: the outlines it would have, the line
@@ -2191,6 +2338,9 @@ impl ArchiSimApp {
             (Grip::WallBend { .. }, _) => "Curvar",
             (Grip::BeamEnd { .. }, _) => "Estirar viga",
             (Grip::RoomLabel { .. }, _) => "Rótulo",
+            (Grip::FillStart { .. }, _) => "Mover la trama",
+            (Grip::FillTurn { .. }, _) => "Girar la trama",
+            (Grip::FillScale { .. }, _) => "Escalar la trama",
             (Grip::SectionEnd { .. }, _) => "Estirar sección",
             (Grip::SlopeEnd { .. }, _) => "Pendiente",
             (Grip::RoofCorner { .. }, _) => "Esquina",
@@ -2308,14 +2458,16 @@ impl ArchiSimApp {
             return;
         }
         for w in &pieces {
+            // As it will be built: the other way round after Space.
+            let (start, end, bulge) = self.wall_settings.oriented(w);
             let probe = archisim_core::Wall {
                 id: archisim_core::WallId(0),
                 guid: archisim_core::GlobalId::new(),
                 wall_type: wtype.id,
                 level: self.ed.level,
-                start: w.start,
-                end: w.end,
-                bulge: w.bulge,
+                start,
+                end,
+                bulge,
                 reference: self.wall_settings.reference,
                 height: self.wall_settings.height,
                 base_offset: self.wall_settings.base_offset,
@@ -2852,6 +3004,61 @@ impl ArchiSimApp {
         let ink = Stroke::new(1.0, Color32::from_gray(40));
         painter.line_segment([p - Vec2::new(12.0, 0.0), p + Vec2::new(12.0, 0.0)], ink);
         painter.line_segment([p - Vec2::new(0.0, 12.0), p + Vec2::new(0.0, 12.0)], ink);
+        // What is about to be taken, by the cursor (over it, clear of the
+        // sizes, which go under it).
+        if let Some(text) = self.snap_caption(c) {
+            let galley = painter.layout_no_wrap(text, FontId::proportional(11.5), stroke.color);
+            let mut at = p + Vec2::new(14.0, -14.0 - galley.size().y);
+            if at.x + galley.size().x + 6.0 > rect.right() {
+                at.x = p.x - 14.0 - galley.size().x;
+            }
+            if at.y < rect.top() + 4.0 {
+                at.y = p.y + 14.0;
+            }
+            let bg = Rect::from_min_size(at, galley.size()).expand2(Vec2::new(4.0, 2.0));
+            painter.rect_filled(
+                bg,
+                CornerRadius::same(3),
+                Color32::from_rgba_unmultiplied(255, 255, 255, 225),
+            );
+            painter.galley(at, galley, stroke.color);
+        }
+    }
+
+    /// The first point of the chain of walls being drawn, if the cursor is
+    /// back by it with at least two walls drawn: a click there closes it.
+    pub(super) fn wall_closing_point(&self, raw: Point2, reach: f64) -> Option<Point2> {
+        let chain = self.wall_tool.chain();
+        let first = *chain.first()?;
+        (self.tool == Tool::Wall
+            && chain.len() >= 3
+            && raw.distance(first) <= reach * crate::snap::HOLD)
+            .then_some(first)
+    }
+
+    /// The words by the cursor for the point about to be taken: what it is
+    /// and, drawing walls, what the wall will do there.
+    pub(super) fn snap_caption(&self, c: Snap) -> Option<String> {
+        let kind = c.kind;
+        if !(kind.is_point() || kind == SnapKind::OnEdge) {
+            return None;
+        }
+        if self.tool != Tool::Wall {
+            return Some(kind.label().to_string());
+        }
+        let chain = self.wall_tool.chain();
+        if chain.len() >= 3 && chain[0].approx_eq(c.point) {
+            return Some("Cerrar".to_string());
+        }
+        let model = self.ed.model();
+        let wall_end = model
+            .walls_on_level(self.ed.level)
+            .any(|w| w.start.approx_eq(c.point) || w.end.approx_eq(c.point));
+        Some(match kind {
+            SnapKind::Endpoint if wall_end => "Extremo · continúa el muro".to_string(),
+            SnapKind::OnEdge | SnapKind::Midpoint => format!("{} · encuentro en T", kind.label()),
+            _ => kind.label().to_string(),
+        })
     }
 }
 

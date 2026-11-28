@@ -178,6 +178,7 @@ impl ArchiSimApp {
                             background: Some([236, 220, 194]),
                             scale: 1.0,
                             angle: 0.0,
+                            origin: Some(crate::drag::fill_corner(&r)),
                         });
                     }
                 },
@@ -215,28 +216,46 @@ impl ArchiSimApp {
             row(
                 ui,
                 "Escala",
-                "Multiplica el tamaño de la trama",
-                |ui, _| {
-                    ui.add(
-                        egui::DragValue::new(&mut f.scale)
-                            .range(0.1..=20.0)
-                            .speed(0.05),
-                    );
+                "Multiplica el tamaño de la trama (también con la flecha en planta)",
+                |ui, w| {
+                    super::props::slider_value(ui, &mut f.scale, 0.25..=4.0, " ×", 2, w);
+                    f.scale = f.scale.clamp(0.1, 20.0);
                 },
             );
-            row(ui, "Giro (°)", "", |ui, _| {
-                let mut deg = f.angle.to_degrees();
-                if ui
-                    .add(
-                        egui::DragValue::new(&mut deg)
-                            .range(-360.0..=360.0)
-                            .speed(1.0),
-                    )
-                    .changed()
-                {
-                    f.angle = deg.to_radians();
-                }
-            });
+            row(
+                ui,
+                "Giro",
+                "Gira la trama (también con el punto naranja en planta)",
+                |ui, w| {
+                    let mut deg = f.angle.to_degrees();
+                    if super::props::slider_value(ui, &mut deg, -180.0..=180.0, "°", 0, w) {
+                        f.angle = deg.to_radians();
+                    }
+                },
+            );
+            row(
+                ui,
+                "Inicio",
+                "Donde empieza la trama, y sobre lo que gira y crece. En planta: arrastra el círculo para moverla, el punto naranja para girarla y la flecha para cambiar su tamaño",
+                |ui, _| {
+                    ui.horizontal(|ui| {
+                        if ui
+                            .button("En la esquina")
+                            .on_hover_text("La primera junta en la esquina de abajo a la izquierda")
+                            .clicked()
+                        {
+                            f.origin = Some(crate::drag::fill_corner(&r));
+                        }
+                        if ui
+                            .button("En el centro")
+                            .on_hover_text("La trama centrada en el local")
+                            .clicked()
+                        {
+                            f.origin = Some(archisim_core::label_center(&r.outline));
+                        }
+                    });
+                },
+            );
             new.floor_fill = Some(f);
         });
         let center = archisim_core::label_center(&r.outline);

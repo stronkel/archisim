@@ -201,6 +201,39 @@ fn furnish(h: &mut Harness) {
     h.click_at(p(3.0, 8.8));
 }
 
+/// W10: the drawing over the whole window, the bars and palettes floating
+/// on it. The view is fitted where the cards leave it free, a wall is drawn
+/// there as always, and the pointer over a card is not over the plan.
+#[test]
+fn floating_panels_leave_the_drawing_whole() {
+    let mut h = Harness::new(Editor::new_project());
+    h.app.prefs.floating_panels = true;
+    h.app.fit_requested = true;
+    for _ in 0..4 {
+        h.frame();
+    }
+    let free = h.app.free_area.expect("the cards leave a part free");
+    let canvas = h.app.canvas;
+    assert_eq!(canvas.width(), SCREEN.0, "the plan takes the whole window");
+    assert!(free.width() > 300.0 && free.height() > 200.0, "{free:?}");
+    assert!(free.min.x > canvas.min.x + 200.0 && free.max.x < canvas.max.x - 200.0);
+    // The model is framed in the free part.
+    let c = h.screen(p(5.0, 5.0));
+    assert!(free.contains(c), "{c:?} outside {free:?}");
+    draw_outline(&mut h);
+    assert_eq!(h.model().walls().count(), 4);
+    // Over the navigator, on the right, the plan has no cursor.
+    h.pos = Pos2::new(SCREEN.0 - 60.0, 500.0);
+    h.events.push(Event::PointerMoved(h.pos));
+    h.frame();
+    h.frame();
+    assert!(h.app.cursor.is_none(), "{:?}", h.app.cursor);
+    // Side by side again: nothing floats.
+    h.app.prefs.floating_panels = false;
+    h.frame();
+    assert!(h.app.free_area.is_none());
+}
+
 #[test]
 fn slab_door_and_window_tools() {
     let mut h = Harness::new(Editor::new_project());
@@ -848,7 +881,8 @@ fn moves_copies_and_stretches_with_the_mouse() {
     h.app.ed.selection = [Element::Slab(slab)].into_iter().collect();
     h.frame();
     h.set_modifiers(Modifiers::SHIFT);
-    press_and_move(&mut h, p(6.0, 0.0), p(6.0, -0.3));
+    // Clear of the south wall's points, which are taken from 18 points.
+    press_and_move(&mut h, p(6.0, 0.0), p(6.0, -0.8));
     assert!(matches!(
         h.app.drag.as_ref().map(|d| d.grip),
         Some(Grip::SlabEdge { .. })
@@ -3166,28 +3200,31 @@ fn intersection_priorities_window() {
     h.app.show_priorities = true;
     h.frame();
     assert!(h.app.show_priorities);
-    let ids: Vec<_> = h.model().materials().map(|m| m.id).take(2).collect();
+    // The template's façade layers that pass the slab edges come with a
+    // priority of their own (W3).
+    let count = |h: &Harness| {
+        h.model()
+            .materials()
+            .filter(|m| m.priority.is_some())
+            .count()
+    };
+    let before = count(&h);
+    let ids: Vec<_> = h
+        .model()
+        .materials()
+        .filter(|m| m.priority.is_none())
+        .map(|m| m.id)
+        .take(2)
+        .collect();
     for id in &ids {
         h.app.ed.set_material_priority(*id, Some(950)).unwrap();
     }
     h.frame();
-    assert_eq!(
-        h.model()
-            .materials()
-            .filter(|m| m.priority.is_some())
-            .count(),
-        2
-    );
+    assert_eq!(count(&h), before + 2);
     h.app.ed.reset_material_priorities().unwrap();
     assert!(h.model().materials().all(|m| m.priority.is_none()));
     h.app.ed.undo();
-    assert_eq!(
-        h.model()
-            .materials()
-            .filter(|m| m.priority.is_some())
-            .count(),
-        2
-    );
+    assert_eq!(count(&h), before + 2);
     h.frame();
 }
 
@@ -4693,6 +4730,12 @@ fn plots_and_roads_are_drawn() {
     // A mass on the plot: its figures use the plot's area; one that
     // reaches the boundary leaves the setback.
     h.key(Key::Escape);
+    // Closer, so the mass's corners, 1 m off the plot's edges, are not
+    // taken onto them.
+    let canvas = h.app.canvas;
+    h.app
+        .view
+        .fit_exact(canvas, p(0.0, 0.0), p(22.0, 12.0), 0.0);
     h.app.pick(Pick::Concept(ConceptPick::Mass));
     for c in [
         p(1.0, 1.0),
@@ -5752,6 +5795,7 @@ fn presentation_styles_and_floor_fills() {
         background: Some([210, 205, 195]),
         scale: 1.0,
         angle: 0.0,
+        origin: None,
     });
     h.app.ed.set_room(r, "Pavimento").unwrap();
     h.app.ed.selection = [Element::Room(room)].into_iter().collect();
@@ -13852,4 +13896,436 @@ fn a_plot_corner_is_dragged() {
     let o = &h.model().plot(plot).unwrap().outline;
     assert!(o[2].distance(p(25.0, 33.0)) < 0.6, "{o:?}");
     assert_eq!(o[0], p(0.0, 0.0));
+}
+
+/// The point under the cursor in screen points from `p`, along `dir`.
+fn off_by(h: &Harness, p: Point2, px: f64, dir: (f64, f64)) -> Point2 {
+    let m = h.app.view.to_metres(px as f32);
+    let l = (dir.0 * dir.0 + dir.1 * dir.1).sqrt();
+    p + Point2::new(dir.0 / l * m, dir.1 / l * m)
+}
+
+/// W2a: a corner is taken from 15 points away, and a tremble of 3 points
+/// does not make the taken point jump.
+#[test]
+fn points_are_taken_from_afar_and_kept() {
+    let mut h = Harness::new(Editor::new_project());
+    h.type_text("m");
+    assert_eq!(h.app.tool, Tool::Wall);
+    h.click_at(p(0.0, 0.0));
+    h.click_at(p(5.0, 0.0));
+    h.key(Key::Escape);
+    assert!(!h.app.wall_tool.is_drawing());
+    let ends: Vec<Point2> = h.model().walls().flat_map(|w| [w.start, w.end]).collect();
+    let end = ends
+        .into_iter()
+        .find(|e| e.distance(p(5.0, 0.0)) < 0.5)
+        .unwrap();
+    // 15 points up and to the right of the end: taken.
+    h.move_to(off_by(&h, end, 15.0, (1.0, 1.0)));
+    let taken = h.app.cursor.unwrap();
+    assert!(taken.kind.is_point(), "{:?}", taken.kind);
+    assert!(taken.point.distance(end) < 0.4, "{taken:?}");
+    // The label says what it is.
+    assert!(h.app.snap_caption(taken).is_some());
+    // Trembling 3 points either way: the same point.
+    let here = off_by(&h, end, 15.0, (1.0, 1.0));
+    for d in [
+        (1.0, 0.0),
+        (0.0, 1.0),
+        (-1.0, 0.0),
+        (0.0, -1.0),
+        (-1.0, -1.0),
+    ] {
+        h.move_to(off_by(&h, here, 3.0, d));
+        let now = h.app.cursor.unwrap();
+        assert!(
+            now.point.approx_eq(taken.point),
+            "{d:?}: {now:?} after {taken:?}"
+        );
+    }
+    // Far away it is let go.
+    h.move_to(off_by(&h, end, 80.0, (1.0, 1.0)));
+    assert!(!h.app.cursor.unwrap().point.approx_eq(taken.point));
+}
+
+/// W2a: walls chain by default, typed lengths go in while the mouse moves,
+/// and the chain closes back by its first point.
+#[test]
+fn chained_walls_close_by_their_first_point() {
+    let mut h = Harness::new(Editor::new_project());
+    h.type_text("m");
+    h.click_at(p(0.0, 0.0));
+    // A typed length, with no field to click: the wall goes towards the
+    // cursor.
+    h.move_to(p(3.0, 0.02));
+    h.type_text("6000");
+    h.key(Key::Enter);
+    h.click_at(p(6.0, 4.0));
+    h.click_at(p(0.0, 4.0));
+    assert_eq!(h.model().walls().count(), 3);
+    assert!(h.app.wall_tool.is_drawing());
+    let first = h
+        .model()
+        .walls()
+        .map(|w| w.start)
+        .find(|s| s.distance(p(0.0, 0.0)) < 1e-6);
+    assert!(first.is_some());
+    let lengths: Vec<f64> = h.model().walls().map(|w| w.start.distance(w.end)).collect();
+    assert!(
+        lengths.iter().any(|l| (l - 6.0).abs() < 1e-6),
+        "{lengths:?}"
+    );
+    // Back near the first point (15 points off): it says so and closes.
+    let near = off_by(&h, p(0.0, 0.0), 15.0, (-1.0, 1.0));
+    h.move_to(near);
+    let c = h.app.cursor.unwrap();
+    assert!(c.point.approx_eq(p(0.0, 0.0)), "{c:?}");
+    assert_eq!(h.app.snap_caption(c).as_deref(), Some("Cerrar"));
+    h.click_at(near);
+    assert_eq!(h.model().walls().count(), 4);
+    assert!(!h.app.wall_tool.is_drawing(), "closing ends the chain");
+    assert!(h.model().walls().any(|w| w.end.approx_eq(p(0.0, 0.0))));
+}
+
+/// W0, «la prueba de los 10 minutos» (`docs/WORKFEEL.md` §4): a house of
+/// 90 m² (living room with kitchen, two bedrooms, a bathroom) drawn the way
+/// a person would, with its doors and windows, its slab and named rooms,
+/// and an A3 presentation sheet in PDF. It counts what it takes: clicks on
+/// the drawing, keys, and clicks on panels and menus. The counts go to
+/// `diez-minutos.txt` in `ARCHISIM_TEST_OUT`, and the test fails if a
+/// version needs more than the last one written down here.
+#[test]
+fn ten_minute_house() {
+    #[derive(Default)]
+    struct Tally {
+        drawing: usize,
+        keys: usize,
+        panels: usize,
+        steps: Vec<(String, usize, usize, usize)>,
+    }
+    impl Tally {
+        fn click(&mut self, h: &mut Harness, at: Point2) {
+            h.click_at(at);
+            self.drawing += 1;
+        }
+        fn key(&mut self, h: &mut Harness, k: Key) {
+            h.key(k);
+            self.keys += 1;
+        }
+        fn type_text(&mut self, h: &mut Harness, t: &str) {
+            h.type_text(t);
+            self.keys += t.chars().count();
+        }
+        /// A step done by panels and menus: `n` clicks there.
+        fn panel(&mut self, n: usize) {
+            self.panels += n;
+        }
+        fn step(&mut self, name: &str) {
+            let before = self
+                .steps
+                .iter()
+                .fold((0, 0, 0), |a, s| (a.0 + s.1, a.1 + s.2, a.2 + s.3));
+            self.steps.push((
+                name.to_string(),
+                self.drawing - before.0,
+                self.keys - before.1,
+                self.panels - before.2,
+            ));
+        }
+        fn total(&self) -> usize {
+            self.drawing + self.keys + self.panels
+        }
+    }
+    let mut h = Harness::new(Editor::new_project());
+    let mut t = Tally::default();
+
+    // 1. Façades: a chain of four walls closed back on its first point.
+    t.type_text(&mut h, "m");
+    assert_eq!(h.app.tool, Tool::Wall);
+    for c in [p(0.0, 0.0), p(0.0, 9.0), p(10.0, 9.0), p(10.0, 0.0)] {
+        t.click(&mut h, c);
+    }
+    t.click(&mut h, p(0.05, 0.08));
+    assert!(!h.app.wall_tool.is_drawing(), "the outline closes");
+    t.step("Fachadas");
+
+    // 2. Partitions: the partition type from the tool's type list, then a
+    // wall across and two in the east part, from face to face.
+    let partition = h
+        .model()
+        .wall_types()
+        .find(|t| t.name.starts_with("Tabique"))
+        .unwrap()
+        .id;
+    h.app.wall_settings.wall_type = partition;
+    h.app.wall_settings.reference = ReferenceLine::Center;
+    t.panel(2);
+    t.click(&mut h, p(6.0, 0.29));
+    t.click(&mut h, p(6.0, 8.71));
+    t.key(&mut h, Key::Escape);
+    for y in [3.6, 5.4] {
+        t.click(&mut h, p(6.06, y));
+        t.click(&mut h, p(9.72, y));
+        t.key(&mut h, Key::Escape);
+    }
+    t.key(&mut h, Key::Escape);
+    assert_eq!(h.model().walls().count(), 7, "{:?}", h.app.message);
+    t.step("Tabiques");
+
+    // 3. The entrance door, three inner doors and four windows.
+    t.type_text(&mut h, "p");
+    assert_eq!(h.app.tool, Tool::Door);
+    t.click(&mut h, p(3.0, 0.4));
+    for y in [1.8, 4.5, 7.2] {
+        t.click(&mut h, p(5.85, y));
+    }
+    t.type_text(&mut h, "v");
+    assert_eq!(h.app.tool, Tool::Window);
+    for c in [p(3.0, 8.6), p(8.0, 8.6), p(8.0, 0.4), p(0.4, 4.5)] {
+        t.click(&mut h, c);
+    }
+    let m = h.model();
+    let (doors, windows): (Vec<_>, Vec<_>) = m
+        .openings()
+        .partition(|o| m.opening_type(o.opening_type).unwrap().is_door());
+    assert_eq!((doors.len(), windows.len()), (4, 4), "{:?}", h.app.message);
+    t.step("Puertas y ventanas");
+
+    // 4. The slab, by the four outer corners.
+    t.key(&mut h, Key::Escape);
+    t.type_text(&mut h, "f");
+    assert_eq!(h.app.tool, Tool::Slab);
+    for c in [p(0.0, 0.0), p(0.0, 9.0), p(10.0, 9.0), p(10.0, 0.0)] {
+        t.click(&mut h, c + Point2::new(0.03, -0.02));
+    }
+    t.click(&mut h, p(0.02, 0.01));
+    let area: f64 = h.model().slabs().map(|s| s.area()).sum();
+    assert!((area - 90.0).abs() < 1e-6, "{area}");
+    t.step("Forjado");
+
+    // 5. The rooms: a click inside each, its name typed in the tool's
+    // Name field before.
+    t.key(&mut h, Key::Escape);
+    t.type_text(&mut h, "z");
+    assert_eq!(h.app.tool, Tool::Zone);
+    let rooms = [
+        ("Salón-cocina", p(3.0, 4.5)),
+        ("Dormitorio 1", p(8.0, 7.2)),
+        ("Baño", p(8.0, 4.5)),
+        ("Dormitorio 2", p(8.0, 1.8)),
+    ];
+    for (name, at) in rooms {
+        h.app.room_settings.name = name.to_string();
+        t.panel(1);
+        t.keys += name.chars().count();
+        t.click(&mut h, at);
+    }
+    let m = h.model();
+    let named: Vec<(String, f64)> = m.rooms().map(|r| (r.name.clone(), r.area())).collect();
+    assert_eq!(named.len(), 4, "{named:?} {:?}", h.app.message);
+    for (name, _) in rooms {
+        assert!(named.iter().any(|(n, _)| n == name), "{name}: {named:?}");
+    }
+    let useful: f64 = named.iter().map(|(_, a)| a).sum();
+    assert!(useful > 75.0 && useful < 90.0, "{named:?}");
+    t.step("Locales");
+
+    // 6. An A3 presentation sheet (Entregar → Plano de presentación) and
+    // its PDF (Archivo → Exportar planos).
+    t.key(&mut h, Key::Escape);
+    h.app.new_presentation_sheet();
+    t.panel(2);
+    h.frame();
+    let sheet = h.model().sheets().last().unwrap().id;
+    let dir = match std::env::var_os("ARCHISIM_TEST_OUT") {
+        Some(d) => PathBuf::from(d),
+        None => std::env::temp_dir().join(format!("archisim-w0-{}", std::process::id())),
+    };
+    std::fs::create_dir_all(&dir).unwrap();
+    // The working plan as it is seen on screen (W3: presented by default).
+    let mut options = archisim_plan::PlanOptions {
+        scale: 50.0,
+        style: h.app.screen_style(),
+        ..Default::default()
+    };
+    options.style.template = None;
+    let svg = archisim_plan::render_plan(h.model(), h.app.ed.level, &options);
+    std::fs::write(dir.join("diez-minutos-planta.svg"), svg).unwrap();
+    let pdf = dir.join("diez-minutos.pdf");
+    h.app.ed.export_sheets(&pdf, &[sheet]).unwrap();
+    t.panel(2);
+    assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF"));
+    t.step("Lámina A3 en PDF");
+
+    // The count, step by step.
+    let mut report = String::from("Prueba de los 10 minutos (W0): vivienda de 90 m²\n\n");
+    report += "Paso                    Clics en el dibujo  Teclas  Clics en paneles\n";
+    for (name, d, k, p) in &t.steps {
+        report += &format!("{name:<24}{d:>18}{k:>8}{p:>18}\n");
+    }
+    report += &format!(
+        "{:<24}{:>18}{:>8}{:>18}\nTodo: {} acciones\n",
+        "Total",
+        t.drawing,
+        t.keys,
+        t.panels,
+        t.total()
+    );
+    std::fs::write(dir.join("diez-minutos.txt"), &report).unwrap();
+    eprintln!("{report}");
+    if std::env::var_os("ARCHISIM_TEST_OUT").is_none() {
+        std::fs::remove_dir_all(&dir).ok();
+    }
+    // Never more than the last version needed.
+    const LAST: usize = 90;
+    assert!(t.total() <= LAST, "{} acciones, antes {LAST}", t.total());
+}
+
+/// W2b: Space while drawing walls puts their exterior face on the other
+/// side of the line clicked (the walls go the other way round), for the
+/// wall being drawn and the next ones, until Space again.
+#[test]
+fn space_flips_the_walls_being_drawn() {
+    let mut h = Harness::new(Editor::new_project());
+    h.type_text("m");
+    assert_eq!(h.app.tool, Tool::Wall);
+    h.click_at(p(0.0, 0.0));
+    h.move_to(p(3.0, 0.0));
+    h.key(Key::Space);
+    assert!(h.app.wall_settings.flipped);
+    h.click_at(p(5.0, 0.0));
+    h.click_at(p(5.0, 4.0));
+    h.key(Key::Escape);
+    let walls: Vec<_> = h.model().walls().cloned().collect();
+    assert_eq!(walls.len(), 2);
+    // Drawn from (0, 0) to (5, 0), the wall runs back: its exterior face
+    // (on the left of start → end) is now on the right of the line drawn.
+    let first = walls
+        .iter()
+        .find(|w| {
+            w.start.approx_eq(p(5.0, 0.0)) || w.end.approx_eq(p(5.0, 0.0)) && w.start.y.abs() < 1e-9
+        })
+        .unwrap();
+    assert!(first.start.approx_eq(p(5.0, 0.0)), "{first:?}");
+    assert!(first.end.approx_eq(p(0.0, 0.0)), "{first:?}");
+    // Space again: the next walls as usual.
+    h.key(Key::Space);
+    assert!(!h.app.wall_settings.flipped);
+    h.click_at(p(0.0, 6.0));
+    h.click_at(p(4.0, 6.0));
+    h.key(Key::Escape);
+    assert!(h
+        .model()
+        .walls()
+        .any(|w| w.start.approx_eq(p(0.0, 6.0)) && w.end.approx_eq(p(4.0, 6.0))));
+}
+
+/// W2b: the handles of the selection are taken from farther than an
+/// element is picked (16 points against 10).
+#[test]
+fn handles_are_taken_from_farther() {
+    let mut h = Harness::new(Editor::new_project());
+    h.type_text("m");
+    h.click_at(p(0.0, 0.0));
+    h.click_at(p(5.0, 0.0));
+    h.key(Key::Escape);
+    h.key(Key::Escape);
+    let wall = h.model().walls().next().unwrap().clone();
+    h.app.ed.selection = [Element::Wall(wall.id)].into_iter().collect();
+    h.frame();
+    // 13 points away from the end: past the picking reach, within the
+    // handles'.
+    h.move_to(off_by(&h, wall.end, 13.0, (1.0, 0.0)));
+    assert!(h.app.hover_grip.is_some(), "no handle at 13 points");
+    h.move_to(off_by(&h, wall.end, 40.0, (1.0, 0.0)));
+    assert!(h.app.hover_grip.is_none());
+}
+
+/// W2b: a lift, a device and a ready-made stair are seen at the cursor
+/// before the click, in plan and in 3D.
+#[test]
+fn what_is_placed_is_seen_before_the_click() {
+    let mut h = Harness::new(Editor::new_project());
+    let canvas = h.app.canvas;
+    h.app
+        .view
+        .fit_exact(canvas, p(-2.0, -2.0), p(12.0, 10.0), 0.0);
+    h.app.pick(super::toolbox::Pick::Tool(Tool::Elevator));
+    h.move_to(p(4.0, 4.0));
+    h.frame();
+    assert!(super::ghost3d::ghost_triangles(&h.app) > 0, "no lift in 3D");
+    let (lo, hi) = super::ghost3d::plan_ghost_region(&h.app).expect("the lift's ghost");
+    assert!(lo.x < 4.0 && hi.x > 4.0 && lo.y < 4.0 && hi.y > 4.0);
+    assert!(super::ghost3d::plan_ghost_drawn(&h.app));
+    // Nothing placed yet.
+    assert_eq!(h.model().elevators().count(), 0);
+    h.key(Key::Escape);
+    h.app.pick(super::toolbox::Pick::Tool(Tool::Stair));
+    h.app.stair_settings.preset = archisim_core::StairPreset::Straight;
+    h.move_to(p(2.0, 2.0));
+    h.frame();
+    assert!(
+        super::ghost3d::ghost_triangles(&h.app) > 0,
+        "no stair in 3D"
+    );
+    assert!(super::ghost3d::plan_ghost_region(&h.app).is_some());
+    assert_eq!(h.model().stairs().count(), 0);
+}
+
+/// W2b: fitting the surroundings, the points are snapped like a drawing
+/// tool's: a corner of a building of the surroundings is taken from a few
+/// points away.
+#[test]
+fn fitting_the_surroundings_snaps_its_points() {
+    let mut h = Harness::new(Editor::new_project());
+    let canvas = h.app.canvas;
+    h.app
+        .view
+        .fit_exact(canvas, p(-10.0, -10.0), p(30.0, 30.0), 0.0);
+    let level = h.app.ed.level;
+    let r = h.app.ed.transact("Edificio del entorno", |m| {
+        m.add_env_building(archisim_core::NewEnvBuilding {
+            name: "Vecino".into(),
+            level,
+            outline: vec![p(5.0, 5.0), p(15.0, 5.0), p(15.0, 12.0), p(5.0, 12.0)],
+            style: archisim_core::BuildingStyle::ALL[0],
+            floors: None,
+            floor_height: None,
+            base_offset: 0.0,
+        })?;
+        Ok::<(), archisim_core::ModelError>(())
+    });
+    assert!(r.is_ok(), "{r:?}");
+    h.app.act(super::toolbox::Action::FitContext);
+    h.app.context_fit.mode = Some(super::context_fit_ui::FitMode::Turn);
+    h.frame();
+    h.move_to(off_by(&h, p(15.0, 5.0), 8.0, (1.0, -1.0)));
+    let c = h.app.cursor.unwrap();
+    assert!(c.kind.is_point(), "{c:?}");
+    assert!(c.point.approx_eq(p(15.0, 5.0)), "{c:?}");
+    assert!(h.app.snap_caption(c).is_some());
+}
+
+/// W3: a new project's plan is drawn presented from the start (the
+/// «Lápiz» style of the «Arquitectura» template), and F7 shows its
+/// technical drawing for the session without touching the view.
+#[test]
+fn a_new_plan_is_presented_and_f7_shows_it_technical() {
+    let mut h = Harness::new(Editor::new_project());
+    h.frame();
+    let id = h.app.view_style.presentation.expect("a presentation style");
+    let name = h
+        .model()
+        .presentation_style(id)
+        .map(|s| s.name.clone())
+        .unwrap_or_default();
+    assert_eq!(name, archisim_library::standards::WORKING_LOOK);
+    assert!(h.app.screen_style().presentation.is_some());
+    h.key(Key::F7);
+    assert!(h.app.technical_look);
+    assert!(h.app.screen_style().presentation.is_none());
+    assert_eq!(h.app.view_style.presentation, Some(id));
+    h.key(Key::F7);
+    assert!(h.app.screen_style().presentation.is_some());
 }

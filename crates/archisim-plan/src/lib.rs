@@ -229,6 +229,27 @@ thread_local! {
     static POCHE: std::cell::Cell<Option<[u8; 3]>> = const { std::cell::Cell::new(None) };
 }
 
+thread_local! {
+    /// Cuts drawn with the textures of their materials (a presentation
+    /// style «con tramas»).
+    static TEXTURED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn textured() -> bool {
+    TEXTURED.with(|t| t.get())
+}
+
+thread_local! {
+    /// A soft shadow under the furniture (a presentation style with
+    /// `object_shadows`).
+    static OBJECT_SHADOWS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// How far the furniture's shadow falls, down and to the right, in paper
+/// millimetres, and how dark it is.
+const OBJECT_SHADOW_MM: f64 = 1.1;
+const OBJECT_SHADOW_OPACITY: f64 = 0.16;
+
 fn poche() -> Option<[u8; 3]> {
     POCHE.with(|p| p.get())
 }
@@ -1342,6 +1363,21 @@ fn fill_cut(s: &mut String, mat: &archisim_core::Material, polygon: &[Point2], i
     if poche().is_some() {
         return;
     }
+    // In a presentation with textures, the material's texture over its
+    // fill (W3): brick in courses, wool, earth with its stones.
+    if let Some(t) = mat.texture.filter(|_| textured()) {
+        let h = archisim_core::Hatch {
+            loops: vec![archisim_core::Polyline::straight(polygon.to_vec(), true)],
+            pattern: t,
+            scale: 1.0,
+            angle: 0.0,
+            background: None,
+            opacity: 1.0,
+        };
+        let width = num(pens().hatch * k);
+        crate::drafting::draw_hatch(s, &h, "#707070", &width, k);
+        return;
+    }
     // Hatching is real geometry cut to the layer (not SVG patterns or clip
     // paths), so it prints identically everywhere, carries over to PDF/DXF
     // and draws fast on screen.
@@ -2419,7 +2455,28 @@ fn draw_objects(
     // to leave out at once what is far from the view without working out
     // its outline.
     let mut reach: std::collections::HashMap<archisim_core::ObjectTypeId, f64> = Default::default();
-    for o in model.objects_on_level(level) {
+    // Low things first (rugs, mats), so the furniture on them is drawn
+    // over them, its white fill hiding them (W3).
+    let mut objects: Vec<&archisim_core::Object> = model.objects_on_level(level).collect();
+    let mut tops: std::collections::HashMap<archisim_core::ObjectTypeId, f64> = Default::default();
+    let mut top = |o: &archisim_core::Object| {
+        o.base_offset
+            + *tops.entry(o.object_type).or_insert_with(|| {
+                model
+                    .object_type_box_3d(o.object_type)
+                    .map_or(1.0, |(_, hi)| hi[2])
+            })
+    };
+    let mut keyed: Vec<(f64, &archisim_core::Object)> =
+        objects.drain(..).map(|o| (top(o), o)).collect();
+    keyed.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let tops_of: std::collections::HashMap<archisim_core::ObjectId, f64> = keyed
+        .iter()
+        .map(|(t, o)| (o.id, *t - o.base_offset))
+        .collect();
+    let top_of = |o: &archisim_core::Object| tops_of.get(&o.id).copied().unwrap_or(1.0);
+    objects = keyed.into_iter().map(|(_, o)| o).collect();
+    for o in objects {
         let r = *reach.entry(o.object_type).or_insert_with(|| {
             model
                 .object_type_box(o.object_type)
@@ -2470,6 +2527,14 @@ fn draw_objects(
             model.object_plan_symbol(o.id, scale).map_err(|_| ())
         };
         overrides::open(s, category);
+        // The editorial shadow under the furniture (not under rugs and
+        // mats, which lie on the floor, nor under plants): each filled
+        // piece of its symbol, a little down and to the right.
+        let shadowed = presenting
+            && OBJECT_SHADOWS.with(|c| c.get())
+            && category == archisim_core::Category::Objects
+            && top_of(o) > 0.15;
+        let shadow_from = s.len();
         // In a presentation, a picture of its own, if it has one.
         let picture = model
             .object_type(o.object_type)
@@ -2487,6 +2552,7 @@ fn draw_objects(
             overrides::close(s);
             continue;
         }
+        let drawn_marks = marks.is_ok();
         dim::element(s, o.id.0, |s| match marks {
             Ok(marks) => draw_marks(s, model, marks, &|p| o.to_plan(p[0], p[1]), k),
             Err(()) => {
@@ -2498,9 +2564,54 @@ fn draw_objects(
                 );
             }
         });
+        if shadowed && drawn_marks {
+            let piece = s[shadow_from..].to_string();
+            let d = OBJECT_SHADOW_MM * k;
+            let shadow = format!(
+                "<g class=\"object-shadow\" transform=\"translate({},{})\" opacity=\"{OBJECT_SHADOW_OPACITY}\">\n{}</g>\n",
+                num(d),
+                num(d),
+                shadow_of(&piece)
+            );
+            s.insert_str(shadow_from, &shadow);
+        }
         overrides::close(s);
     }
     s.push_str("</g>\n");
+}
+
+/// The filled pieces of a drawn symbol as its shadow: every fill in the
+/// ink, no strokes (what is only lines casts none), no element ids.
+fn shadow_of(svg: &str) -> String {
+    let mut out = String::with_capacity(svg.len());
+    let mut rest = svg;
+    loop {
+        let fill = rest.find(" fill=\"");
+        let stroke = rest.find(" stroke=\"");
+        let id = rest.find(" data-id=\"");
+        let Some(at) = [fill, stroke, id].into_iter().flatten().min() else {
+            out.push_str(rest);
+            return out;
+        };
+        out.push_str(&rest[..at]);
+        let after = &rest[at..];
+        let name_end = after.find("=\"").map_or(after.len(), |i| i + 2);
+        let name = &after[..name_end];
+        let value_end = after[name_end..]
+            .find('"')
+            .map_or(after.len(), |i| name_end + i);
+        let value = &after[name_end..value_end];
+        if name == " fill=\"" {
+            if value == "none" {
+                out.push_str(" fill=\"none\"");
+            } else {
+                let _ = write!(out, " fill=\"{INK}\"");
+            }
+        } else if name == " stroke=\"" {
+            out.push_str(" stroke=\"none\"");
+        }
+        rest = &after[(value_end + 1).min(after.len())..];
+    }
 }
 
 /// An object's picture for presentation plans: in its type's plan box
@@ -2579,6 +2690,54 @@ fn draw_opening(s: &mut String, model: &Model, o: &OpeningGeometry, scale: f64, 
         // Zoomed far out: the gap in the wall says enough.
         return;
     }
+    if let Some((marks, world)) = opening_marks(model, o, scale) {
+        draw_marks(s, model, marks, &world, k);
+    }
+}
+
+/// The points of a door's or window's plan symbol at a scale, in plan:
+/// line ends, outline corners and points along its arcs (the swing of its
+/// leaves). Picking takes the door by them, not only by its hole.
+pub fn opening_symbol_points(model: &Model, o: &OpeningGeometry, scale: f64) -> Vec<Point2> {
+    let Some((marks, world)) = opening_marks(model, o, scale) else {
+        return Vec::new();
+    };
+    let mut v = Vec::new();
+    for mark in marks {
+        match mark {
+            Mark::Line { from, to, .. } => v.extend([world(from), world(to)]),
+            Mark::Polygon { points, .. } => v.extend(points.into_iter().map(&world)),
+            Mark::Arc {
+                center, from, to, ..
+            } => {
+                let r = (from[0] - center[0]).hypot(from[1] - center[1]);
+                let a0 = (from[1] - center[1]).atan2(from[0] - center[0]);
+                let a1 = (to[1] - center[1]).atan2(to[0] - center[0]);
+                let mut d = a1 - a0;
+                while d > std::f64::consts::PI {
+                    d -= std::f64::consts::TAU;
+                }
+                while d < -std::f64::consts::PI {
+                    d += std::f64::consts::TAU;
+                }
+                for i in 0..=8 {
+                    let a = a0 + d * f64::from(i) / 8.0;
+                    v.push(world([center[0] + r * a.cos(), center[1] + r * a.sin()]));
+                }
+            }
+        }
+    }
+    v
+}
+
+/// A door's or window's plan marks and the map from the family's axes to
+/// the plan.
+#[allow(clippy::type_complexity)]
+fn opening_marks<'a>(
+    model: &Model,
+    o: &'a OpeningGeometry,
+    scale: f64,
+) -> Option<(Vec<Mark>, impl Fn([f64; 2]) -> Point2 + 'a)> {
     let mid = (o.t0 + o.t1) / 2.0;
     let y_mid = (o.frame_exterior + o.frame_interior) / 2.0;
     // The normal `n` points to the exterior. Seen from the exterior, the
@@ -2589,18 +2748,18 @@ fn draw_opening(s: &mut String, model: &Model, o: &OpeningGeometry, scale: f64, 
         WallSide::Interior => (1.0, -1.0),
     };
     let family_y = |offset: f64| sy * (offset - y_mid);
-    let Ok(marks) = model.opening_plan_symbol(
-        o.opening,
-        scale,
-        family_y(o.exterior_offset),
-        family_y(o.interior_offset),
-    ) else {
-        // A family that fails to draw (it should not: its values were
-        // checked) leaves the opening empty rather than the plan.
-        return;
-    };
-    let world = |p: [f64; 2]| o.point(mid + sx * p[0], y_mid + sy * p[1]);
-    draw_marks(s, model, marks, &world, k);
+    // A family that fails to draw (it should not: its values were checked)
+    // leaves the opening empty rather than the plan.
+    let marks = model
+        .opening_plan_symbol(
+            o.opening,
+            scale,
+            family_y(o.exterior_offset),
+            family_y(o.interior_offset),
+        )
+        .ok()?;
+    let world = move |p: [f64; 2]| o.point(mid + sx * p[0], y_mid + sy * p[1]);
+    Some((marks, world))
 }
 
 /// The marks of a family's plan symbol, through `world` (family axes to
@@ -4021,5 +4180,75 @@ mod thin_tests {
             super::hairlines(svg, 0.005),
             r#"<path stroke-width="0.005"/><path d="M0 0" stroke-width="0.005" fill="none"/>"#
         );
+    }
+}
+
+#[cfg(test)]
+mod symbol_sheet_tests {
+    use super::*;
+    use archisim_core::NewObject;
+
+    /// The plan symbols of the starter furniture, one of each, in a grid
+    /// (W3, «símbolos»). With `ARCHISIM_SIMBOLOS_OUT`, writes the sheet
+    /// in the working look and in the technical one.
+    #[test]
+    fn a_sheet_of_furniture_symbols() {
+        let mut m = archisim_library::new_project("Símbolos");
+        let level = m.levels()[0].id;
+        // `ARCHISIM_SIMBOLOS_FAMILIAS`: only these families (by name,
+        // separated by commas).
+        let only: Vec<String> = std::env::var("ARCHISIM_SIMBOLOS_FAMILIAS")
+            .map(|v| v.split(',').map(|s| s.trim().to_string()).collect())
+            .unwrap_or_default();
+        let mut types: Vec<_> = m
+            .object_types()
+            .filter(|t| {
+                m.family(t.family).is_some_and(|f| {
+                    matches!(
+                        f.def().category.as_str(),
+                        "furniture" | "sanitary" | "kitchen" | "street" | "site"
+                    ) && (only.is_empty() || only.contains(&f.def().name))
+                })
+            })
+            .map(|t| (t.name.clone(), t.id))
+            .collect();
+        types.sort();
+        assert!(!types.is_empty());
+        let cols = 6;
+        for (i, (_, t)) in types.iter().enumerate() {
+            let (c, r) = ((i % cols) as f64, (i / cols) as f64);
+            m.add_object(NewObject {
+                level,
+                object_type: *t,
+                position: Point2::new(c * 4.0, -r * 4.0),
+                rotation: 0.0,
+                base_offset: 0.0,
+            })
+            .unwrap();
+        }
+        let Some(dir) = std::env::var_os("ARCHISIM_SIMBOLOS_OUT") else {
+            return;
+        };
+        let dir = std::path::PathBuf::from(dir);
+        let template = m
+            .view_templates()
+            .find(|t| t.name == "Arquitectura")
+            .unwrap()
+            .clone();
+        for (name, style) in [
+            ("lapiz", template.style.clone()),
+            ("tecnico", Default::default()),
+        ] {
+            let mut o = PlanOptions {
+                scale: 50.0,
+                style,
+                ..Default::default()
+            };
+            o.style.template = None;
+            let svg = render_plan(&m, level, &o);
+            std::fs::write(dir.join(format!("simbolos-{name}.svg")), svg).unwrap();
+        }
+        let names: Vec<String> = types.iter().map(|(n, _)| n.clone()).collect();
+        std::fs::write(dir.join("simbolos.txt"), names.join("\n")).unwrap();
     }
 }

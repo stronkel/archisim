@@ -63,6 +63,10 @@ pub struct WallSettings {
     pub top: TopChoice,
     /// Offset from the top level (negative: below it).
     pub top_offset: f64,
+    /// Space while drawing (Revit's): the walls go the other way round, so
+    /// their exterior face is on the other side of the line drawn. The
+    /// line clicked stays the wall's reference line.
+    pub flipped: bool,
 }
 
 /// The top constraint of the wall tool: a level relative to the one being
@@ -79,6 +83,16 @@ pub enum TopChoice {
 }
 
 impl WallSettings {
+    /// Start, end and bulge of a drawn piece as the wall gets them: the
+    /// other way round when the tool is flipped.
+    pub fn oriented(&self, w: &crate::wall_tool::Piece) -> (Point2, Point2, f64) {
+        if self.flipped {
+            (w.end, w.start, -w.bulge)
+        } else {
+            (w.start, w.end, w.bulge)
+        }
+    }
+
     /// The constraint a new wall on `level` gets.
     pub fn top_on(&self, model: &Model, level: LevelId) -> WallTop {
         let target = match self.top {
@@ -730,15 +744,16 @@ impl Editor {
             pieces
                 .iter()
                 .map(|w| {
+                    let (start, end, bulge) = s.oriented(w);
                     m.add_wall(NewWall {
                         wall_type: s.wall_type,
                         level,
-                        start: w.start,
-                        end: w.end,
+                        start,
+                        end,
                         reference: s.reference,
                         height: s.height,
                         base_offset: s.base_offset,
-                        bulge: w.bulge,
+                        bulge,
                         top,
                     })
                 })
@@ -1100,6 +1115,8 @@ impl Editor {
     }
 
     pub fn set_room(&mut self, room: archisim_core::Room, label: &str) -> EditResult {
+        let old = self.model().room(room.id).cloned();
+        let room = with_auto_floor(old.as_ref(), room);
         self.transact(label, |m| m.set_room(room))
     }
 
@@ -1849,6 +1866,45 @@ pub(crate) fn remove_items(m: &mut Model, items: &[Element]) -> Result<(), Model
     Ok(())
 }
 
+/// A room's floor as presented, chosen by its name or use (W3): a new
+/// room gets the one of its name; renamed, it gets the one of its new
+/// name while it kept the one chosen for the old name (or none). A floor
+/// chosen by hand stays.
+pub fn with_auto_floor(
+    old: Option<&archisim_core::Room>,
+    mut room: archisim_core::Room,
+) -> archisim_core::Room {
+    // Laid from a corner of the room (the first joint of the tiles there).
+    let auto = |r: &archisim_core::Room| {
+        archisim_library::floor_fill_for(&r.name, &r.usage).map(|f| archisim_core::FloorFill {
+            origin: Some(crate::drag::fill_corner(r)),
+            ..f
+        })
+    };
+    let plain = |f: Option<archisim_core::FloorFill>| {
+        f.map(|f| archisim_core::FloorFill { origin: None, ..f })
+    };
+    match old {
+        None => {
+            if room.floor_fill.is_none() {
+                room.floor_fill = auto(&room);
+            }
+        }
+        Some(o) => {
+            let renamed = o.name != room.name || o.usage != room.usage;
+            let automatic = room.floor_fill.is_none() || plain(room.floor_fill) == plain(auto(o));
+            if renamed && automatic {
+                let kept = room.floor_fill.and_then(|f| f.origin);
+                room.floor_fill = auto(&room).map(|f| archisim_core::FloorFill {
+                    origin: kept.or(f.origin),
+                    ..f
+                });
+            }
+        }
+    }
+    room
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1881,6 +1937,7 @@ mod tests {
             base_offset: 0.0,
             top: TopChoice::NextLevel,
             top_offset: 0.0,
+            flipped: false,
         }
     }
 

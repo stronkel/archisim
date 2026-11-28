@@ -335,10 +335,54 @@ pub enum HatchPattern {
     Setts,
     /// Rubble walling roughly in courses.
     Rubble,
+    /// Boards laid in herringbone, at 45° to the pattern's axis.
+    WoodHerringbone,
+    /// Parquet in squares of three boards, turned square to square.
+    WoodBasket,
+    /// Hexagonal tiles.
+    HexTiles,
+    /// Encaustic tiles with a circle and four quarters, 20 × 20 cm.
+    HydraulicTiles,
+    /// Large porcelain tiles, 60 × 120 cm, staggered, a few with a vein.
+    LargeTiles,
+    /// Subway tiles, 7.5 × 15 cm, in running bond.
+    SubwayTiles,
+    /// Sand: grains thicker in drifts, with a few ripples.
+    Sand,
+    /// Grass drawn tuft by tuft.
+    GrassTufts,
+    /// Low planting: small leaves among dots.
+    GroundCover,
+    /// Brick in courses with its joints, drawn by hand (cuts).
+    BrickCourses,
+    /// Plaster or render: a fine stipple.
+    Plaster,
+    /// Mineral wool: short curled fibres every way.
+    MineralWool,
+    /// Earth: grains and small stones.
+    EarthStones,
+    /// Fish-scale tiles: half circles overlapping row on row.
+    FishScale,
+    /// Octagonal tiles with a small square tile at each corner.
+    OctagonTaco,
+    /// Square tiles with a dot in the middle and at the corners.
+    DotTiles,
+    /// Flemish bond: stretchers and headers in every course.
+    FlemishBond,
+    /// Bricks on end, shifted half a brick column to column.
+    StackBrick,
+    /// Concrete cut: aggregate, specks and faint diagonals.
+    ConcreteSection,
+    /// Rammed earth: its layers, broken strata between them.
+    RammedEarth,
+    /// Insulation drawn as the classic looping line.
+    WoolCurve,
+    /// A diagonal lattice with a dot at each crossing.
+    Rhombs,
 }
 
 impl HatchPattern {
-    pub const ALL: [HatchPattern; 50] = [
+    pub const ALL: [HatchPattern; 72] = [
         HatchPattern::Solid,
         HatchPattern::Lines,
         HatchPattern::Grid,
@@ -389,6 +433,28 @@ impl HatchPattern {
         HatchPattern::RockyPath,
         HatchPattern::Setts,
         HatchPattern::Rubble,
+        HatchPattern::WoodHerringbone,
+        HatchPattern::WoodBasket,
+        HatchPattern::HexTiles,
+        HatchPattern::HydraulicTiles,
+        HatchPattern::LargeTiles,
+        HatchPattern::SubwayTiles,
+        HatchPattern::Sand,
+        HatchPattern::GrassTufts,
+        HatchPattern::GroundCover,
+        HatchPattern::BrickCourses,
+        HatchPattern::Plaster,
+        HatchPattern::MineralWool,
+        HatchPattern::EarthStones,
+        HatchPattern::FishScale,
+        HatchPattern::OctagonTaco,
+        HatchPattern::DotTiles,
+        HatchPattern::FlemishBond,
+        HatchPattern::StackBrick,
+        HatchPattern::ConcreteSection,
+        HatchPattern::RammedEarth,
+        HatchPattern::WoolCurve,
+        HatchPattern::Rhombs,
     ];
 
     pub fn code(self) -> &'static str {
@@ -443,6 +509,28 @@ impl HatchPattern {
             HatchPattern::RockyPath => "rocky_path",
             HatchPattern::Setts => "setts",
             HatchPattern::Rubble => "rubble",
+            HatchPattern::WoodHerringbone => "wood_herringbone",
+            HatchPattern::WoodBasket => "wood_basket",
+            HatchPattern::HexTiles => "hex_tiles",
+            HatchPattern::HydraulicTiles => "hydraulic_tiles",
+            HatchPattern::LargeTiles => "large_tiles",
+            HatchPattern::SubwayTiles => "subway_tiles",
+            HatchPattern::Sand => "sand",
+            HatchPattern::GrassTufts => "grass_tufts",
+            HatchPattern::GroundCover => "ground_cover",
+            HatchPattern::BrickCourses => "brick_courses",
+            HatchPattern::Plaster => "plaster",
+            HatchPattern::MineralWool => "mineral_wool",
+            HatchPattern::EarthStones => "earth_stones",
+            HatchPattern::FishScale => "fish_scale",
+            HatchPattern::OctagonTaco => "octagon_taco",
+            HatchPattern::DotTiles => "dot_tiles",
+            HatchPattern::FlemishBond => "flemish_bond",
+            HatchPattern::StackBrick => "stack_brick",
+            HatchPattern::ConcreteSection => "concrete_section",
+            HatchPattern::RammedEarth => "rammed_earth",
+            HatchPattern::WoolCurve => "wool_curve",
+            HatchPattern::Rhombs => "rhombs",
         }
     }
 
@@ -502,6 +590,28 @@ impl HatchPattern {
             HatchPattern::RockyPath => "Camino de piedras",
             HatchPattern::Setts => "Adoquín en abanico",
             HatchPattern::Rubble => "Mampostería",
+            HatchPattern::WoodHerringbone => "Tarima en espiga",
+            HatchPattern::WoodBasket => "Parqué en damero",
+            HatchPattern::HexTiles => "Baldosa hexagonal",
+            HatchPattern::HydraulicTiles => "Baldosa hidráulica",
+            HatchPattern::LargeTiles => "Gres gran formato",
+            HatchPattern::SubwayTiles => "Azulejo metro",
+            HatchPattern::Sand => "Arena",
+            HatchPattern::GrassTufts => "Césped dibujado",
+            HatchPattern::GroundCover => "Cubierta vegetal",
+            HatchPattern::BrickCourses => "Ladrillo en hiladas",
+            HatchPattern::Plaster => "Enlucido",
+            HatchPattern::MineralWool => "Lana mineral",
+            HatchPattern::EarthStones => "Tierra con piedras",
+            HatchPattern::FishScale => "Escama",
+            HatchPattern::OctagonTaco => "Octógono y taco",
+            HatchPattern::DotTiles => "Baldosa con puntos",
+            HatchPattern::FlemishBond => "Ladrillo flamenco",
+            HatchPattern::StackBrick => "Ladrillo vertical",
+            HatchPattern::ConcreteSection => "Hormigón en sección",
+            HatchPattern::RammedEarth => "Tapial",
+            HatchPattern::WoolCurve => "Aislante en serpentina",
+            HatchPattern::Rhombs => "Celosía de rombos",
         }
     }
 
@@ -521,16 +631,22 @@ impl HatchPattern {
     }
 
     /// The family of a presentation texture, for lists: «Madera»,
-    /// «Metal», «Hormigón» or «Piedra»; `None` for the other patterns.
+    /// «Cerámica», «Metal», «Hormigón», «Piedra», «Jardín», «Fábrica» or
+    /// «Aislamiento»; `None` for the other patterns.
     pub fn texture(self) -> Option<&'static str> {
         use HatchPattern::*;
         match self {
             WoodBoards | WoodVeins | WoodFinished | Pine | Oak | Maple | Birch | Ash | Walnut
-            | Mahogany => Some("Madera"),
+            | Mahogany | WoodHerringbone | WoodBasket => Some("Madera"),
+            HexTiles | HydraulicTiles | LargeTiles | SubwayTiles | FishScale | OctagonTaco
+            | DotTiles => Some("Cerámica"),
+            Sand | GrassTufts | GroundCover | EarthStones => Some("Jardín"),
+            BrickCourses | Plaster | FlemishBond | StackBrick | RammedEarth => Some("Fábrica"),
+            MineralWool | WoolCurve => Some("Aislamiento"),
+            Rhombs => Some("Diagramática"),
             MetalBrushed | MetalPerforated | DiamondPlate | Corrugated | MetalMesh => Some("Metal"),
-            ConcreteFinished | ConcreteRough | ConcreteBare | ConcretePavers | BoardFormed => {
-                Some("Hormigón")
-            }
+            ConcreteFinished | ConcreteRough | ConcreteBare | ConcretePavers | BoardFormed
+            | ConcreteSection => Some("Hormigón"),
             Pebbles | Limestone | StoneBlocks | Ashlar | Terrazzo | RockyPath | Setts | Rubble => {
                 Some("Piedra")
             }

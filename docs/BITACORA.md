@@ -6,6 +6,191 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-11-27 (203) · v0.116: detalles numerados y deslizadores
+
+Misma rama `bloque/w10-paneles` (PR #245). Sin cambios de formato ni de IFC.
+
+- **Hecho**:
+  - **Detalles numerados, como ArchKit**: a 1:20 y más fino (`section::LEGEND_SCALE`), una sección es un detalle: cada material cortado lleva su número en un círculo junto a su pieza más grande, con su directriz, y una leyenda con los nombres en un recuadro blanco (`callouts`, `draw_callouts`). En una vista de detalle de un plano solo se numera lo que se ve en su marco (`clip_to_box`) y la leyenda va a la esquina con menos números. Prueba `details_number_their_materials` (con `ARCHISIM_DETALLE_OUT`, la sección A a 1:10 y el alero).
+  - **Deslizadores como los de Synaps** en toda la aplicación: carril fino relleno del color de acento hasta un botón redondo, con su casilla (`theme::apply`).
+- **Pendiente** de W10: barra superior más limpia, si Antonio la quiere distinta.
+- **Qué debe probar Antonio**: Sección A → «Vista de detalle de una zona» sobre un alero o un encuentro, a 1:10: los materiales numerados y su leyenda; y mira los deslizadores (escala y giro de una trama, Estilos de presentación).
+
+## 2026-11-27 (202) · v0.116: muebles con más vida, como ArchKit
+
+Misma rama `bloque/w10-paneles` (PR #245). Formato 126 (el de la 201); sin cambios de IFC.
+
+- **Hecho**:
+  - **Conjunto de dormitorio** (familia nueva `conjunto_dormitorio.asfam`, generador `props:fine_bedroom_set`, `bedroom_set` en `archisim_props::fine`): la cama de la colección con sus dos mesitas (lámpara y libros) y la alfombra con flecos bajo los pies; en la biblioteca «Dormitorio de matrimonio 160», «… 150» e «Dormitorio individual 90» (con una mesita).
+  - **Sofá**: los cojines sueltos se ven también en planta, contra el respaldo, y la opción «Capitoné» pone los botones del respaldo (familia versión 7).
+  - **Alfombras con flecos** en los extremos cortos, en planta y en la planta presentada, con el ribete de dentro (familia versión 3).
+  - **La sombra editorial pieza a pieza**: ahora cada pieza rellena del dibujo del mueble arroja su sombra (`shadow_of`), no la caja entera; así los conjuntos no llevan un bloque gris debajo.
+- **Pendiente** de ArchKit: la leyenda numerada de la sección 1:10; isla con taburetes (los taburetes se ponen aparte, para que el 3D y las mediciones los cuenten).
+- **Qué debe probar Antonio**: en un proyecto con el estilo «Editorial», coloca «Dormitorio de matrimonio 160», un «Sofá de 3 plazas» con «Capitoné» y dos cojines sueltos, y una «Alfombra 200×140»; míralos en planta y en 3D.
+
+## 2026-11-27 (201) · v0.116: la sombra editorial bajo los muebles
+
+Misma rama `bloque/w10-paneles` (PR #245). Formato versión 126; sin cambios de IFC.
+
+- **Hecho**: los estilos de presentación pueden llevar una sombra suave bajo los muebles de la planta, un poco abajo y a la derecha, como los planos editoriales de ArchKit (`PresentationStyle::object_shadows`; en `archisim-plan`, `OBJECT_SHADOWS`, `OBJECT_SHADOW_MM`, `OBJECT_SHADOW_OPACITY`, clase `object-shadow`; no bajo alfombras ni plantas). La llevan los cinco estilos de ArchKit; en cualquier estilo, Estilos de presentación → «Sombra bajo los muebles». Prueba `editorial_plans_shadow_the_furniture` (con `ARCHISIM_EDITORIAL_OUT`, la planta en «Editorial»).
+- **Pendiente** de ArchKit: bloques de muebles con más vida y la leyenda numerada de la sección 1:10.
+- **Qué debe probar Antonio**: pon a la planta el estilo «Editorial» y mira la sombra bajo sofá, mesa, camas y cocina; apágala o enciéndela en otro estilo desde Estilos de presentación.
+
+## 2026-11-27 (200) · v0.116: W10, pestañas de texto, Capas, «Varios» y mini barra
+
+Misma rama `bloque/w10-paneles` (PR #245). Sin cambios de formato ni de IFC. Antonio pidió seguir con W10 entero antes de juzgar las piezas por separado.
+
+- **Hecho**:
+  - **Pestañas de texto** (`widgets::text_tabs`): nombres en gris, el elegido en tinta con una línea del color de acento debajo, sobre una línea fina. En el navegador, «Modelo · Proyecto» con la flecha de plegar en la misma línea (sin el título «Navegador»); bajo las herramientas, «Propiedades · Capas» (`SideTab`).
+  - **Capas en la columna** (`layers_list`): las capas del dibujo 2D con su color, su número de elementos, ojo y candado; un clic hace actual la capa; «Todas las capas…» abre el panel completo de siempre.
+  - **Título de Propiedades más callado** (`props::title`): un punto del color de la disciplina y lo que se ve, sin la banda de color.
+  - **«Varios»** cuando varios elementos tienen valores distintos: la altura de varios muros sale vacía con «Varios» en gris (`length_field_mixed`), y el tipo, «Varios». Escribir un valor lo pone en todos.
+  - **Mini barra a la derecha del dibujo** (`app/mini_bar.rs`), en plantas, secciones, planos y vistas de dibujo: Cinta y Cota (en planta), Texto, Acercar, Alejar y Ajustar, en botones redondos.
+- **Pendiente** de W10: deslizador con casilla en más valores numéricos, barra superior más limpia. De ArchKit: bloques de muebles con más vida, sombra editorial bajo los muebles, leyenda numerada de la sección 1:10.
+- **Qué debe probar Antonio**:
+  1. Navegador: las pestañas «Modelo · Proyecto» y plegar con ›.
+  2. Bajo las herramientas, «Capas»: haz actual otra capa, ocúltala con el ojo y bloquéala; «Todas las capas…».
+  3. Elige dos muros de distinta altura: la altura dice «Varios»; escribe 2700 y Enter.
+  4. La mini barra de la derecha: Cinta, Cota, Texto, + y − y Ajustar.
+
+## 2026-11-27 (199) · v0.116: W10, la ventana de una pieza
+
+Misma rama `bloque/w10-paneles` (PR #245). Sin cambios de formato ni de IFC. A Antonio no le convencieron los paneles flotantes (198): la estructura se ve débil y el sitio que se gana en las esquinas, detrás de los menús, no sirve. Quiere fijas la columna izquierda, la cinta y la barra superior, y eligió «una sola pieza».
+
+- **Hecho**:
+  - Los paneles flotantes quedan apagados por defecto (Vista → «Paneles flotantes» los enciende).
+  - **La ventana de una pieza** (`technical_frame`): barra superior, disciplinas, herramientas con Propiedades, pestañas con la cinta y su barra de opciones, navegador y barra inferior van de borde a borde, rectos y del mismo color, separados solo por líneas finas; ya no son islas con huecos y sombras. El dibujo es la única tarjeta redondeada, metida en un fondo un tono más oscuro; la línea de órdenes, cuando está fija, va dentro de ella.
+- **Pendiente** de W10: pestañas de texto en cada panel, «Varios» con varios elementos, barra superior más limpia; los de ArchKit de la 197.
+- **Qué debe probar Antonio**: abrir un proyecto y mirar la ventana: una sola estructura, con la cinta pegada a la barra superior y a la columna izquierda, y el dibujo como un recuadro redondeado. Plegar herramientas y navegador con ‹ y ›, y arrastrar el borde de la columna de herramientas para ensancharla.
+
+## 2026-11-26 (198) · v0.116: W10, segunda tanda: el dibujo a toda la ventana
+
+Misma rama `bloque/w10-paneles` (PR #245). Sin cambios de formato ni de IFC. Además, la versión del programa sube por fin a 0.116.0 (la entrada anterior la anunciaba y faltaba en `Cargo.toml`).
+
+- **Hecho**:
+  - **Paneles flotantes** (`app/floating.rs`, `ArchiSimApp::floating_frame`): la planta, las secciones, el 3D, los planos y las vistas de dibujo ocupan toda la ventana, sobre la cuadrícula del papel, y encima flotan tarjetas de esquinas muy redondeadas con sombra suave y aire alrededor: la barra superior, la de disciplinas (estrecha y solo tan alta como sus botones), herramientas con Propiedades, el navegador, las pestañas con la cinta y su barra de opciones, la línea de órdenes cuando está fija, y la barra inferior. Las tablas y las mediciones se leen donde nada las tapa.
+  - Al ajustar la vista (Inicio, doble clic con la rueda, al abrir), el dibujo se encuadra en lo que dejan libre las tarjetas (`ArchiSimApp::free_area`, `fit_area`, `View::shift_to`), igual en plantas, secciones, planos y vistas de dibujo; el cubo de vistas, la barra de aspectos y los avisos del 3D, la pastilla de plantilla de la planta y la barra de calles también van ahí.
+  - Un clic en una tarjeta no la pone por encima de los diálogos abiertos (`keep_dialogs_above`).
+  - Vista → «Paneles flotantes» (preferencia `paneles_flotantes`; **apagada por defecto desde el 27/11**: a Antonio no le convenció, la estructura se ve más débil y el sitio ganado en las esquinas no sirve; quiere fijas la columna izquierda, la cinta y la barra superior) vuelve a la ventana de antes, con los paneles a los lados del dibujo. Las pruebas usan la de antes; `floating_panels_leave_the_drawing_whole` prueba la nueva.
+- **Pendiente** de W10: el ancho de la columna de herramientas no se arrastra con los paneles flotantes (vale el de antes); el 3D se centra en la ventana entera, no en lo libre. Pestañas de texto en cada panel, «Varios» con varios elementos, barra de herramientas estrecha y barra superior mínima. De ArchKit, lo mismo que en la 197.
+- **Qué debe probar Antonio**:
+  1. Abre un proyecto: el dibujo debe llegar a los bordes de la ventana y los paneles flotar encima con sombra. Pulsa Inicio: la planta se encuadra entre los paneles.
+  2. Dibuja muros cerca de un panel y pasa el ratón por encima de él: el panel manda (no se dibuja debajo).
+  3. Abre una sección, el 3D (el cubo y la barra de aspectos deben verse) y una tabla (debe quedar libre entre los paneles).
+  4. Pliega herramientas y navegador con ‹ y ›: el dibujo queda casi limpio.
+  5. Vista → apaga «Paneles flotantes» y vuelve a encenderla.
+
+## 2026-11-26 (197) · v0.116: W10, primera tanda: tramas de ArchKit y paletas más limpias
+
+Rama `bloque/w10-paneles`, sobre `bloque/w3-bonito` (PR #244, sin unir). Antonio mandó su ArchKit Studio v2.2 (una biblioteca de tramas y bloques en HTML que hizo él) para adoptar sus tramas, estilos e interfaz, y pidió hacer W10 (`docs/WORKFEEL.md` §6, punto 19). Formato versión 125 (solo para que las anteriores avisen); sin cambios de IFC.
+
+- **Hecho**:
+  - **Piezas teñidas en las tramas** (como las piedras, tablas y baldosas «de acento» de ArchKit): `archisim_draft::hatch::hatch_lines_and_tints` da, además de las líneas, las piezas enteras dentro del sombreado que van un tono más oscuras (`Canvas::tint`, `tint_box`, `blob_tints`); la planta las pinta con el color de la trama al 16 % (`TINT_OPACITY` en `drafting::draw_hatch_paths`) y las tarjetas del selector también. Las llevan las tablas (una de cada cinco), espiga (una diagonal de cada tres), damero, piedras, sillería, caliza, guijarros, terrazo (sus lascas grandes), adoquín de hormigón, baldosa hexagonal, hidráulica (su círculo), gres, ladrillo, tierra y cubierta vegetal.
+  - **Nueve tramas de ArchKit** dibujadas a nuestra manera (pieza a pieza, a tamaño real): escama, octógono y taco (tacos teñidos), baldosa con puntos, ladrillo flamenco (tizones teñidos), ladrillo vertical, hormigón en sección (árido, motas y diagonales), tapial (tongadas con juntas a trazos, una de cada dos teñida), aislante en serpentina (la línea de bucles de siempre) y celosía de rombos; familia nueva «Diagramática». 50 texturas en total.
+  - **Cinco estilos de ArchKit** como estilos de presentación (`standards::EDITORIAL_LOOKS`, `editorial_looks`): Editorial, Sol marengo, Terracota maximalista, Botánico y salvia y Cobalto y rosa: papel, tinta, color de acento y muros cortados de cada uno, con aguadas. Vienen con los proyectos nuevos y en «Estilos de partida».
+  - **W10, paneles más limpios**:
+    - Los grupos de Propiedades con el título en versalitas grises espaciadas sobre una línea fina y la flecha a la derecha, sin la barra de color (`props::group`).
+    - Las columnas se pliegan: «‹» junto al nombre de la disciplina pliega herramientas y propiedades a una tira con «›»; «›» junto a «Navegador» lo pliega a una tira con «‹» (`fold_button`, `ArchiSimApp::tools_folded`, `FOLDED_WIDTH`).
+    - Deslizador con su casilla para la escala y el giro de las tramas de los locales y de los sombreados (`props::slider_value`).
+    - El selector de tramas con buscador y una píldora por familia, tarjetas con borde al pasar y títulos de familia en versalitas (`hatch_ui::pattern_grid`, `pill`).
+- **Pendiente** de W10: el dibujo a toda la ventana con los paneles flotando encima, pestañas de texto en lo alto de cada panel (Propiedades · Capas · Biblioteca), «Varios» cuando hay más de un elemento elegido, la barra de herramientas vertical estrecha y la barra superior mínima. De ArchKit: los bloques con más vida (cama con mesillas y lámparas, sofá capitoné con alfombra de flecos, isla con taburetes, armario con perchas…), la sombra editorial bajo los muebles y la leyenda numerada de la sección 1:10.
+- **Qué debe probar Antonio**:
+  1. Elige un local, abre su trama en Propiedades y mira el selector: buscador arriba, píldoras por familia, tarjetas con piezas teñidas. Prueba «Escama», «Octógono y taco», «Ladrillo flamenco» y «Tapial».
+  2. Mueve los deslizadores de escala y giro de esa trama.
+  3. Pliega las herramientas con «‹» y el navegador con «›»: el dibujo debe ganar el sitio; vuelve a abrirlos.
+  4. Pon a una planta el estilo «Editorial», «Terracota maximalista» o «Cobalto y rosa» (en un proyecto anterior, Gráficos → Estilos de presentación → «Estilos de partida»).
+
+## 2026-11-25 (196) · v0.115: W3 ampliado, primera tanda: la planta bonita por defecto
+
+Rama `bloque/w3-bonito`, sobre `bloque/w2b-sin-friccion` (PR #243, sin unir). Puntos 5, 6 y parte del 8 de `docs/WORKFEEL.md` §6. Formato versiones 122 (las aguadas de los estilos de presentación), 123 (el inicio de la trama del pavimento) y 124 (trece tramas nuevas, la trama de cada material en las secciones y los estilos con tramas en los cortes); sin cambios de IFC. Los proyectos nuevos traen un estilo y una plantilla distintos; los existentes no cambian.
+
+- **Hecho**:
+  - **Estilo «Lápiz»** (`archisim_library::standards::working_look`, `WORKING_LOOK`), al estilo de las plantas de Synaps: papel blanco, líneas gris medio a 0,6 del grosor, rellenos muy claros y muros y pilares cortados macizos en gris oscuro. `set_working_look` lo pone en la plantilla «Arquitectura» de los proyectos nuevos, así que la planta de trabajo sale ya presentada.
+  - **F7 y el botón «Presentada»** de la barra inferior cambian, solo en esta sesión, entre la planta presentada y la técnica (`ArchiSimApp::technical_look`, `screen_style`, `toggle_technical_look`); la vista y su plantilla no cambian.
+  - **Remates de los extremos de muro**: los tipos de muro de varias capas de la plantilla envuelven sus capas exteriores alrededor de los extremos libres (`Wrap::Both` en `add_library`), en lugar de enseñar todas las capas.
+  - **Pavimento por el nombre del local** (`archisim_library::floor_fill_for`, `editor::with_auto_floor`): al crear un local o cambiar su nombre o su uso, toma tarima en dormitorios, estar, comedor, pasillos y despachos; baldosa en cocinas, baños y aseos; losas en terrazas; hormigón en garajes y trasteros. Uno elegido a mano se respeta. Se ve en las plantas presentadas.
+  - **Sofás y butacas limpios en alzado y sección** (aviso de Antonio: «salen con decenas de líneas»): las partes acolchadas (cojines, asientos, almohadas, mantas y las partes blandas de los modelos del taller; `Model::object_upholstery_materials`) solo dibujan su contorno y los pliegues de más de 60° (`SOFT_CREASE_COS`), no las facetas de sus caras redondeadas. Prueba `sofas_are_drawn_with_few_lines` (con `ARCHISIM_SOFAS_OUT`, el alzado de doce sofás y butacas).
+  - **Símbolos de planta, primera tanda** (`families/muebles.asfam`, piezas comunes nuevas `soft_box`, `soft_pad`, `soft_oval`, `soft_oval_thin`: esquinas redondeadas y relleno blanco que tapa el pavimento): sofá, sofá rinconera, butaca, cama, cama infantil, mesita, silla, mesa con sus sillas (metidas un poco bajo el tablero), mesa de centro, escritorio, armario (con perchas), cómoda, inodoro, bidé, lavabo, plato de ducha, bañera, frigorífico, lavadora y fregadero del módulo bajo. Cada familia sube su versión. Hoja de símbolos con `ARCHISIM_SIMBOLOS_OUT` (y `ARCHISIM_SIMBOLOS_FAMILIAS` para elegir familias) en `symbol_sheet_tests`.
+  - **Símbolos de planta, segunda tanda**: columna, isla y altos de cocina, planta de interior y macetón (hojas blancas con su nervio, `leaf`, también en presentación en lugar de la mancha de color), aparador, mueble de TV con su televisor, estantería con lomos de libros, mesa auxiliar, puf, piano de pared y de cola, silla de oficina con su pie de cinco radios, mesa de reuniones, tumbona, sofá, silla y mesa de terraza (con sus sillas alrededor, `table_chair`). Piezas comunes nuevas `table_chair` y `leaf` en `muebles.asfam`.
+  - **Símbolos de planta, tercera tanda**: oficina (puestos de trabajo con sus sillas y pantallas, recepción, armario de oficina), bares (barra, mesa alta, silla y taburete), tiendas (estantería con género, mostrador con caja, mesa expositora, probador con cortina, burro con perchas) y calle (banco de listones, papelera).
+  - **Árboles y camas con más vida** (Antonio: «replantear la forma de los árboles con este estilo cuidado»; las camas «demasiado esquemáticas»). Árbol: copa nueva «hojas» (por defecto, y en el árbol grande, en flor, otoñal y el olivo de la plantilla): borde de lóbulos, matas de hojas dentro y trazos de hojas sueltos, en aguada clara; arbusto: corona de hojas puntiagudas (`leaf`). Camas: almohadas mullidas (`pillow`, de lados abombados con sus pliegues), edredón con bordes que ondulan, embozo doblado, una esquina vuelta y pliegues suaves, y una manta a los pies.
+  - **Los árboles de «Vegetación» también** (los de la demo y los que trae el entorno): estilo de presentación nuevo «dibujada» (`PlanStyle::Drawn` en `archisim-flora`: borde en nube, las matas de hojas de la copa dentro y trazos de hojas sueltos; por debajo de 1 cm en el papel, la nube sola). Es el estilo por defecto de la familia Vegetación (versión +1) y el de los 24 árboles de hoja de la biblioteca que iban en nube, follaje, hojas o dentado; coníferas, palmeras y arbustos no cambian.
+  - **Tramas del pavimento colocadas a mano, como en Synaps** (formato versión 123): `FloorFill::origin` (`start()`), el punto donde empieza la trama y sobre el que gira y crece; la planta la dibuja desde allí (`rooms::draw_floor_fills`, un `<g transform="translate">`). Con el local elegido, en planta salen tres tiradores (`drag::Grip::FillStart`/`FillTurn`/`FillScale`, `fill_handles`, `dragged_fill`): un círculo con cruz para moverla (se fuerza a las esquinas como todo), el punto naranja en su anillo para girarla (se engancha a las direcciones de los muros del local y cada 15°, a menos de 3°; si no, grados enteros) y la flecha de su brazo para cambiar su tamaño (centésimas); mientras se arrastra, el giro o la escala junto al cursor (`draw_fill_handle`). Los pavimentos automáticos y el de «Dibujar el suelo» empiezan en la esquina de abajo a la izquierda del local (`fill_corner`); en Propiedades, «Inicio: En la esquina / En el centro». Al mover, girar o copiar un local, su trama va con él (`xform::room`). Prueba `floor_patterns_are_laid_by_hand`.
+  - **Tramas «como las de Synaps», segunda vuelta** (formato versión 124). Trece texturas nuevas dibujadas pieza a pieza con trazo a mano (`archisim_draft::textures`), con dos familias nuevas en el selector:
+    - Madera: tarima en espiga (`herringbone`, tablas de 7 × 50 cm a 45°, con vetas propias, `board_grain`, en ejes girados con `turned`) y parqué en damero (`basket`).
+    - Cerámica: baldosa hexagonal, baldosa hidráulica (círculo, cuartos en las esquinas y pétalos), gres gran formato (60 × 120 a tercios, con alguna veta) y azulejo metro.
+    - Jardín: arena (granos más densos en ondulaciones, algunas ondas), césped dibujado mata a mata y cubierta vegetal (hojitas con su nervio).
+    - Para los cortes: ladrillo en hiladas (tendeles y llagas dobles), enlucido, lana mineral (fibras rizadas) y tierra con piedras.
+    - Las tarjetas del selector son algo más grandes (112 × 72) y ya no aplastan la muestra (`paint_swatch` mantiene la proporción).
+    - Pavimentos por nombre: cocinas y lavaderos con gres gran formato, jardines con césped dibujado.
+  - **Cada material con su trama en las secciones** (`Material::texture`, `Model::set_material_texture`): la plantilla se la da por nombre y categoría con palabras enteras (`archisim_library::material_texture`, `add_material_textures`): ladrillo, lana y XPS, enlucidos y morteros, hormigón, tierra, grava, madera, piedra; telas, vidrio y metal no llevan. En Tipos y materiales, la fila «Trama en las secciones» (interruptor y selector).
+  - **Estilo «Lápiz con tramas»** (`standards::textured_look`, `PresentationStyle::cut_textures`): como «Lápiz», pero cada capa cortada lleva la trama de su material sobre una aguada clara en lugar del macizo gris (`fill_cut`, que sirve a planta y sección; `TEXTURED` en `presentation::begin`). Está en todo proyecto nuevo y en «Cargar estilos de la plantilla»; en un proyecto anterior, al activar «Tramas en los cortes» en cualquier estilo, los materiales reciben su trama si ninguno tenía. En el diálogo de estilos, los interruptores «Aguadas» y «Tramas en los cortes». Prueba `sections_cut_with_textures`.
+  - **Más árboles a mano**: pinos, coníferas (ciprés, abeto, cedro, araucaria, sabina) y arbustos (romero, lentisco, adelfa, mirto, coscoja, pitosporo, boj, taray) con el estilo «dibujada»; las palmeras, con una docena de foliolos por lado inclinados hacia la punta y ninguno junto al tronco, donde se cruzaban todas las hojas (`frond_mark`).
+  - **Comedores ya montados**: familia «Mesa redonda» (`mesa_redonda.asfam`, sillas en corro con `ring_chair` de `muebles.asfam`; en 3D `props:fine_round_table`, el tablero redondo sobre su pie en cualquiera de las ocho colecciones, `round` en `tables::dining` y `chairs_around`) y tipos de catálogo «Comedor de 4 · 140×80», «de 6 · 180×90», «de 8 · 240×100», «Mesa redonda Ø120 · 4 sillas» y «Ø150 · 6 sillas».
+  - **Tramas también en los alzados**: en un estilo con «Tramas en los cortes», las caras vistas de frente de muros, forjados, cubiertas, pilares y vigas llevan la trama de su material sobre su color (`section::Face::texture`, dibujada tras cada cara y bajo lo que tiene delante); las caras que se ven de canto (más de 60°) no.
+  - **Conjunto de salón** (`conjunto_salon.asfam`, `props:fine_living_set`): sofá contra la espalda, alfombra, mesa de centro y hasta dos butacas enfrentadas, cada pieza el modelo de su colección; sus partes se hacen por separado y se juntan con `Builder::merge`, que renombra los papeles de la alfombra (`rug`, `rug2`, `rug3`, `rug_fringe`, `rug_weave`) para que no tomen la tapicería del sofá. Tipos «Conjunto de salón con dos butacas» y «… con una butaca».
+  - **Cantos de forjado rematados: hoja exterior pasante** (decidido por Antonio el 26/11). En la plantilla, el revoco («Mortero monocapa»), el aislante («Lana mineral») y la hoja exterior de la fachada, ahora un material propio «Ladrillo perforado (hoja exterior)», llevan prioridad de intersección 950 (`PASSING_PRIORITY`), por encima de la estructura de los forjados (900). Así un muro de fachada que sube hasta la cara superior del forjado, o baja hasta la inferior de la solera, pasa por delante de su canto, y la hoja interior y el yeso se paran en el forjado. Los muros de carga de «Ladrillo perforado» siguen recibiendo los forjados. En la demo, los muros de fachada arrancan del fondo de la solera (`base_offset` = −espesor). Lo ven igual la planta, las secciones, el 3D y el IFC, que valida.
+  - **Las aguadas solo en los rellenos** (`PresentationStyle::line_tone`, `dim::map_colours_by`): las líneas de color conservan su tono por luminosidad, así que en «Lápiz» se ven las tablas de la tarima y las curvas de nivel, que antes quedaban casi blancas.
+  - **Aguadas** (`PresentationStyle::washes`, formato versión 122): en un estilo con aguadas, lo que tiene color propio (hojas de los árboles, materiales, locales de color) pasa a los tonos claros de la paleta, como un dibujo a lápiz, y solo los grises van por su claridad. «Lápiz» las lleva: los árboles, arbustos, setos y plantas salen blancos con sus líneas, como en Synaps, en lugar de manchas grises.
+  - Los objetos se dibujan en planta de más bajo a más alto (`draw_objects`, por `object_type_box_3d`): las alfombras quedan debajo de los muebles.
+  - «Lápiz» con líneas al 85 % (antes 60 %) y grises algo más oscuros: los muebles se leían demasiado claros.
+  - La prueba de los 10 minutos escribe también la planta tal como se ve (`diez-minutos-planta.svg`). Pruebas: `a_new_plan_is_presented_and_f7_shows_it_technical`, `floors_by_the_name_of_the_room`.
+- **Pendiente**: de W3 ampliado, los símbolos que quedan (deporte, parque y el resto del mobiliario urbano), los conjuntos ya montados y los alzados propios de los muebles (punto 7), las tramas con carácter y el selector en tarjetas con escala, giro, trazo y opacidad (resto del 8), y los cantos de forjado. Después, W10.
+- **Qué debe probar Antonio**:
+  1. Archivo → Nuevo: dibuja unos muros. La planta debe verse con los muros macizos en gris oscuro y líneas finas grises, sin tener que elegir nada.
+  2. F7 (o el botón «Presentada» abajo): cambia a la planta técnica con sus capas; F7 otra vez, vuelve.
+  3. Termina un muro de fachada suelto y mira el extremo en la planta técnica a 1:20: el enlucido y el revestimiento deben doblar la esquina y cerrar el muro.
+  4. Haz locales y llámalos «Dormitorio», «Baño», «Terraza»: cada uno con su suelo (tarima, baldosa, losas).
+  6. Coloca sofá, cama, mesa con sillas, inodoro y lavabo: en planta deben verse con esquinas redondeadas, cojines y almohadas, tapando el suelo de madera o baldosa, y la alfombra debajo del sofá.
+  5. Un alzado o sección con sofás y butacas: deben verse por su contorno y sus cojines, sin el rayado de decenas de líneas.
+
+## 2026-11-25 (195) · v0.114: W2b, dibujar y tocar sin fricción
+
+Rama `bloque/w2b-sin-friccion`, sobre `bloque/w0-diez-minutos` (PR #242, sin unir). Primer bloque de la lista de Antonio del 25/11 (`docs/WORKFEEL.md` §6, puntos 1–4 y el forzado de 16 bis). Sin cambios de formato ni de IFC.
+
+- **Hecho**:
+  - **Espacio invierte el muro al dibujarlo** (`WallSettings::flipped`, `oriented`; `flip_wall_tool`): el muro en curso y los siguientes van al revés, con la cara exterior al otro lado de la línea pinchada, que sigue siendo su línea de referencia. Con la flecha, Espacio ya invertía los muros seleccionados.
+  - **La puerta se coge por su hoja**: `pick_all` toma una puerta o ventana también dentro de la envolvente de su símbolo de planta (hoja y arco de apertura, `archisim_plan::opening_symbol_points`, `pick::convex_hull`), con prioridad sobre el muro, el local y el forjado. Solo se calcula cerca del hueco.
+  - **Tiradores más grandes**: se cogen desde 16 px (`GRIP_REACH`; elegir sigue en 10 px), cuadrados de 9 px (12 px bajo el cursor), rombos y círculos de 6 px, flechas y anillos de los objetos un 25 % más grandes.
+  - **Ver antes de colocar**: el ascensor, los aparatos y las escaleras hechas (antes del primer clic) se ven bajo el cursor en planta y en 3D (`Would::Elevator`, `Device`, `Stair`; `elevator_spec`, `device_spec`, `preset_stair_spec`). En planta, lo que aún no está lleva encima un velo azul transparente con su borde (`PlanGhost::made`), para todo lo que se coloca o dibuja.
+  - **Encajar el entorno con forzados**: los clics de Mover, Girar y Dos puntos cogen esquinas, bordes y puntos medios del proyecto y del entorno, con rastreo desde el último punto y su rótulo; los volúmenes y edificios del entorno ya son puntos de forzado para todas las herramientas (`snap_filtered`). Junto al cursor sale el ángulo que gira o lo que se mueve.
+  - El boceto del muro en curso (capas y «ext.») sigue también el giro de Espacio; antes se veía el muro anterior y el nuevo a la vez (aviso de Antonio).
+  - Empujar, Desfasar y Deformar no se pegan a los contornos de los volúmenes (miden desde su propia cara), y un extremo de una cota temporal sigue ganando a un tirador que no esté justo debajo (a 10 px).
+  - Pruebas: `space_flips_the_walls_being_drawn`, `handles_are_taken_from_farther`, `what_is_placed_is_seen_before_the_click`, `fitting_the_surroundings_snaps_its_points`, `pick::a_door_is_taken_by_its_leaf`.
+- **Pendiente**: el dial de Synaps y «este borde recto» para girar el entorno (W8); W3 ampliado y W10.
+- **Qué debe probar Antonio**:
+  1. Muro: pincha el primer punto, pulsa Espacio y sigue dibujando: las capas exteriores deben pasar al otro lado de la línea; Espacio otra vez las devuelve.
+  2. Una puerta en una planta: pincha en su hoja o en su arco, dentro de la habitación: se elige la puerta, no el muro ni el local.
+  3. Elige un muro o una puerta: los cuadraditos son más grandes y se cogen sin afinar tanto.
+  4. Ascensor, Aparato y Escalera recta: antes de hacer clic se ve dónde va a quedar, con un velo azul.
+  5. Archivo → Traer el entorno, y luego Encajar → Girar: los tres clics se pegan a las esquinas y bordes de los edificios y calles, y junto al cursor sale el ángulo.
+
+## 2026-11-25 (194) · v0.113: W0, la prueba de los 10 minutos
+
+Rama `bloque/w0-diez-minutos`, sobre `bloque/w2a-punteria` (PR #241, sin unir). Sin cambios de formato ni de IFC.
+
+- **Hecho**: la prueba `ten_minute_house` (`app/tests.rs`) dibuja con clics y teclas simulados la vivienda de `docs/WORKFEEL.md` §4 (10 × 9 m: fachadas en cadena cerrada, tres tabiques, una puerta de entrada, tres de paso, cuatro ventanas, el forjado, cuatro locales con nombre) y saca la lámina A3 de presentación en PDF. Cuenta clics en el dibujo, teclas y clics en paneles por paso, escribe `diez-minutos.txt` (y el PDF) en `ARCHISIM_TEST_OUT` y falla si el total pasa del último apuntado (`LAST`, hoy 90).
+- **Lo que dicen los números (v0.113)**: Fachadas 5 clics + 1 tecla; Tabiques 6 + 4 teclas + 2 en paneles (elegir el tipo); Puertas y ventanas 8 + 2; Forjado 5 + 2; Locales 4 clics + 42 teclas + 4 en paneles; Lámina A3 en PDF 1 tecla + 4 en paneles. **Total 90**. Lo que más cuesta es nombrar los locales (casi la mitad de las teclas) y el forjado, que repite el contorno que los muros ya cerraron: es justo lo que ataca W2 («¿Hacer estancia?» al cerrar el recinto, con un nombre propuesto por su tamaño). En la lámina, las puertas de paso abren hacia el salón y el título del cuadro de superficies roza el texto «Planta baja».
+- **Pendiente**: la parte de Antonio (§4: la misma vivienda a mano, con tiempo y atascos, y en ArchiCAD como referencia); después, W2.
+- **Qué debe probar Antonio**: la prueba de §4 a mano en esta versión, cronometrada, apuntando cada duda o cosa hecha dos veces. Con eso y estos números se decide W2.
+
+## 2026-11-24 (193) · v0.112: W2a, puntería y muros sencillos
+
+Rama `bloque/w2a-punteria`, desde `main` (0.110; el PR #240 de la SUMO, con la 0.111, sigue sin unir). Primer bloque de `docs/WORKFEEL.md`, que se sube al repositorio en esta rama. Sin cambios de formato ni de IFC.
+
+- **Hecho**:
+  - Alcance del forzado de las herramientas de dibujo a 18 px (`SNAP_REACH`; el de pinchar elementos sigue en 10 px).
+  - Histéresis: `snap::hold` guarda el punto cogido mientras el cursor está a menos de 1,5 alcances; otro punto solo lo sustituye si el cursor queda a menos de la mitad de distancia de él. Se olvida al cambiar el modelo, la planta o la herramienta.
+  - Rótulo junto al cursor (`snap_caption`): el nombre del punto, y con el Muro «Extremo · continúa el muro», «Sobre la cara · encuentro en T» o «Cerrar». «Sobre arista» pasa a «Sobre la cara».
+  - Cierre de la cadena de muros desde 1,5 alcances del primer punto, con dos muros dibujados, por encima del rastreo.
+  - La cadena por defecto, doble clic o Esc para terminar y la longitud tecleada ya estaban; quedan cubiertos por las pruebas `points_are_taken_from_afar_and_kept` y `chained_walls_close_by_their_first_point`.
+- **Pendiente**: W0 (la prueba de los 10 minutos) y W2 según `docs/WORKFEEL.md` §3. El rótulo no sale aún en las vistas de dibujo ni en 3D.
+- **Qué debe probar Antonio**: herramienta Muro en una planta vacía.
+  1. Dibuja tres muros seguidos y acerca el cursor al primer punto sin acertar: debe poner «Cerrar»; un clic cierra el recinto y termina la cadena.
+  2. Acerca el cursor a la esquina de un muro desde un poco lejos: debe cogerla y decir «Esquina» o «Extremo»; mueve un poco la mano y el punto no debe saltar.
+  3. Con un muro empezado, teclea 4500 sin pinchar en nada y pulsa Intro: un muro de 4,50 m hacia donde apunta el ratón.
+  4. Pasa el cursor por la cara de un muro: «Sobre la cara · encuentro en T».
+
 ## 2026-11-21 (191) · v0.110: el resto de los remates del territorio
 
 Misma rama `bloque/territorio-remates` (PR #239). Antonio pidió «haz la lista que falta»: todo lo que quedaba de `docs/TERRITORIO.md` §7, en tres tandas. Antes, un arreglo de la integración continua: en Windows una junta de espiga que pasaba justo por las esquinas de un alcorque quedaba dentro por redondeo; ahora se quita lo que cae en un hueco. Formato: sigue en la versión 121 (aún no está en `main`), con lo nuevo añadido.

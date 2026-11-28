@@ -106,7 +106,7 @@ impl ArchiSimApp {
                 if ui
                     .button("Estilos de partida")
                     .on_hover_text(
-                        "Añade Blanco y negro, Terracota, Bosque, Azul y Monocromo si faltan",
+                        "Añade los que falten: Blanco y negro, Terracota, Bosque, Azul, Monocromo, Lápiz, Lápiz con tramas y los de ArchKit (Editorial, Sol marengo, Terracota maximalista, Botánico y salvia, Cobalto y rosa)",
                     )
                     .clicked()
                 {
@@ -313,6 +313,27 @@ impl ArchiSimApp {
                         .step_by(0.05)
                         .custom_formatter(|v, _| format!("× {v:.2}")),
                 );
+                ui.end_row();
+
+                ui.label("Aguadas").on_hover_text(
+                    "Los colores propios (árboles, materiales, locales de color) pasan a tonos muy claros, como un dibujo a lápiz; las líneas conservan su tono",
+                );
+                ui.switch(&mut d.washes, "");
+                ui.end_row();
+
+                ui.label("Tramas en los cortes").on_hover_text(
+                    "Cada capa cortada con la trama de su material (ladrillo en hiladas, lana, hormigón, tierra…), en lugar del macizo o del rayado; se elige en Tipos y materiales → material → «Trama en las secciones»",
+                );
+                if ui.switch(&mut d.cut_textures, "").changed() && d.cut_textures {
+                    // The textures show only where the cut is not solid.
+                    d.poche = None;
+                }
+                ui.end_row();
+
+                ui.label("Sombra bajo los muebles").on_hover_text(
+                    "Una sombra suave, un poco abajo y a la derecha, bajo muebles, sanitarios y coches de la planta, como los planos editoriales",
+                );
+                ui.switch(&mut d.object_shadows, "");
                 ui.end_row();
 
                 ui.label("Color de acento")
