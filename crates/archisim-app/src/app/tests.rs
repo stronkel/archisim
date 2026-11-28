@@ -204,6 +204,51 @@ fn furnish(h: &mut Harness) {
 /// W10: the drawing over the whole window, the bars and palettes floating
 /// on it. The view is fitted where the cards leave it free, a wall is drawn
 /// there as always, and the pointer over a card is not over the plan.
+/// W9: several projects open at once. Opening another keeps the first in
+/// its tab; a wall and its door copied in one are pasted in the other with
+/// their types, and the first comes back with its views as they were.
+#[test]
+fn projects_open_side_by_side_and_paste_into_each_other() {
+    let mut h = Harness::new(Editor::new_project());
+    draw_outline(&mut h);
+    let walls = h.model().walls().count();
+    assert_eq!(walls, 4);
+    let first_name = h.model().project_name.clone();
+    // A second project: the first stays open.
+    h.app.run_pending(Pending::New);
+    h.frame();
+    assert_eq!(h.app.projects.len(), 2);
+    assert_eq!(h.model().walls().count(), 0);
+    let second = h.app.project_here();
+    // Back to the first; copy one wall.
+    h.app.switch_project(1 - second);
+    h.frame();
+    assert_eq!(h.model().project_name, first_name);
+    assert_eq!(h.model().walls().count(), 4);
+    let w = h.model().walls().next().unwrap().id;
+    let wall_type = h.model().wall(w).unwrap().wall_type;
+    let type_name = h.model().wall_type(wall_type).unwrap().name.clone();
+    h.app.ed.selection = [Element::Wall(w)].into_iter().collect();
+    h.app.copy_selection(false);
+    // Pasted in the second, where it was, with its type.
+    h.app.switch_project(second);
+    h.frame();
+    h.app.paste_at(None);
+    h.frame();
+    let m = h.model();
+    assert_eq!(m.walls().count(), 1);
+    let pasted = m.walls().next().unwrap();
+    assert_eq!(m.wall_type(pasted.wall_type).unwrap().name, type_name);
+    assert_eq!(h.app.ed.selection.len(), 1);
+    // Closing it (it has changes: it asks) leaves the first one shown.
+    h.app.close_project(h.app.project_here());
+    assert!(matches!(h.app.pending, Some(Pending::CloseProject)));
+    h.app.run_pending(Pending::CloseProject);
+    h.app.pending = None;
+    assert_eq!(h.app.projects.len(), 1);
+    assert_eq!(h.model().walls().count(), 4);
+}
+
 #[test]
 fn floating_panels_leave_the_drawing_whole() {
     let mut h = Harness::new(Editor::new_project());
@@ -498,17 +543,21 @@ fn view_navigation_and_unsaved_changes() {
     let under = h.app.view.to_model(h.app.canvas, h.pos);
     assert!(under.distance(p(3.0, 3.0)) < 0.05, "{under:?}");
 
-    // Ctrl+N on a modified project asks before discarding.
+    // Ctrl+N on a modified project opens the new one beside it (W9): the
+    // first stays open in its tab, with its changes.
     draw_outline(&mut h);
     h.set_modifiers(Modifiers::COMMAND);
     h.key(Key::N);
     h.set_modifiers(Modifiers::NONE);
-    assert_eq!(h.app.pending, Some(Pending::New));
-    assert_eq!(h.model().walls().count(), 4);
-    h.app.pending = None;
-    h.app.run_pending(Pending::New);
+    assert_eq!(h.app.pending, None);
     assert_eq!(h.model().walls().count(), 0);
     assert!(!h.app.ed.is_modified());
+    assert_eq!(h.app.projects.len(), 2);
+    // Closing the modified one asks.
+    let first = 1 - h.app.project_here();
+    h.app.close_project(first);
+    assert_eq!(h.app.pending, Some(Pending::CloseProject));
+    assert_eq!(h.model().walls().count(), 4);
 }
 
 /// Draws the outline, saves it, opens it again and exports the IFC. With
@@ -1294,11 +1343,18 @@ fn opens_files_dropped_on_the_window() {
     // A PDF is not opened.
     drop(&mut h, dir.join("plano.pdf"));
     assert!(h.app.message.as_ref().unwrap().error);
-    // With changes, it asks before replacing the project.
+    // With changes, the project stays open in its tab (W9) and the file
+    // opens beside it.
     h.app.ed.rename_project("Con cambios").unwrap();
     drop(&mut h, project);
-    assert!(h.app.pending.is_some());
-    assert_eq!(h.model().project_name, "Con cambios");
+    assert!(h.app.pending.is_none());
+    assert_eq!(h.model().project_name, "Soltado");
+    assert!(h
+        .app
+        .projects
+        .iter()
+        .flatten()
+        .any(|p| p.ed.model().project_name == "Con cambios"));
     let _ = std::fs::remove_dir_all(dir);
 }
 

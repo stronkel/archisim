@@ -80,7 +80,8 @@ fn main() -> eframe::Result {
     // A project or an IFC file given on the command line (or by opening a
     // file with the application); a survey (DXF) goes into a new project's
     // terrain.
-    if let Some(path) = std::env::args_os().nth(1) {
+    // Several projects: each in a tab of its own (W9).
+    for path in std::env::args_os().skip(1) {
         let path = std::path::PathBuf::from(path);
         let ext = path
             .extension()

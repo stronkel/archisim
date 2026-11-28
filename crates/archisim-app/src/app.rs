@@ -308,6 +308,8 @@ enum Pending {
     FromTemplate(Option<PathBuf>),
     Open(Option<PathBuf>),
     Import(Option<PathBuf>),
+    /// Closing the project shown (W9).
+    CloseProject,
     Quit,
 }
 
@@ -355,6 +357,12 @@ pub struct ArchiSimApp {
     drag3d: Option<mouse3d::Drag3d>,
     /// What Cortar or Copiar kept.
     clipboard: Option<context_menu::Clipboard>,
+    /// The projects open (W9), in the order of their tabs; `None` is the
+    /// one shown.
+    projects: Vec<Option<projects::Parked>>,
+    /// Which open project is shown (to know where a copy comes from).
+    project_serial: u64,
+    next_serial: u64,
     /// Furniture dragged along the floor in the Maqueta.
     object_move: Option<placing::ObjectMove3d>,
     /// A handle of a Concepto volume being dragged in 3D, and the one
@@ -944,6 +952,9 @@ impl ArchiSimApp {
             object_grip_hover: None,
             context_menu: None,
             clipboard: None,
+            projects: vec![None],
+            project_serial: 1,
+            next_serial: 1,
             drag3d: None,
             bar_swatches: None,
             bar_rgb: None,
@@ -1341,7 +1352,15 @@ impl ArchiSimApp {
         }
     }
 
+    /// Shows a project opened or made now; the one shown before stays
+    /// open in its tab (W9) if it is worth keeping.
     fn replace_editor(&mut self, ed: Editor) {
+        self.show_new_project(ed);
+    }
+
+    /// Puts `ed` in the window with its tool settings and a fresh plan
+    /// tab, and returns the editor that was there.
+    fn install_editor(&mut self, ed: Editor) -> Editor {
         self.start.open = false;
         // Another project: the shared one is left (its working copy kept).
         if self.team.is_some() {
@@ -1371,7 +1390,7 @@ impl ArchiSimApp {
         self.road_settings = urban_ui::RoadSettings::new(ed.model());
         self.planting_points.clear();
         self.planting_settings = Default::default();
-        self.ed = ed;
+        let old = std::mem::replace(&mut self.ed, ed);
         self.drag = None;
         self.wall_tool.finish();
         self.slab_tool.finish();
@@ -1390,6 +1409,7 @@ impl ArchiSimApp {
             self.complain(problem);
         }
         self.coord_window = coord_ui::CoordWindow::default();
+        old
     }
 
     /// A tool key: M muro, F forjado, P puerta, V ventana, C cota, N cota
@@ -1431,7 +1451,10 @@ impl ArchiSimApp {
 
     /// Runs an action that would discard changes, asking first if needed.
     fn guarded(&mut self, action: Pending) {
-        if self.ed.is_modified() {
+        // Opening or making another project keeps this one open (W9):
+        // only closing it asks.
+        let discards = matches!(action, Pending::Quit | Pending::CloseProject);
+        if self.ed.is_modified() && discards {
             self.pending = Some(action);
         } else {
             self.run_pending(action);
@@ -1498,8 +1521,14 @@ impl ArchiSimApp {
                     self.import_path(&path);
                 }
             }
+            Pending::CloseProject => self.close_project_now(),
             Pending::Quit => {
-                self.allow_close = true;
+                // Every open project with changes asks in turn.
+                if self.next_unsaved_project() {
+                    self.pending = Some(Pending::Quit);
+                } else {
+                    self.allow_close = true;
+                }
             }
         }
     }
@@ -1684,36 +1713,29 @@ impl ArchiSimApp {
         if paths.is_empty() {
             return;
         }
-        let mut openable = paths.iter().filter(|p| crate::open_files::is_openable(p));
-        let Some(path) = openable.next().cloned() else {
+        let openable = paths.iter().filter(|p| crate::open_files::is_openable(p));
+        let openable: Vec<PathBuf> = openable.cloned().collect();
+        if openable.is_empty() {
             self.complain("ArchiSim abre proyectos .archisim y ficheros .ifc (y los .dxf se importan en la vista).");
             return;
-        };
-        let rest = openable.count();
-        if path
-            .extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case(archisim_team::EXTENSION))
-        {
-            self.open_team(&path);
-            return;
         }
-        let is_ifc = path
-            .extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case("ifc"));
-        self.guarded(if is_ifc {
-            Pending::Import(Some(path))
-        } else {
-            Pending::Open(Some(path))
-        });
-        if rest > 0 && self.message.as_ref().is_some_and(|m| !m.error) {
-            let text = self
-                .message
-                .as_ref()
-                .map(|m| m.text.clone())
-                .unwrap_or_default();
-            self.say(format!(
-                "{text} Se abre un fichero cada vez: {rest} más sin abrir."
-            ));
+        // Each one in a tab of its own (W9); a shared project, alone.
+        for path in openable {
+            if path
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case(archisim_team::EXTENSION))
+            {
+                self.open_team(&path);
+                return;
+            }
+            let is_ifc = path
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("ifc"));
+            self.guarded(if is_ifc {
+                Pending::Import(Some(path))
+            } else {
+                Pending::Open(Some(path))
+            });
         }
     }
 
@@ -2789,6 +2811,9 @@ impl ArchiSimApp {
             if self.ed.is_modified() {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                 self.pending = Some(Pending::Quit);
+            } else if self.any_project_modified() {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                self.run_pending(Pending::Quit);
             } else {
                 self.allow_close = true;
             }
@@ -3623,6 +3648,7 @@ mod planting_ui;
 mod pool_ui;
 mod presentation_ui;
 mod priorities_ui;
+mod projects;
 mod properties;
 mod props;
 mod railing_ui;

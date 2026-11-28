@@ -4,6 +4,11 @@ Lo que cambia en cada versión, en pocas líneas. ArchiSim enseña la parte de s
 
 Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): es la que busca la publicación.
 
+## 0.117.0
+
+- **Varios proyectos a la vez**: abrir o empezar un proyecto ya no cierra el que tienes; cada uno queda en una pestaña de la barra superior, con sus vistas como las dejaste, y se cierra con su ×. Soltar varios proyectos en la ventana los abre todos.
+- **Copiar de un proyecto a otro**: lo copiado en uno (muros con sus puertas y ventanas, forjados, techos, pilares, vigas, objetos, locales, escaleras, barandillas, muros cortina, cubiertas, zapatas y cajas) se pega en otro con Ctrl+V en el mismo sitio, o donde pinches con el clic derecho, con sus tipos y materiales; si el otro ya los tiene, usa los suyos.
+
 ## 0.116.0
 
 - **Tramas con piezas teñidas**: como en ArchKit, algunas piedras, tablas, baldosas y ladrillos van un tono más oscuros, y el dibujo gana vida.
