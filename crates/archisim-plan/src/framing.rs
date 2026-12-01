@@ -67,7 +67,8 @@ fn fill(role: Role) -> &'static str {
         Role::Joist | Role::Rafter => "#d8c7a6",
         Role::Rim | Role::RoofRim | Role::Blocking => "#9aa7b4",
         Role::Tie | Role::HeaderWeb | Role::Chord | Role::Collar => "#c8553d",
-        Role::Web => "#d9a441",
+        Role::Web | Role::Post => "#d9a441",
+        Role::BeamMember | Role::Knee => "#c8553d",
         Role::Strap | Role::Brace | Role::Gusset => "#4f6d8a",
         _ => "#cfd6dd",
     }

@@ -8,8 +8,8 @@
 use std::path::Path;
 
 use archisim_core::{
-    FrameMaterial, Framing, Layer, LayerFunction, Model, NewOpening, NewRoof, NewSlab, NewWall,
-    Point2, ReferenceLine, SlabFunction, WallFunction, WallSide, WallTop,
+    FrameMaterial, Framing, Layer, LayerFunction, MemberUsage, Model, NewOpening, NewRoof, NewSlab,
+    NewWall, Point2, ReferenceLine, SlabFunction, WallFunction, WallSide, WallTop,
 };
 
 type Res<T = ()> = Result<T, Box<dyn std::error::Error>>;
@@ -217,6 +217,49 @@ fn house(
         base_offset: 0.0,
         top: WallTop::Unconnected,
     })?;
+    // In steel, a light portal over the front: two framed box columns and
+    // a lattice beam with knee braces.
+    if material == FrameMaterial::Steel {
+        let steel = archisim_core::Profile::Rectangle {
+            width: 0.1,
+            depth: 0.1,
+        };
+        let ct = m.add_member_type("Pilar steel frame", MemberUsage::Column, osb, steel)?;
+        let bt = m.add_member_type(
+            "Viga steel frame en celosía",
+            MemberUsage::Beam,
+            osb,
+            archisim_core::Profile::Rectangle {
+                width: 0.1,
+                depth: 0.35,
+            },
+        )?;
+        let mut frame = Framing::steel();
+        frame.layout.ends = archisim_core::PostKind::Box;
+        frame.layout.joists = archisim_core::JoistKind::Truss;
+        frame.layout.knees = true;
+        m.set_type_framing(ct.0, Some(frame.clone()))?;
+        m.set_type_framing(bt.0, Some(frame))?;
+        let (a, b) = (at + Point2::new(1.5, -2.0), at + Point2::new(7.5, -2.0));
+        for p in [a, b] {
+            m.add_column(archisim_core::NewColumn {
+                member_type: ct,
+                level: pb,
+                position: p,
+                rotation: 0.0,
+                base_offset: 0.0,
+                top: WallTop::Unconnected,
+                height: 2.6,
+            })?;
+        }
+        m.add_beam(archisim_core::NewBeam {
+            member_type: bt,
+            level: pb,
+            start: a,
+            end: b,
+            top_offset: 2.6,
+        })?;
+    }
     Ok(())
 }
 

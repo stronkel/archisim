@@ -643,9 +643,13 @@ pub struct FrameLayout {
     pub jacks: u8,
     pub kings: u8,
     pub gap: f64,
-    /// Roofs: the trusses of a gable roof. Floors: the joists.
+    /// Roofs: the trusses of a gable roof. Floors and framed beams: the
+    /// joists (a framed column is made as `ends` says).
     pub truss: TrussKind,
     pub joists: JoistKind,
+    /// Framed beams: a knee brace under each end that meets a framed
+    /// column (a light portal).
+    pub knees: bool,
 }
 
 impl FrameLayout {
@@ -677,6 +681,7 @@ impl Default for FrameLayout {
             gap: 0.0,
             truss: TrussKind::Tie,
             joists: JoistKind::Plain,
+            knees: false,
         }
     }
 }
@@ -794,7 +799,9 @@ impl Framing {
 impl Model {
     /// Whether `id` is a wall type or a slab type (what can be framed).
     fn framable(&self, id: u64) -> bool {
-        self.wall_type(WallTypeId(id)).is_some() || self.slab_type(SlabTypeId(id)).is_some()
+        self.wall_type(WallTypeId(id)).is_some()
+            || self.slab_type(SlabTypeId(id)).is_some()
+            || self.member_type(crate::MemberTypeId(id)).is_some()
     }
 
     /// The framing of a wall type or slab type, if it has one.

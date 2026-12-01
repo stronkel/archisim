@@ -70,10 +70,16 @@ pub enum Role {
     Collar,
     /// The top or bottom chord of a floor truss.
     Chord,
+    /// A stud of a framed column.
+    Post,
+    /// A member of a framed beam.
+    BeamMember,
+    /// A knee brace from a framed column up to a framed beam.
+    Knee,
 }
 
 impl Role {
-    pub const ALL: [Role; 23] = [
+    pub const ALL: [Role; 26] = [
         Role::BottomTrack,
         Role::TopTrack,
         Role::TopPlate,
@@ -97,6 +103,9 @@ impl Role {
         Role::Web,
         Role::Collar,
         Role::Chord,
+        Role::Post,
+        Role::BeamMember,
+        Role::Knee,
     ];
 
     /// Its name, as each trade calls it.
@@ -131,6 +140,9 @@ impl Role {
             Role::Web => "Montante o diagonal de cercha",
             Role::Collar => "Puente (cercha habitable)",
             Role::Chord => "Cordón (cercha de forjado)",
+            Role::Post => "Montante de pilar",
+            Role::BeamMember => "Viga de entramado",
+            Role::Knee => "Tornapunta",
         }
     }
 
@@ -1378,7 +1390,7 @@ pub fn slab_members(model: &Model, id: archisim_core::SlabId) -> Vec<Member> {
             .into_iter()
             .flat_map(|j| {
                 if j.role == Role::Joist {
-                    floor_truss(&j, &f.track)
+                    floor_truss(&j, &f.track, j.section.depth)
                 } else {
                     vec![j]
                 }
@@ -1387,11 +1399,12 @@ pub fn slab_members(model: &Model, id: archisim_core::SlabId) -> Vec<Member> {
     }
 }
 
-/// The joist `j` as a floor truss: a flat chord at its top and bottom
+/// The joist `j` as a floor truss `depth` deep (its section for the
+/// webs): a flat chord at its top and bottom
 /// (of `chord`, opening inwards) and diagonals between them as long as its
 /// depth, with a post at each bearing.
-fn floor_truss(j: &Member, chord: &FrameSection) -> Vec<Member> {
-    let d = j.section.depth;
+fn floor_truss(j: &Member, chord: &FrameSection, depth: f64) -> Vec<Member> {
+    let d = depth;
     let (up, side) = (j.across, j.open);
     let axis = sub(j.end, j.start);
     let length = len(axis);
@@ -1685,6 +1698,151 @@ pub fn all_members(model: &Model) -> Vec<Member> {
     for r in model.roofs() {
         out.extend(roof_members(model, r.id));
     }
+    for c in model.columns() {
+        out.extend(column_members(model, c.id));
+    }
+    for b in model.beams() {
+        out.extend(beam_members(model, b.id));
+    }
+    out
+}
+
+/// The studs of a framed column: one, two back to back, a box of two
+/// closed lip to lip, or three, as its framing's `ends` says, standing from
+/// its base to its top with their depth along the section's `x`.
+pub fn column_members(model: &Model, id: archisim_core::ColumnId) -> Vec<Member> {
+    let Some(c) = model.column(id) else {
+        return Vec::new();
+    };
+    let Some(f) = model.type_framing(c.member_type.0) else {
+        return Vec::new();
+    };
+    let base = model.level(c.level).map_or(0.0, |l| l.elevation) + c.base_offset;
+    let (ex, ey) = (
+        [c.rotation.cos(), c.rotation.sin(), 0.0],
+        [-c.rotation.sin(), c.rotation.cos(), 0.0],
+    );
+    let w = f.stud.width;
+    let studs: Vec<(f64, f64)> = match f.layout.ends {
+        PostKind::None | PostKind::Single => vec![(0.0, 1.0)],
+        PostKind::Double => vec![(-w / 2.0, -1.0), (w / 2.0, 1.0)],
+        PostKind::Box => vec![(-w / 2.0, 1.0), (w / 2.0, -1.0)],
+        PostKind::Triple => vec![(-w, -1.0), (0.0, 1.0), (w, 1.0)],
+    };
+    studs
+        .into_iter()
+        .map(|(o, k)| {
+            let at = add(p3(c.position, base), mul(ey, o));
+            Member {
+                owner: SolidOwner::Column(id),
+                role: Role::Post,
+                material: f.material,
+                section: f.stud.clone(),
+                start: at,
+                end: add(at, [0.0, 0.0, c.height]),
+                across: ex,
+                open: mul(ey, k),
+                panel: None,
+                along: [0.0; 2],
+            }
+        })
+        .collect()
+}
+
+/// A framed beam: one member, two closed lip to lip, or a lattice as deep
+/// as its section (its framing's `joists`), hanging from its top; with
+/// `knees`, a knee brace under each end that meets a framed column.
+pub fn beam_members(model: &Model, id: archisim_core::BeamId) -> Vec<Member> {
+    let Some(b) = model.beam(id) else {
+        return Vec::new();
+    };
+    let Some(f) = model.type_framing(b.member_type.0) else {
+        return Vec::new();
+    };
+    let Some(dir) = (b.end - b.start).normalized() else {
+        return Vec::new();
+    };
+    let top = model.level(b.level).map_or(0.0, |l| l.elevation) + b.top_offset;
+    let side = v3(dir.perp_left());
+    let depth = model
+        .member_type(b.member_type)
+        .map_or(f.stud.depth, |t| t.profile.size().1)
+        .max(f.stud.depth);
+    let d = if f.layout.joists == JoistKind::Truss {
+        depth
+    } else {
+        f.stud.depth
+    };
+    let axis_z = top - d / 2.0;
+    let one = Member {
+        owner: SolidOwner::Beam(id),
+        role: Role::BeamMember,
+        material: f.material,
+        section: f.stud.clone(),
+        start: p3(b.start, axis_z),
+        end: p3(b.end, axis_z),
+        across: UP,
+        open: side,
+        panel: None,
+        along: [0.0, b.length()],
+    };
+    let mut out = match f.layout.joists {
+        JoistKind::Plain => vec![one.clone()],
+        JoistKind::Box => {
+            let w = f.stud.width / 2.0;
+            [-1.0, 1.0]
+                .into_iter()
+                .map(|k| {
+                    let shift = mul(side, k * w);
+                    Member {
+                        start: add(one.start, shift),
+                        end: add(one.end, shift),
+                        open: mul(side, -k),
+                        ..one.clone()
+                    }
+                })
+                .collect()
+        }
+        JoistKind::Truss => floor_truss(&one, &f.track, d)
+            .into_iter()
+            .map(|mut m| {
+                if m.role == Role::Chord {
+                    m.role = Role::BeamMember;
+                }
+                m
+            })
+            .collect(),
+    };
+    if f.layout.knees {
+        let bottom = top - d;
+        for (end, inward) in [(b.start, dir), (b.end, dir * -1.0)] {
+            let Some(c) = model.columns().find(|c| {
+                c.level == b.level
+                    && c.position.distance(end) < 0.3
+                    && model.type_framing(c.member_type.0).is_some()
+            }) else {
+                continue;
+            };
+            let col_base = model.level(c.level).map_or(0.0, |l| l.elevation) + c.base_offset;
+            let reach = 0.6_f64.min((bottom - col_base) * 0.4).min(b.length() * 0.3);
+            if reach < 0.2 {
+                continue;
+            }
+            let p0 = p3(c.position + inward * (f.stud.depth / 2.0), bottom - reach);
+            let p1 = p3(c.position + inward * (f.stud.depth / 2.0 + reach), bottom);
+            let a = sub(p1, p0);
+            let across = cross(side, a);
+            out.push(Member {
+                role: Role::Knee,
+                start: p0,
+                end: p1,
+                across: mul(across, 1.0 / len(across).max(1e-9)),
+                open: side,
+                along: [0.0; 2],
+                ..one.clone()
+            });
+        }
+    }
     out
 }
 
@@ -1700,6 +1858,12 @@ pub fn is_framed(model: &Model, owner: SolidOwner) -> bool {
         SolidOwner::Roof(id) | SolidOwner::Dormer(id, _) => model
             .roof(id)
             .is_some_and(|r| model.type_framing(r.roof_type.0).is_some()),
+        SolidOwner::Column(id) => model
+            .column(id)
+            .is_some_and(|c| model.type_framing(c.member_type.0).is_some()),
+        SolidOwner::Beam(id) => model
+            .beam(id)
+            .is_some_and(|b| model.type_framing(b.member_type.0).is_some()),
         _ => false,
     }
 }
@@ -2862,6 +3026,96 @@ mod tests {
             };
             assert!(s.volume() > 0.0, "{x:?}");
         }
+    }
+
+    #[test]
+    fn framed_columns_and_beams_make_a_light_portal() {
+        let mut m = framed_house(FrameMaterial::Steel);
+        let level = m.levels()[0].id;
+        let mat = m.materials().next().unwrap().id;
+        let square = Profile::Rectangle {
+            width: 0.15,
+            depth: 0.15,
+        };
+        let ct = m
+            .add_member_type("Pilar SF", MemberUsage::Column, mat, square)
+            .unwrap();
+        let bt = m
+            .add_member_type(
+                "Viga SF",
+                MemberUsage::Beam,
+                mat,
+                Profile::Rectangle {
+                    width: 0.1,
+                    depth: 0.4,
+                },
+            )
+            .unwrap();
+        let mut cols = Vec::new();
+        for x in [12.0, 16.0] {
+            cols.push(
+                m.add_column(NewColumn {
+                    member_type: ct,
+                    level,
+                    position: Point2::new(x, 0.0),
+                    rotation: 0.0,
+                    base_offset: 0.0,
+                    top: WallTop::Unconnected,
+                    height: 2.7,
+                })
+                .unwrap(),
+            );
+        }
+        let beam = m
+            .add_beam(NewBeam {
+                member_type: bt,
+                level,
+                start: Point2::new(12.0, 0.0),
+                end: Point2::new(16.0, 0.0),
+                top_offset: 2.7,
+            })
+            .unwrap();
+        // Not framed yet: nothing.
+        assert!(column_members(&m, cols[0]).is_empty());
+        let mut f = Framing::steel();
+        f.layout.ends = PostKind::Box;
+        f.layout.joists = JoistKind::Truss;
+        f.layout.knees = true;
+        m.set_type_framing(ct.0, Some(f.clone())).unwrap();
+        m.set_type_framing(bt.0, Some(f)).unwrap();
+        let posts = column_members(&m, cols[0]);
+        assert_eq!(posts.len(), 2);
+        assert!(
+            posts[0].open[1] * posts[1].open[1] < 0.0,
+            "a box: lip to lip"
+        );
+        assert!((posts[0].end[2] - 2.7).abs() < 1e-9);
+        let parts = beam_members(&m, beam);
+        let count = |r: Role| parts.iter().filter(|x| x.role == r).count();
+        assert_eq!(count(Role::BeamMember), 2, "two chords");
+        assert!(count(Role::Web) >= 8, "{}", count(Role::Web));
+        assert_eq!(count(Role::Knee), 2);
+        // The lattice is as deep as the beam's section, under its top.
+        let top = parts
+            .iter()
+            .map(|x| x.start[2].max(x.end[2]))
+            .fold(0.0, f64::max);
+        let low = parts
+            .iter()
+            .filter(|x| x.role != Role::Knee)
+            .map(|x| x.start[2].min(x.end[2]))
+            .fold(9.0, f64::min);
+        assert!(top < 2.7 + 1e-6 && top > 2.6, "{top}");
+        assert!((top - low) > 0.3 && (top - low) < 0.41, "{low}");
+        // The knees from the posts up to the beam's underside.
+        for k in parts.iter().filter(|x| x.role == Role::Knee) {
+            assert!(k.end[2] > k.start[2] + 0.2);
+            assert!((k.end[2] - (2.7 - 0.4)).abs() < 1e-6, "{k:?}");
+        }
+        assert!(is_framed(&m, SolidOwner::Column(cols[1])));
+        assert!(all_members(&m)
+            .iter()
+            .any(|x| x.owner == SolidOwner::Beam(beam)));
     }
 
     #[test]

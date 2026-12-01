@@ -549,6 +549,24 @@ impl ArchiSimApp {
                 let r = self.ed.edit_member_type(id, &name, material, profile);
                 self.report(r, "Tipo modificado: cambian todos sus elementos.");
             }
+            if let Some(f) = super::framing_ui::member_framing_group(
+                ui,
+                self.ed.model(),
+                id.0,
+                t.usage == MemberUsage::Beam,
+                &super::framing_ui::library_sections(),
+            ) {
+                let r = self.ed.transact("Entramado ligero", |m| {
+                    if let Some(f) = &f {
+                        archisim_library::frame_material(m, f.material);
+                    }
+                    m.set_type_framing(id.0, f)
+                });
+                self.report(
+                    r,
+                    "Entramado del tipo cambiado: míralo en 3D con «Entramado a la vista».",
+                );
+            }
             ui.add_space(4.0);
             ui.horizontal(|ui| {
                 if ui.button("Duplicar tipo").clicked() {
