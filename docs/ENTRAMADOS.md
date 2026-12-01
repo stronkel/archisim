@@ -63,6 +63,14 @@ El mismo día pidió que ArchiSim haga también lo de Tricalc LSF y que el progr
 - **Volteados**: los montantes abren hacia el final del muro en lugar de hacia el inicio. Las jambas y los montantes de apoyo de los huecos abren siempre hacia fuera del hueco.
 - **En la rejilla del proyecto**: los montantes se replantean cada separación desde el origen del proyecto, no desde el inicio de cada muro, y quedan uno encima de otro entre plantas y en línea a lo largo de varios muros (muros rectos).
 
+**Arriostramiento y huecos** (steel frame, fase 2; mismo grupo):
+- **Filas de travesaños**: de una a cuatro, repartidas a la misma distancia entre el canal de abajo y la altura libre más baja del panel.
+- **Bloqueo**: travesaños en línea; alternos (uno sí y otro no, más altos, para atornillarlos de frente); fleje de 50 mm por las dos caras, cortado en los huecos; o travesaños y fleje.
+- **Arriostramiento**: cruz de San Andrés de fleje de 60 mm por una cara o por las dos, de esquina a esquina de cada panel sin huecos, con una cartela de 200 mm en cada extremo.
+- **Dintel**: cajón de dos C (lo de antes), dos C espalda con espalda, o celosía (dos canales con montantes y diagonales alternas) para las luces grandes.
+- **Montantes de apoyo** (de 0 a 3) y **de refuerzo** (de 1 a 3) a cada lado de cada hueco.
+- **Holgura del hueco**: lo que el hueco del entramado es mayor que la carpintería por cada lado (0 a 20 mm), también bajo los antepechos.
+
 **Forjados**:
 - **Viguetas** perpendiculares al lado más largo del contorno, a la separación, recortadas por el contorno y los huecos.
 - Un **zuncho** por todo el borde y alrededor de los huecos.
@@ -131,7 +139,7 @@ Pino 45×145;madera;145;45
 
 - **Steel frame como Sketchframer** (pedido de Antonio del 01/12/2026, rama `bloque/steelframe`; las herramientas, no el código, que viene cifrado). Por fases:
   1. Perfiles y montantes como los fabrica la perfiladora: canales C o U, montantes dobles, extremos, encuentros en T, volteados, rejilla. **Hecha** (0.119).
-  2. Arriostramiento y huecos: bloqueos por subdivisiones, continuos o alternos; flejes, cruces de San Andrés y cartelas; dinteles en cajón o en celosía, número de montantes de apoyo y de jamba, holguras; pasatubos y taladros de anclaje.
+  2. Arriostramiento y huecos: bloqueos por subdivisiones, continuos o alternos; flejes, cruces de San Andrés y cartelas; dinteles en cajón o en celosía, número de montantes de apoyo y de jamba, holguras. **Hecha** (0.120); los pasatubos y taladros de anclaje van con las operaciones de máquina (fase 5).
   3. Cerchas, vigas y pórticos: cerchas de cubierta y de forjado con varios tipos de diagonal, aleros y cerchas habitables; vigas en cajón; pilares sueltos; pórticos ligeros con riostras y alma aligerada; escaleras de steel frame.
   4. Edición fina: «Modificadores» en cada elemento (añadir o quitar un montante, un perfil, un refuerzo, una placa), cortar paneles en vertical u horizontal, extender, recortar y esquina, muro entre dos, copiar propiedades y tabla de edición de muchos elementos.
   5. Operaciones de máquina y fichero de la perfiladora: muescas, embutidos, cortes de pestaña, perforaciones y taladros calculados en cada cruce. El estudio trabaja con perfiles de SFsystem y una perfiladora Pinnacle: cada máquina será un fichero de la biblioteca del estudio («Formatos de máquina»: qué operaciones hace, con qué herramientas y cómo escribe su fichero), sin marcas en el programa. Falta un fichero de ejemplo de la Pinnacle, su modelo y su lista de herramientas.
@@ -148,13 +156,13 @@ Pino 45×145;madera;145;45
   - En `Model`: `framings`, `type_framing`, `set_type_framing`, `frame_layer`, `frame_member_material`.
   - Los materiales de las piezas, con `archisim_library::frame_material`.
   - Formato versión 80: `framings` (`FramingOf`).
-  - Cómo se montan los montantes: `Framing::layout` (`FrameLayout`: `TrackFamily`, `StudMode`, `PostKind` para `ends` y `tees`, `flipped`, `on_grid`) y `Framing::track_section` (en C en canal C, el canal es el montante). Formato versión 127 (`LayoutOf`).
+  - Cómo se montan los montantes: `Framing::layout` (`FrameLayout`: `TrackFamily`, `StudMode`, `PostKind` para `ends` y `tees`, `flipped`, `on_grid`; y de la fase 2 `rows` con `block_rows`, `BlockKind`, `Bracing`, `HeaderKind`, `jacks`, `kings`, `gap`) y `Framing::track_section` (en C en canal C, el canal es el montante); `FrameSection::plate` y `is_flat` para flejes y cartelas. Formato versión 127 (`LayoutOf`).
 - **Piezas**: `archisim-geom::framing`.
   - Las piezas: `Member` con su `Role`, `open` (hacia dónde abre la C) y `along` (dónde va a lo largo del muro), y `wall_members` (los postes con `post_studs`, `tee_studs` y `tees_into`) (sobre `WallLine`: recto o curvo, `top_at` con el perfil y los planos de `Model::wall_trim_planes`; `header_section`), `slab_members`, `roof_members` (con los tirantes `Role::Tie`), `all_members`.
   - Paneles, cajones y lista de corte: `wall_panels`, `panel_elevation`, `deck_panels` (`Cassette`, `CASSETTE_MAX`, `plan`, `size`), `cut_list` (`CutLine`, `SectionTotal`, `BoardTotal`).
   - Cortes: `member_cut` (las chapas de una pieza en un plano), que usan la planta (`draw_layers`, clase `frame-cut`) y la sección (`section::frame_detail`).
   - IFC: `archisim-ifc::framing` (`write_frame_members`; el importador quita `ArchiSim_FramePart`).
-  - Sólidos: `member_triangles` (C y U de chapa, o madera maciza) y `frame_solids`.
+  - Sólidos: `member_triangles` (C y U de chapa, chapa plana de flejes y cartelas, o madera maciza; papeles `Strap`, `Brace`, `Gusset`, `HeaderWeb`) y `frame_solids`.
   - En 3D, con `with_frames_shown`: `model_solids` quita los elementos con entramado (`is_framed`) y pone sus piezas.
 - **Papel**: `archisim-plan::framing::breakdown_pages` (hojas A3) y `breakdown_svg` (una hoja larga).
 - **Excel**: `archisim-export::xlsx` (`workbook`, `Sheet`, `Cell`; un zip sin comprimir) y `framing_workbook`.

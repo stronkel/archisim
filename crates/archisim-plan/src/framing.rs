@@ -66,7 +66,8 @@ fn fill(role: Role) -> &'static str {
         Role::Noggin => "#7fa37a",
         Role::Joist | Role::Rafter => "#d8c7a6",
         Role::Rim | Role::RoofRim | Role::Blocking => "#9aa7b4",
-        Role::Tie => "#c8553d",
+        Role::Tie | Role::HeaderWeb => "#c8553d",
+        Role::Strap | Role::Brace | Role::Gusset => "#4f6d8a",
         _ => "#cfd6dd",
     }
 }
@@ -462,6 +463,7 @@ fn breakdown(model: &Model) -> Option<(String, f64)> {
             (Role::Header, "Dintel / antepecho"),
             (Role::Cripple, "Montante corto"),
             (Role::Noggin, "Travesaño"),
+            (Role::Brace, "Fleje / cruz"),
             (Role::Joist, "Vigueta / cabio"),
         ] {
             let _ = writeln!(

@@ -6656,6 +6656,33 @@ pub(crate) struct LayoutOf {
     pub flipped: bool,
     #[serde(default)]
     pub on_grid: bool,
+    #[serde(default = "one_u8")]
+    pub rows: u8,
+    #[serde(default = "noggin_code")]
+    pub blocking: String,
+    #[serde(default = "none_code")]
+    pub bracing: String,
+    #[serde(default = "box_code")]
+    pub header: String,
+    #[serde(default = "one_u8")]
+    pub jacks: u8,
+    #[serde(default = "one_u8")]
+    pub kings: u8,
+    #[serde(default)]
+    pub gap: f64,
+}
+
+fn one_u8() -> u8 {
+    1
+}
+fn noggin_code() -> String {
+    "noggin".into()
+}
+fn none_code() -> String {
+    "none".into()
+}
+fn box_code() -> String {
+    "box".into()
 }
 
 impl LayoutOf {
@@ -6667,6 +6694,13 @@ impl LayoutOf {
             tees: l.tees.code().into(),
             flipped: l.flipped,
             on_grid: l.on_grid,
+            rows: l.rows,
+            blocking: l.blocking.code().into(),
+            bracing: l.bracing.code().into(),
+            header: l.header.code().into(),
+            jacks: l.jacks,
+            kings: l.kings,
+            gap: l.gap,
         })
     }
 
@@ -6684,6 +6718,16 @@ impl LayoutOf {
             tees: core::PostKind::from_code(&self.tees).ok_or_else(|| bad("tees", &self.tees))?,
             flipped: self.flipped,
             on_grid: self.on_grid,
+            rows: self.rows,
+            blocking: core::BlockKind::from_code(&self.blocking)
+                .ok_or_else(|| bad("blocking", &self.blocking))?,
+            bracing: core::Bracing::from_code(&self.bracing)
+                .ok_or_else(|| bad("bracing", &self.bracing))?,
+            header: core::HeaderKind::from_code(&self.header)
+                .ok_or_else(|| bad("header", &self.header))?,
+            jacks: self.jacks,
+            kings: self.kings,
+            gap: self.gap,
         })
     }
 }

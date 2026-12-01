@@ -29,7 +29,9 @@ fn member_kind(role: Role) -> &'static str {
         Role::Noggin | Role::Blocking => "STRUT",
         Role::Rafter => "RAFTER",
         Role::Tie => "CHORD",
-        Role::Header | Role::Joist => "MEMBER",
+        Role::Header | Role::Joist | Role::HeaderWeb | Role::Strap => "MEMBER",
+        Role::Brace => "BRACE",
+        Role::Gusset => "PLATE",
     }
 }
 

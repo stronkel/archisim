@@ -4,6 +4,10 @@ Lo que cambia en cada versión, en pocas líneas. ArchiSim enseña la parte de s
 
 Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): es la que busca la publicación.
 
+## 0.120.0
+
+- **Steel frame, arriostramiento y huecos** (segunda fase): en el entramado de cada tipo de muro se eligen de una a cuatro filas de bloqueo, en línea, alternas, con fleje por las dos caras o con travesaños y fleje; cruces de San Andrés de fleje con cartelas por una o por las dos caras en los paneles sin huecos; el dintel en cajón, espalda con espalda o en celosía; cuántos montantes de apoyo y de refuerzo lleva cada lado de un hueco, y la holgura del hueco para el premarco. Salen en 3D, en los alzados de los paneles, en la lista de corte y en el IFC.
+
 ## 0.119.0
 
 - **Steel frame como lo fabrica la perfiladora** (primera fase): en el entramado de cada tipo de muro se elige si los canales son U o la misma C con la pestaña cortada, montantes sencillos o dobles espalda con espalda, qué va en los extremos del muro (uno, dos, tres montantes o un cajón) y en los encuentros en T (un montante en el centro, uno a cada lado del muro que llega, un cajón o los tres), hacia dónde abren los montantes y si se replantean desde el origen del proyecto para que queden uno encima de otro entre plantas.

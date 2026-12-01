@@ -21,7 +21,8 @@
 
 use crate::solid::{Solid, SolidOwner, P3};
 use archisim_core::{
-    FrameMaterial, FrameSection, Framing, Model, Point2, PostKind, StudMode, Vec2, WallId,
+    BlockKind, Bracing, FrameMaterial, FrameSection, Framing, HeaderKind, Model, Point2, PostKind,
+    StudMode, Vec2, WallId,
 };
 
 /// The longest prefabricated wall panel that travels on a lorry, metres.
@@ -55,10 +56,18 @@ pub enum Role {
     RoofRim,
     /// The tie across the foot of a pair of rafters (with them, a truss).
     Tie,
+    /// A flat strap across the studs, at a row of blocking.
+    Strap,
+    /// A diagonal strap of a St Andrew's cross.
+    Brace,
+    /// A gusset plate at the end of a diagonal strap.
+    Gusset,
+    /// A stud or diagonal inside a truss header.
+    HeaderWeb,
 }
 
 impl Role {
-    pub const ALL: [Role; 16] = [
+    pub const ALL: [Role; 20] = [
         Role::BottomTrack,
         Role::TopTrack,
         Role::TopPlate,
@@ -75,6 +84,10 @@ impl Role {
         Role::Rafter,
         Role::RoofRim,
         Role::Tie,
+        Role::Strap,
+        Role::Brace,
+        Role::Gusset,
+        Role::HeaderWeb,
     ];
 
     /// Its name, as each trade calls it.
@@ -102,6 +115,10 @@ impl Role {
             Role::Rafter => "Cabio",
             Role::RoofRim => "Zuncho de faldón",
             Role::Tie => "Tirante (cercha)",
+            Role::Strap => "Fleje horizontal",
+            Role::Brace => "Fleje diagonal (cruz)",
+            Role::Gusset => "Cartela",
+            Role::HeaderWeb => "Montante o diagonal del dintel",
         }
     }
 
@@ -534,18 +551,29 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
         .openings_in_wall(id)
         .filter_map(|o| {
             let t = model.opening_type(o.opening_type)?;
+            // The rough opening: the frame of the door or window and the
+            // gap round it.
+            let g = f.layout.gap.max(0.0);
             let (a, b) = o.span(t.width);
-            let zb = level_z + o.sill;
+            let (a, b) = (a - g, b + g);
+            let zb = level_z + o.sill - if o.sill > 0.01 { g } else { 0.0 };
             let top = stud_hi(a).min(stud_hi(b));
-            Some((a, b, zb.max(base), (zb + t.height).min(top)))
+            Some((
+                a,
+                b,
+                zb.max(base),
+                (level_z + o.sill + t.height + g).min(top),
+            ))
         })
         .filter(|h| h.1 > u0 && h.0 < u1 && h.3 > h.2)
         .collect();
-    let in_hole = |u: f64| {
-        holes
-            .iter()
-            .any(|h| u > h.0 - sw * 2.5 && u < h.1 + sw * 2.5)
-    };
+    // Jack and king studs at each side of a hole.
+    let (jacks, kings) = (
+        f.layout.jacks.clamp(1, 3) as f64,
+        f.layout.kings.clamp(1, 3) as f64,
+    );
+    let beside = (jacks + kings + 0.5) * sw;
+    let in_hole = |u: f64| holes.iter().any(|h| u > h.0 - beside && u < h.1 + beside);
     let lay_out = f.layout;
     // Which way the studs open: along the wall, or back (flipped).
     let open_k = if lay_out.flipped { -1.0 } else { 1.0 };
@@ -757,40 +785,111 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
         // Round each hole in this panel.
         let mut header_spans: Vec<(f64, f64, f64, f64)> = Vec::new();
         for &(a, b, zb, zt) in &holes {
-            let (a, b) = (a.max(pa + sw * 2.0), b.min(pb - sw * 2.0));
+            let reach = (jacks + kings) * sw;
+            let (a, b) = (a.max(pa + reach), b.min(pb - reach));
             if b <= a {
                 continue;
             }
             let room = stud_hi(a).min(stud_hi(b)) - zt;
             let hs = header_section(&f, b - a, room.max(0.0));
-            let hd = hs.depth.min(room.max(0.0));
-            for (side, k) in [(a - sw / 2.0, -1.0), (b + sw / 2.0, 1.0)] {
-                // Opening away from the hole, their webs to it.
-                studs.push((side, stud_lo, zt.min(stud_hi(side)), Role::JackStud, k));
-                studs.push((
-                    side + k * sw,
-                    stud_lo,
-                    stud_hi(side + k * sw),
-                    Role::KingStud,
-                    k,
-                ));
+            let truss = lay_out.header == HeaderKind::Truss;
+            // A truss header is as deep as it can usefully be.
+            let hd = if truss {
+                room.max(0.0)
+                    .min((b - a) / 3.0)
+                    .max(hs.depth.min(room.max(0.0)))
+            } else {
+                hs.depth.min(room.max(0.0))
+            };
+            for (edge, k) in [(a, -1.0), (b, 1.0)] {
+                // Opening away from the hole, their webs to it: the jack
+                // studs under the header, then the kings, full height.
+                for i in 0..jacks as usize {
+                    let u = edge + k * sw * (0.5 + i as f64);
+                    studs.push((u, stud_lo, zt.min(stud_hi(u)), Role::JackStud, k));
+                }
+                for j in 0..kings as usize {
+                    let u = edge + k * sw * (jacks + 0.5 + j as f64);
+                    studs.push((u, stud_lo, stud_hi(u), Role::KingStud, k));
+                }
             }
-            header_spans.push((a - sw, b + sw, zb, zt + hd));
-            // The header: two members on edge, one at each face of the
-            // frame (a box), over the jack studs.
+            let (ha, hb) = (a - sw * jacks, b + sw * jacks);
+            header_spans.push((ha, hb, zb, zt + hd));
+            let mid = (a + b) / 2.0;
             if hd > 0.02 {
-                let side = (line.depth - hs.width) / 2.0;
-                for k in [-1.0, 1.0] {
-                    let mid = (a + b) / 2.0;
-                    push(
-                        Role::Header,
-                        (a - sw, at_off(a - sw, zt + hd / 2.0, k * side)),
-                        (b + sw, at_off(b + sw, zt + hd / 2.0, k * side)),
-                        UP,
-                        mul(n3(mid), -k),
-                        pi,
-                        Some(hs.clone()),
-                    );
+                match lay_out.header {
+                    // Two members on edge, one at each face of the frame
+                    // (a box), over the jack studs.
+                    HeaderKind::Box => {
+                        let side = (line.depth - hs.width) / 2.0;
+                        for k in [-1.0, 1.0] {
+                            push(
+                                Role::Header,
+                                (ha, at_off(ha, zt + hd / 2.0, k * side)),
+                                (hb, at_off(hb, zt + hd / 2.0, k * side)),
+                                UP,
+                                mul(n3(mid), -k),
+                                pi,
+                                Some(hs.clone()),
+                            );
+                        }
+                    }
+                    // Two members web to web in the middle of the frame.
+                    HeaderKind::BackToBack => {
+                        for k in [-1.0, 1.0] {
+                            push(
+                                Role::Header,
+                                (ha, at_off(ha, zt + hd / 2.0, k * hs.width / 2.0)),
+                                (hb, at_off(hb, zt + hd / 2.0, k * hs.width / 2.0)),
+                                UP,
+                                mul(n3(mid), k),
+                                pi,
+                                Some(hs.clone()),
+                            );
+                        }
+                    }
+                    // A track above and below, and studs and diagonals
+                    // between them.
+                    HeaderKind::Truss => {
+                        let lo = zt + tw / 2.0;
+                        let hi = zt + hd - tw / 2.0;
+                        for (z, up) in [(lo, 1.0), (hi, -1.0)] {
+                            push(
+                                Role::Header,
+                                (ha, at(ha, z)),
+                                (hb, at(hb, z)),
+                                n3(mid),
+                                mul(UP, up),
+                                pi,
+                                Some(f.track_section().clone()),
+                            );
+                        }
+                        let (wa, wb) = (ha + sw / 2.0, hb - sw / 2.0);
+                        let bays = ((wb - wa) / (hd - tw).max(0.1)).round().max(1.0) as usize;
+                        let step = (wb - wa) / bays as f64;
+                        let (z0, z1) = (zt + tw, zt + hd - tw);
+                        for i in 0..=bays {
+                            let u = wa + step * i as f64;
+                            push(
+                                Role::HeaderWeb,
+                                (u, at(u, z0)),
+                                (u, at(u, z1)),
+                                n3(u),
+                                v3(line.tangent(u)),
+                                pi,
+                                None,
+                            );
+                            if i < bays {
+                                let (u0, u1) = (u, u + step);
+                                let (za, zb2) = if i % 2 == 0 { (z0, z1) } else { (z1, z0) };
+                                let (p0, p1) = (at(u0, za), at(u1, zb2));
+                                let axis = sub(p1, p0);
+                                let open = cross(n3(u0), axis);
+                                let open = mul(open, 1.0 / len(open).max(1e-9));
+                                push(Role::HeaderWeb, (u0, p0), (u1, p1), n3(u0), open, pi, None);
+                            }
+                        }
+                    }
                 }
             }
             let sill = zb > stud_lo + tw * 2.0;
@@ -831,35 +930,140 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
                 );
             }
         }
-        // A row of noggins at one height, between the full-height studs.
-        if f.noggins {
+        // Rows of blocking between the full-height studs, evenly up the
+        // wall: noggins (in line or alternately higher) and straps.
+        let rows = lay_out.block_rows(f.noggins);
+        let strap_t = f.stud.thickness.max(0.001) * 1000.0;
+        let strap = FrameSection::plate(50.0, strap_t);
+        // Off a face of the frame, `k` = 1 left, -1 right.
+        let face = |k: f64, t: f64| k * (line.depth / 2.0 + t / 2.0);
+        if rows > 0 {
             let low = (0..=40)
                 .map(|i| stud_hi(u0 + (u1 - u0) * i as f64 / 40.0))
                 .fold(f64::INFINITY, f64::min);
-            let zm = (stud_lo + low.max(stud_lo + 0.4)) / 2.0;
+            let span = low.max(stud_lo + 0.4) - stud_lo;
             let full: Vec<f64> = studs
                 .iter()
                 .filter(|s| (s.1 - stud_lo).abs() < 1e-6 && (s.2 - stud_hi(s.0)).abs() < 1e-6)
                 .map(|s| s.0)
                 .collect();
-            for pair in full.windows(2) {
-                let (s0, s1) = (pair[0] + sw / 2.0, pair[1] - sw / 2.0);
-                if s1 - s0 < 0.05 || zm > stud_hi(pair[0]).min(stud_hi(pair[1])) - 0.1 {
-                    continue;
-                }
-                let blocked = header_spans
+            let blocked = |s0: f64, s1: f64, z: f64| {
+                header_spans
                     .iter()
-                    .any(|h| s1 > h.0 && s0 < h.1 && zm > h.2 - tw && zm < h.3 + tw);
-                if !blocked {
+                    .any(|h| s1 > h.0 && s0 < h.1 && z > h.2 - tw && z < h.3 + tw)
+            };
+            for r in 1..=rows {
+                let zm = stud_lo + span * r as f64 / (rows as f64 + 1.0);
+                if lay_out.blocking.noggins() {
+                    for (i, pair) in full.windows(2).enumerate() {
+                        let (s0, s1) = (pair[0] + sw / 2.0, pair[1] - sw / 2.0);
+                        let staggered = lay_out.blocking == BlockKind::Staggered && i % 2 == 1;
+                        let z = zm
+                            + if staggered {
+                                f.track_section().width * 1.5
+                            } else {
+                                0.0
+                            };
+                        if s1 - s0 < 0.05
+                            || z > stud_hi(pair[0]).min(stud_hi(pair[1])) - 0.1
+                            || blocked(s0, s1, z)
+                        {
+                            continue;
+                        }
+                        push(
+                            Role::Noggin,
+                            (s0, at(s0, z)),
+                            (s1, at(s1, z)),
+                            n3((s0 + s1) / 2.0),
+                            UP,
+                            pi,
+                            None,
+                        );
+                    }
+                }
+                if lay_out.blocking.straps() {
+                    // Along the panel on both faces, broken at the holes.
+                    let mut cuts_at: Vec<(f64, f64)> = header_spans
+                        .iter()
+                        .filter(|h| zm > h.2 - tw && zm < h.3 + tw)
+                        .map(|h| (h.0, h.1))
+                        .collect();
+                    cuts_at.sort_by(|x, y| x.0.total_cmp(&y.0));
+                    let mut from = pa;
+                    let mut runs = Vec::new();
+                    for (h0, h1) in cuts_at {
+                        if h0 > from {
+                            runs.push((from, h0.min(pb)));
+                        }
+                        from = from.max(h1);
+                    }
+                    if pb > from {
+                        runs.push((from, pb));
+                    }
+                    for (r0, r1) in runs.into_iter().filter(|r| r.1 - r.0 > 0.1) {
+                        for k in [-1.0, 1.0] {
+                            let o = face(k, strap.thickness);
+                            push(
+                                Role::Strap,
+                                (r0, at_off(r0, zm, o)),
+                                (r1, at_off(r1, zm, o)),
+                                UP,
+                                mul(n3((r0 + r1) / 2.0), k),
+                                pi,
+                                Some(strap.clone()),
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        // A St Andrew's cross of straps over each panel clear of holes,
+        // with a gusset plate at each end.
+        let faces: &[f64] = match lay_out.bracing {
+            Bracing::None => &[],
+            Bracing::OneFace => &[-1.0],
+            Bracing::BothFaces => &[-1.0, 1.0],
+        };
+        let clear = !header_spans.iter().any(|h| h.1 > pa && h.0 < pb) && !line.curved;
+        if clear && pb - pa > 0.6 {
+            let brace = FrameSection::plate(60.0, strap_t);
+            let gusset = FrameSection::plate(200.0, strap_t);
+            let (ua, ub) = (pa + sw / 2.0, pb - sw / 2.0);
+            for &k in faces {
+                let o = face(k, brace.thickness);
+                for (from, to) in [
+                    ((ua, stud_lo), (ub, stud_hi(ub))),
+                    ((ua, stud_hi(ua)), (ub, stud_lo)),
+                ] {
+                    let (p0, p1) = (at_off(from.0, from.1, o), at_off(to.0, to.1, o));
+                    let n = n3((ua + ub) / 2.0);
+                    let axis = sub(p1, p0);
+                    let across = cross(n, axis);
+                    let across = mul(across, 1.0 / len(across).max(1e-9));
                     push(
-                        Role::Noggin,
-                        (s0, at(s0, zm)),
-                        (s1, at(s1, zm)),
-                        n3((s0 + s1) / 2.0),
-                        UP,
+                        Role::Brace,
+                        (from.0, p0),
+                        (to.0, p1),
+                        across,
+                        mul(n, k),
                         pi,
-                        None,
+                        Some(brace.clone()),
                     );
+                }
+                let og = face(k, brace.thickness * 2.0 + gusset.thickness);
+                for (u, inward) in [(pa, 1.0), (pb, -1.0)] {
+                    for z in [stud_lo + 0.1, stud_hi(u) - 0.1] {
+                        let (g0, g1) = (u, u + inward * 0.2);
+                        push(
+                            Role::Gusset,
+                            (g0.min(g1), at_off(g0.min(g1), z, og)),
+                            (g0.max(g1), at_off(g0.max(g1), z, og)),
+                            UP,
+                            mul(n3(u), k),
+                            pi,
+                            Some(gusset.clone()),
+                        );
+                    }
                 }
             }
         }
@@ -1274,7 +1478,9 @@ pub fn member_triangles(m: &Member) -> Vec<[P3; 3]> {
     let axis = sub(m.end, m.start);
     let s = &m.section;
     let (d, w) = (s.depth / 2.0, s.width / 2.0);
-    let rects: Vec<(f64, f64, f64, f64)> = if s.is_steel() {
+    let rects: Vec<(f64, f64, f64, f64)> = if s.is_flat() {
+        vec![(-d, d, -w, w)]
+    } else if s.is_steel() {
         let t = s.thickness.max(0.0005);
         let mut r = vec![(-d, d, -w, -w + t), (-d, -d + t, -w, w), (d - t, d, -w, w)];
         if s.lip > 0.0 {
@@ -1742,7 +1948,8 @@ pub fn panel_elevation(p: &Panel) -> Vec<(Role, [f64; 2], [f64; 2], f64)> {
         .map(|m| {
             // How wide it is drawn: the flange of the studs, how high the
             // tracks lie.
-            let w = if m.role == Role::Header {
+            // Straps, plates and members lying on edge show their depth.
+            let w = if m.section.is_flat() || m.across[2].abs() > 0.5 {
                 m.section.depth
             } else if m.role.of_track() {
                 if m.section.is_steel() {
@@ -2131,6 +2338,110 @@ mod tests {
         let mut fr = m.type_framing(wt.0).unwrap().clone();
         f(&mut fr.layout);
         m.set_type_framing(wt.0, Some(fr)).unwrap();
+    }
+
+    #[test]
+    fn walls_are_braced_and_blocked_as_the_frame_says() {
+        let mut m = framed_house(FrameMaterial::Steel);
+        let w = m.walls().next().unwrap().id;
+        let count = |m: &Model, r: Role| wall_members(m, w).iter().filter(|x| x.role == r).count();
+        let one_row = count(&m, Role::Noggin);
+        assert!(one_row > 4, "{one_row}");
+        // Three rows: three times the noggins, give or take the door.
+        with_layout(&mut m, |l| l.rows = 3);
+        let three = count(&m, Role::Noggin);
+        assert!(three > one_row * 2, "{one_row} → {three}");
+        // Staggered: the same number, every other one higher.
+        with_layout(&mut m, |l| l.blocking = BlockKind::Staggered);
+        let staggered: Vec<Member> = wall_members(&m, w)
+            .into_iter()
+            .filter(|x| x.role == Role::Noggin)
+            .collect();
+        let heights: std::collections::BTreeSet<i64> = staggered
+            .iter()
+            .map(|x| (x.start[2] * 1000.0) as i64)
+            .collect();
+        assert!(heights.len() >= 6, "{heights:?}");
+        // Straps only: no noggins, a flat strap on each face per row.
+        with_layout(&mut m, |l| l.blocking = BlockKind::Strap);
+        assert_eq!(count(&m, Role::Noggin), 0);
+        let straps: Vec<Member> = wall_members(&m, w)
+            .into_iter()
+            .filter(|x| x.role == Role::Strap)
+            .collect();
+        assert!(straps.len() >= 6, "{}", straps.len());
+        assert!(straps.iter().all(|x| x.section.is_flat()));
+        assert!(straps.iter().any(|x| x.open[1] > 0.5) && straps.iter().any(|x| x.open[1] < -0.5));
+        // A cross on both faces of the panel without the door only.
+        with_layout(&mut m, |l| l.bracing = Bracing::BothFaces);
+        let braces: Vec<Member> = wall_members(&m, w)
+            .into_iter()
+            .filter(|x| x.role == Role::Brace)
+            .collect();
+        assert_eq!(braces.len(), 4, "two diagonals on each face of one panel");
+        assert!(
+            braces.iter().all(|x| x.along[0].min(x.along[1]) > 3.5),
+            "clear of the door"
+        );
+        assert!(braces.iter().all(|x| (x.start[2] - x.end[2]).abs() > 2.0));
+        assert_eq!(count(&m, Role::Gusset), 8);
+        // Every piece still a closed solid.
+        for x in wall_members(&m, w) {
+            let s = Solid {
+                owner: x.owner,
+                material: MaterialId(0),
+                triangles: member_triangles(&x),
+            };
+            assert!(s.volume() > 0.0, "{x:?}");
+        }
+    }
+
+    #[test]
+    fn openings_take_the_header_and_studs_of_the_frame() {
+        let mut m = framed_house(FrameMaterial::Steel);
+        let w = m.walls().next().unwrap().id;
+        let of = |m: &Model, r: Role| -> Vec<Member> {
+            wall_members(m, w)
+                .into_iter()
+                .filter(|x| x.role == r)
+                .collect()
+        };
+        assert_eq!(of(&m, Role::JackStud).len(), 2);
+        assert_eq!(of(&m, Role::KingStud).len(), 2);
+        with_layout(&mut m, |l| {
+            l.jacks = 2;
+            l.kings = 2;
+        });
+        assert_eq!(of(&m, Role::JackStud).len(), 4);
+        assert_eq!(of(&m, Role::KingStud).len(), 4);
+        // The gap widens the hole by its two sides.
+        let span = |m: &Model| {
+            let j = of(m, Role::JackStud);
+            let a = j.iter().map(|x| x.along[0]).fold(f64::INFINITY, f64::min);
+            let b = j
+                .iter()
+                .map(|x| x.along[0])
+                .fold(f64::NEG_INFINITY, f64::max);
+            b - a
+        };
+        let before = span(&m);
+        with_layout(&mut m, |l| l.gap = 0.02);
+        assert!(
+            (span(&m) - before - 0.04).abs() < 0.005,
+            "{before} → {}",
+            span(&m)
+        );
+        // Back to back: two headers side by side, opening away.
+        with_layout(&mut m, |l| l.header = HeaderKind::BackToBack);
+        let h = of(&m, Role::Header);
+        assert_eq!(h.len(), 2);
+        assert!(h[0].open[1] * h[1].open[1] < 0.0);
+        // A truss: two chords, posts and diagonals.
+        with_layout(&mut m, |l| l.header = HeaderKind::Truss);
+        assert_eq!(of(&m, Role::Header).len(), 2);
+        let webs = of(&m, Role::HeaderWeb);
+        assert!(webs.len() >= 3, "{}", webs.len());
+        assert!(webs.iter().any(|x| (x.start[0] - x.end[0]).abs() > 0.05));
     }
 
     #[test]

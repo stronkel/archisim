@@ -86,6 +86,23 @@ impl FrameSection {
         }
     }
 
+    /// A flat steel strap or plate `width_mm` wide: its `depth` is the
+    /// width and its `width` the thickness.
+    pub fn plate(width_mm: f64, t_mm: f64) -> Self {
+        FrameSection {
+            name: format!("Fleje {width_mm:.0}×{t_mm}").replace('.', ","),
+            depth: width_mm / 1000.0,
+            width: t_mm / 1000.0,
+            lip: 0.0,
+            thickness: t_mm / 1000.0,
+        }
+    }
+
+    /// Whether it is a flat strap or plate.
+    pub fn is_flat(&self) -> bool {
+        self.is_steel() && self.width <= self.thickness * 1.01
+    }
+
     /// A timber section.
     pub fn timber(width_mm: f64, depth_mm: f64) -> Self {
         FrameSection {
@@ -103,7 +120,9 @@ impl FrameSection {
 
     /// The area of the section, m².
     pub fn area(&self) -> f64 {
-        if self.is_steel() {
+        if self.is_flat() {
+            self.depth * self.thickness
+        } else if self.is_steel() {
             (self.depth + 2.0 * self.width + 2.0 * self.lip) * self.thickness
         } else {
             self.depth * self.width
@@ -365,9 +384,137 @@ impl PostKind {
     }
 }
 
+/// What the rows of blocking between the studs of a wall are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BlockKind {
+    /// A piece of track between each pair of studs, all at one height.
+    #[default]
+    Noggin,
+    /// The same, every other one a little higher (to screw them through
+    /// the studs from both sides).
+    Staggered,
+    /// A flat strap screwed across the studs, on both faces.
+    Strap,
+    /// Both: noggins, and a strap over them on both faces.
+    NogginAndStrap,
+}
+
+impl BlockKind {
+    pub const ALL: [BlockKind; 4] = [
+        BlockKind::Noggin,
+        BlockKind::Staggered,
+        BlockKind::Strap,
+        BlockKind::NogginAndStrap,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            BlockKind::Noggin => "Bloqueos en línea",
+            BlockKind::Staggered => "Bloqueos alternos",
+            BlockKind::Strap => "Fleje por las dos caras",
+            BlockKind::NogginAndStrap => "Bloqueos y fleje",
+        }
+    }
+
+    pub fn code(self) -> &'static str {
+        match self {
+            BlockKind::Noggin => "noggin",
+            BlockKind::Staggered => "staggered",
+            BlockKind::Strap => "strap",
+            BlockKind::NogginAndStrap => "both",
+        }
+    }
+
+    pub fn from_code(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.code() == s)
+    }
+
+    pub fn noggins(self) -> bool {
+        !matches!(self, BlockKind::Strap)
+    }
+
+    pub fn straps(self) -> bool {
+        matches!(self, BlockKind::Strap | BlockKind::NogginAndStrap)
+    }
+}
+
+/// The diagonal bracing of the panels of a wall: flat straps from corner
+/// to corner (a St Andrew's cross), with a gusset plate at each end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Bracing {
+    /// None: the boards brace the panels.
+    #[default]
+    None,
+    /// A cross on the inner face of each panel clear of holes.
+    OneFace,
+    /// A cross on each face.
+    BothFaces,
+}
+
+impl Bracing {
+    pub const ALL: [Bracing; 3] = [Bracing::None, Bracing::OneFace, Bracing::BothFaces];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Bracing::None => "Sin cruces (arriostran los tableros)",
+            Bracing::OneFace => "Cruz de San Andrés por una cara",
+            Bracing::BothFaces => "Cruz de San Andrés por las dos caras",
+        }
+    }
+
+    pub fn code(self) -> &'static str {
+        match self {
+            Bracing::None => "none",
+            Bracing::OneFace => "one",
+            Bracing::BothFaces => "both",
+        }
+    }
+
+    pub fn from_code(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.code() == s)
+    }
+}
+
+/// How the header over a door or window is made.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum HeaderKind {
+    /// Two members on edge, one at each face of the frame.
+    #[default]
+    Box,
+    /// Two members back to back in the middle of the frame.
+    BackToBack,
+    /// A small truss: a track above and below and studs and diagonals
+    /// between them, as deep as the room over the hole allows.
+    Truss,
+}
+
+impl HeaderKind {
+    pub const ALL: [HeaderKind; 3] = [HeaderKind::Box, HeaderKind::BackToBack, HeaderKind::Truss];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            HeaderKind::Box => "En cajón (una pieza en cada cara)",
+            HeaderKind::BackToBack => "Doble espalda con espalda",
+            HeaderKind::Truss => "En celosía",
+        }
+    }
+
+    pub fn code(self) -> &'static str {
+        match self {
+            HeaderKind::Box => "box",
+            HeaderKind::BackToBack => "btb",
+            HeaderKind::Truss => "truss",
+        }
+    }
+
+    pub fn from_code(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.code() == s)
+    }
+}
+
 /// How the studs of a wall are laid out and finished: what a roll-former
 /// is set up for (the fabrication rules of the frame).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FrameLayout {
     /// Steel only: what the tracks are.
     pub family: TrackFamily,
@@ -385,6 +532,30 @@ pub struct FrameLayout {
     /// from the wall's start, so that they stand over the studs below and
     /// in line along a run of walls.
     pub on_grid: bool,
+    /// Rows of blocking up the wall (0 to 4), when the framing has
+    /// noggins, and what they are.
+    pub rows: u8,
+    pub blocking: BlockKind,
+    pub bracing: Bracing,
+    /// Over doors and windows: the header, how many jack studs carry it
+    /// and how many full-height king studs stand beside them (1 to 3),
+    /// and how much wider and higher than the frame of the door or window
+    /// the rough opening is, each side (m).
+    pub header: HeaderKind,
+    pub jacks: u8,
+    pub kings: u8,
+    pub gap: f64,
+}
+
+impl FrameLayout {
+    /// The rows of blocking of a wall framed with `noggins`.
+    pub fn block_rows(&self, noggins: bool) -> u8 {
+        if noggins {
+            self.rows.clamp(1, 4)
+        } else {
+            0
+        }
+    }
 }
 
 impl Default for FrameLayout {
@@ -396,6 +567,13 @@ impl Default for FrameLayout {
             tees: PostKind::None,
             flipped: false,
             on_grid: false,
+            rows: 1,
+            blocking: BlockKind::Noggin,
+            bracing: Bracing::None,
+            header: HeaderKind::Box,
+            jacks: 1,
+            kings: 1,
+            gap: 0.0,
         }
     }
 }

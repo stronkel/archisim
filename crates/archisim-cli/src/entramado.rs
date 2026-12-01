@@ -66,6 +66,12 @@ fn house(
     facade.layout.ends = archisim_core::PostKind::Box;
     facade.layout.tees = archisim_core::PostKind::Double;
     facade.layout.on_grid = true;
+    // Two rows of staggered noggins, a cross on the inner face of the
+    // blind panels and a gap round the windows for the subframe.
+    facade.layout.rows = 2;
+    facade.layout.blocking = archisim_core::BlockKind::Staggered;
+    facade.layout.bracing = archisim_core::Bracing::OneFace;
+    facade.layout.gap = 0.01;
     m.set_type_framing(wt.0, Some(facade))?;
     let st = m.add_slab_type(
         format!("Forjado {tag}"),

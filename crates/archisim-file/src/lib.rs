@@ -3476,6 +3476,13 @@ mod tests {
             tees: archisim_core::PostKind::Triple,
             flipped: true,
             on_grid: true,
+            rows: 3,
+            blocking: archisim_core::BlockKind::NogginAndStrap,
+            bracing: archisim_core::Bracing::BothFaces,
+            header: archisim_core::HeaderKind::Truss,
+            jacks: 2,
+            kings: 3,
+            gap: 0.015,
         };
         m.set_type_framing(wt.0, Some(steel.clone())).unwrap();
         let mut wood = archisim_core::Framing::timber();
