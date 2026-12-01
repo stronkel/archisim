@@ -3483,6 +3483,8 @@ mod tests {
             jacks: 2,
             kings: 3,
             gap: 0.015,
+            truss: archisim_core::TrussKind::Fink,
+            joists: archisim_core::JoistKind::Truss,
         };
         m.set_type_framing(wt.0, Some(steel.clone())).unwrap();
         let mut wood = archisim_core::Framing::timber();

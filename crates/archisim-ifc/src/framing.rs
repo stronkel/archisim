@@ -31,6 +31,9 @@ fn member_kind(role: Role) -> &'static str {
         Role::Tie => "CHORD",
         Role::Header | Role::Joist | Role::HeaderWeb | Role::Strap => "MEMBER",
         Role::Brace => "BRACE",
+        Role::Web => "MEMBER",
+        Role::Collar => "COLLAR",
+        Role::Chord => "CHORD",
         Role::Gusset => "PLATE",
     }
 }

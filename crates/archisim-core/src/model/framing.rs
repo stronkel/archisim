@@ -512,6 +512,104 @@ impl HeaderKind {
     }
 }
 
+/// How the rafters of a gable roof are tied into trusses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TrussKind {
+    /// A tie at the foot of each pair of rafters, nothing inside.
+    #[default]
+    Tie,
+    /// A post from the tie to the ridge.
+    KingPost,
+    /// Posts, and diagonals rising towards the ridge.
+    Howe,
+    /// Posts, and diagonals falling towards the ridge.
+    Pratt,
+    /// The W: four diagonals from two nodes at the thirds of the tie.
+    Fink,
+    /// Diagonals one way and the other, no posts.
+    Warren,
+    /// Room inside: two posts at the quarters (the walls of the attic) and
+    /// a collar between the rafters over them.
+    Attic,
+}
+
+impl TrussKind {
+    pub const ALL: [TrussKind; 7] = [
+        TrussKind::Tie,
+        TrussKind::KingPost,
+        TrussKind::Howe,
+        TrussKind::Pratt,
+        TrussKind::Fink,
+        TrussKind::Warren,
+        TrussKind::Attic,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            TrussKind::Tie => "Par y tirante",
+            TrussKind::KingPost => "Pendolón",
+            TrussKind::Howe => "Howe (diagonales hacia la cumbrera)",
+            TrussKind::Pratt => "Pratt (diagonales hacia el apoyo)",
+            TrussKind::Fink => "Fink (en W)",
+            TrussKind::Warren => "Warren (sin montantes)",
+            TrussKind::Attic => "Habitable (bajo cubierta)",
+        }
+    }
+
+    pub fn code(self) -> &'static str {
+        match self {
+            TrussKind::Tie => "tie",
+            TrussKind::KingPost => "king",
+            TrussKind::Howe => "howe",
+            TrussKind::Pratt => "pratt",
+            TrussKind::Fink => "fink",
+            TrussKind::Warren => "warren",
+            TrussKind::Attic => "attic",
+        }
+    }
+
+    pub fn from_code(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.code() == s)
+    }
+}
+
+/// What each joist of a framed floor is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum JoistKind {
+    /// One member.
+    #[default]
+    Plain,
+    /// Two closed lip to lip (a box beam).
+    Box,
+    /// A lattice: a flat chord above and below and diagonals between them,
+    /// through which ducts and pipes run.
+    Truss,
+}
+
+impl JoistKind {
+    pub const ALL: [JoistKind; 3] = [JoistKind::Plain, JoistKind::Box, JoistKind::Truss];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            JoistKind::Plain => "Viguetas sencillas",
+            JoistKind::Box => "Vigas en cajón",
+            JoistKind::Truss => "Cerchas de forjado (celosía)",
+        }
+    }
+
+    pub fn code(self) -> &'static str {
+        match self {
+            JoistKind::Plain => "plain",
+            JoistKind::Box => "box",
+            JoistKind::Truss => "truss",
+        }
+    }
+
+    pub fn from_code(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.code() == s)
+    }
+}
+
 /// How the studs of a wall are laid out and finished: what a roll-former
 /// is set up for (the fabrication rules of the frame).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -545,6 +643,9 @@ pub struct FrameLayout {
     pub jacks: u8,
     pub kings: u8,
     pub gap: f64,
+    /// Roofs: the trusses of a gable roof. Floors: the joists.
+    pub truss: TrussKind,
+    pub joists: JoistKind,
 }
 
 impl FrameLayout {
@@ -574,6 +675,8 @@ impl Default for FrameLayout {
             jacks: 1,
             kings: 1,
             gap: 0.0,
+            truss: TrussKind::Tie,
+            joists: JoistKind::Plain,
         }
     }
 }

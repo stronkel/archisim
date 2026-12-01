@@ -6670,8 +6670,18 @@ pub(crate) struct LayoutOf {
     pub kings: u8,
     #[serde(default)]
     pub gap: f64,
+    #[serde(default = "tie_code")]
+    pub truss: String,
+    #[serde(default = "plain_code")]
+    pub joists: String,
 }
 
+fn tie_code() -> String {
+    "tie".into()
+}
+fn plain_code() -> String {
+    "plain".into()
+}
 fn one_u8() -> u8 {
     1
 }
@@ -6701,6 +6711,8 @@ impl LayoutOf {
             jacks: l.jacks,
             kings: l.kings,
             gap: l.gap,
+            truss: l.truss.code().into(),
+            joists: l.joists.code().into(),
         })
     }
 
@@ -6728,6 +6740,10 @@ impl LayoutOf {
             jacks: self.jacks,
             kings: self.kings,
             gap: self.gap,
+            truss: core::TrussKind::from_code(&self.truss)
+                .ok_or_else(|| bad("truss", &self.truss))?,
+            joists: core::JoistKind::from_code(&self.joists)
+                .ok_or_else(|| bad("joists", &self.joists))?,
         })
     }
 }

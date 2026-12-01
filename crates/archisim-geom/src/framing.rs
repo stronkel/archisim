@@ -21,8 +21,8 @@
 
 use crate::solid::{Solid, SolidOwner, P3};
 use archisim_core::{
-    BlockKind, Bracing, FrameMaterial, FrameSection, Framing, HeaderKind, Model, Point2, PostKind,
-    StudMode, Vec2, WallId,
+    BlockKind, Bracing, FrameMaterial, FrameSection, Framing, HeaderKind, JoistKind, Model, Point2,
+    PostKind, StudMode, TrussKind, Vec2, WallId,
 };
 
 /// The longest prefabricated wall panel that travels on a lorry, metres.
@@ -64,10 +64,16 @@ pub enum Role {
     Gusset,
     /// A stud or diagonal inside a truss header.
     HeaderWeb,
+    /// A post or diagonal of a roof truss or a floor truss.
+    Web,
+    /// The collar of an attic truss, over the room.
+    Collar,
+    /// The top or bottom chord of a floor truss.
+    Chord,
 }
 
 impl Role {
-    pub const ALL: [Role; 20] = [
+    pub const ALL: [Role; 23] = [
         Role::BottomTrack,
         Role::TopTrack,
         Role::TopPlate,
@@ -88,6 +94,9 @@ impl Role {
         Role::Brace,
         Role::Gusset,
         Role::HeaderWeb,
+        Role::Web,
+        Role::Collar,
+        Role::Chord,
     ];
 
     /// Its name, as each trade calls it.
@@ -119,6 +128,9 @@ impl Role {
             Role::Brace => "Fleje diagonal (cruz)",
             Role::Gusset => "Cartela",
             Role::HeaderWeb => "Montante o diagonal del dintel",
+            Role::Web => "Montante o diagonal de cercha",
+            Role::Collar => "Puente (cercha habitable)",
+            Role::Chord => "Cordón (cercha de forjado)",
         }
     }
 
@@ -1331,7 +1343,7 @@ pub fn slab_members(model: &Model, id: archisim_core::SlabId) -> Vec<Member> {
         Some(sl) => top + sl.rise_at(p) - sl.vertical(mid),
         None => top - mid,
     };
-    deck_members(
+    let deck = deck_members(
         SolidOwner::Slab(id),
         f,
         &s.outline,
@@ -1340,7 +1352,99 @@ pub fn slab_members(model: &Model, id: archisim_core::SlabId) -> Vec<Member> {
         &z,
         Role::Joist,
         Role::Rim,
-    )
+    );
+    match f.layout.joists {
+        JoistKind::Plain => deck,
+        JoistKind::Box => deck
+            .into_iter()
+            .flat_map(|j| {
+                if j.role != Role::Joist {
+                    return vec![j];
+                }
+                // Two closed lip to lip, each with its web outside.
+                let w = j.section.width / 2.0;
+                let mut a = j.clone();
+                let mut b = j;
+                for (m, k) in [(&mut a, -1.0), (&mut b, 1.0)] {
+                    let shift = mul(m.open, k * w);
+                    m.start = add(m.start, shift);
+                    m.end = add(m.end, shift);
+                    m.open = mul(m.open, -k);
+                }
+                vec![a, b]
+            })
+            .collect(),
+        JoistKind::Truss => deck
+            .into_iter()
+            .flat_map(|j| {
+                if j.role == Role::Joist {
+                    floor_truss(&j, &f.track)
+                } else {
+                    vec![j]
+                }
+            })
+            .collect(),
+    }
+}
+
+/// The joist `j` as a floor truss: a flat chord at its top and bottom
+/// (of `chord`, opening inwards) and diagonals between them as long as its
+/// depth, with a post at each bearing.
+fn floor_truss(j: &Member, chord: &FrameSection) -> Vec<Member> {
+    let d = j.section.depth;
+    let (up, side) = (j.across, j.open);
+    let axis = sub(j.end, j.start);
+    let length = len(axis);
+    if length < 0.3 || d < 0.1 {
+        return vec![j.clone()];
+    }
+    let flat = chord.width;
+    let mut out = Vec::new();
+    for k in [1.0, -1.0] {
+        let shift = mul(up, k * (d / 2.0 - flat / 2.0));
+        out.push(Member {
+            role: Role::Chord,
+            section: chord.clone(),
+            start: add(j.start, shift),
+            end: add(j.end, shift),
+            across: side,
+            open: mul(up, -k),
+            ..j.clone()
+        });
+    }
+    let inner = d / 2.0 - flat;
+    let bays = ((length / (d * 1.2).clamp(0.3, 0.8)).round() as usize).max(2);
+    let at = |x: f64, k: f64| add(add(j.start, mul(axis, x)), mul(up, k * inner));
+    let along = |x: f64| j.along[0] + (j.along[1] - j.along[0]) * x;
+    let mut web = |x0: f64, k0: f64, x1: f64, k1: f64| {
+        let (p0, p1) = (at(x0, k0), at(x1, k1));
+        let a = sub(p1, p0);
+        let across = cross(side, a);
+        let across = mul(across, 1.0 / len(across).max(1e-9));
+        out.push(Member {
+            role: Role::Web,
+            section: j.section.clone(),
+            start: p0,
+            end: p1,
+            across,
+            open: side,
+            along: [along(x0), along(x1)],
+            ..j.clone()
+        });
+    };
+    let end = (j.section.width / length).min(0.2);
+    web(end, -1.0, end, 1.0);
+    web(1.0 - end, -1.0, 1.0 - end, 1.0);
+    for i in 0..bays {
+        let (x0, x1) = (i as f64 / bays as f64, (i + 1) as f64 / bays as f64);
+        let (x0, x1) = (x0.max(end), x1.min(1.0 - end));
+        if i % 2 == 0 {
+            web(x0, -1.0, x1, 1.0);
+        } else {
+            web(x0, 1.0, x1, -1.0);
+        }
+    }
+    out
 }
 
 /// The members of a framed roof: rafters down each plane.
@@ -1428,6 +1532,134 @@ pub fn roof_members(model: &Model, id: archisim_core::RoofId) -> Vec<Member> {
                         });
                     }
                 }
+            }
+        }
+    }
+    // Inside each pair of rafters with its tie, the truss's webs.
+    let kind = f.layout.truss;
+    if kind != TrussKind::Tie {
+        let sloped: Vec<_> = planes
+            .iter()
+            .filter(|p| p.slope.direction().is_some())
+            .collect();
+        let bottom = |p: Point2| {
+            sloped
+                .iter()
+                .map(|pl| {
+                    base + r.base_offset + pl.slope.rise_at(p)
+                        - pl.slope.vertical(mid)
+                        - pl.slope.vertical(f.stud.depth / 2.0)
+                })
+                .fold(f64::INFINITY, f64::min)
+        };
+        let ties: Vec<Member> = out
+            .iter()
+            .filter(|m| m.role == Role::Tie)
+            .cloned()
+            .collect();
+        for t in &ties {
+            out.extend(truss_webs(t, kind, &bottom));
+        }
+    }
+    out
+}
+
+/// The posts and diagonals of a truss over the tie `t`, up to the
+/// underside of the rafters (`bottom`, its height over a point), as
+/// `kind` says; the attic truss also its collar.
+fn truss_webs(t: &Member, kind: TrussKind, bottom: &dyn Fn(Point2) -> f64) -> Vec<Member> {
+    let (a, b) = (
+        Point2::new(t.start[0], t.start[1]),
+        Point2::new(t.end[0], t.end[1]),
+    );
+    let span = (b - a).length();
+    let top = t.start[2] + t.section.depth / 2.0;
+    let pt = |x: f64| a + (b - a) * x;
+    let h = |x: f64| bottom(pt(x)) - top;
+    let xm = (0..=200)
+        .map(|i| i as f64 / 200.0)
+        .max_by(|p, q| h(*p).total_cmp(&h(*q)))
+        .unwrap_or(0.5);
+    if span < 1.0 || h(xm) < 0.3 {
+        return Vec::new();
+    }
+    let side = t.open;
+    let mut out = Vec::new();
+    let mut piece = |p0: P3, p1: P3, role: Role| {
+        let axis = sub(p1, p0);
+        if len(axis) < 0.15 {
+            return;
+        }
+        let across = cross(side, axis);
+        out.push(Member {
+            role,
+            start: p0,
+            end: p1,
+            across: mul(across, 1.0 / len(across).max(1e-9)),
+            open: side,
+            ..t.clone()
+        });
+    };
+    let mut web = |xb: f64, xt: f64| {
+        if h(xt) > 0.08 && h(xb) > 0.0 {
+            piece(p3(pt(xb), top), p3(pt(xt), bottom(pt(xt))), Role::Web);
+        }
+    };
+    // Nodes up each half from its bearing to the ridge, no more than
+    // 1,2 m apart.
+    let halves = |web: &mut dyn FnMut(f64, f64), rising: bool| {
+        for (from, to) in [(0.0, xm), (1.0, xm)] {
+            let n = ((to - from).abs() * span / 1.2).ceil().max(2.0) as usize;
+            let x = |i: usize| from + (to - from) * i as f64 / n as f64;
+            for i in 1..n {
+                web(x(i), x(i));
+                if rising {
+                    web(x(i), x(i + 1));
+                } else {
+                    web(x(i + 1), x(i));
+                }
+            }
+        }
+        web(xm, xm);
+    };
+    match kind {
+        TrussKind::Tie => {}
+        TrussKind::KingPost => web(xm, xm),
+        TrussKind::Howe => halves(&mut web, true),
+        TrussKind::Pratt => halves(&mut web, false),
+        TrussKind::Fink => {
+            let (bl, br) = (xm * 2.0 / 3.0, xm + (1.0 - xm) / 3.0);
+            web(bl, xm / 2.0);
+            web(bl, xm);
+            web(br, xm);
+            web(br, (1.0 + xm) / 2.0);
+        }
+        TrussKind::Warren => {
+            let m = ((span / 1.2).ceil() as usize).max(4).next_multiple_of(2);
+            for i in 0..m {
+                let (x0, x1) = (i as f64 / m as f64, (i + 1) as f64 / m as f64);
+                if i % 2 == 0 {
+                    web(x0, x1);
+                } else {
+                    web(x1, x0);
+                }
+            }
+        }
+        TrussKind::Attic => {
+            let (ql, qr) = (xm / 2.0, (1.0 + xm) / 2.0);
+            web(ql, ql);
+            web(qr, qr);
+            // The collar: the room's ceiling, 2,5 m up at most.
+            let zc = h(ql).max(h(qr)).max((h(xm) * 0.8).min(2.5));
+            if zc < h(xm) - 0.2 {
+                let cross_at = |from: f64, to: f64| {
+                    (0..=100)
+                        .map(|i| from + (to - from) * i as f64 / 100.0)
+                        .find(|x| h(*x) >= zc)
+                        .unwrap_or(to)
+                };
+                let (xl, xr) = (cross_at(0.0, xm), cross_at(1.0, xm));
+                piece(p3(pt(xl), top + zc), p3(pt(xr), top + zc), Role::Collar);
             }
         }
     }
@@ -2544,6 +2776,91 @@ mod tests {
         let (a, b) = o.span(t.width);
         for s in ms.iter().filter(|x| x.role == Role::Stud) {
             assert!(s.start[0] < a || s.start[0] > b, "{s:?}");
+        }
+    }
+
+    #[test]
+    fn roofs_are_trussed_and_floors_take_their_joists() {
+        let mut m = framed_house(FrameMaterial::Steel);
+        let level = m.levels()[0].id;
+        let st = m.slabs().next().unwrap().slab_type;
+        let roof = m
+            .add_roof(NewRoof {
+                roof_type: st,
+                level,
+                outline: vec![
+                    Point2::new(0.0, 0.0),
+                    Point2::new(9.0, 0.0),
+                    Point2::new(9.0, 6.0),
+                    Point2::new(0.0, 6.0),
+                ],
+                slopes: vec![Some(0.6), None, Some(0.6), None],
+                base_offset: 2.7,
+                overhang: 0.3,
+            })
+            .unwrap();
+        let set = |m: &mut Model, f: &dyn Fn(&mut FrameLayout)| {
+            let mut fr = m.type_framing(st.0).unwrap().clone();
+            f(&mut fr.layout);
+            m.set_type_framing(st.0, Some(fr)).unwrap();
+        };
+        let of = |m: &Model, r: Role| -> Vec<Member> {
+            roof_members(m, roof)
+                .into_iter()
+                .filter(|x| x.role == r)
+                .collect()
+        };
+        let ties = of(&m, Role::Tie).len();
+        assert!(ties > 8, "{ties}");
+        assert!(of(&m, Role::Web).is_empty());
+        let mut counts = Vec::new();
+        for kind in TrussKind::ALL {
+            set(&mut m, &|l| l.truss = kind);
+            let webs = of(&m, Role::Web);
+            counts.push((kind, webs.len() / ties));
+            // Every web from the tie up to the rafters, inside the roof.
+            for w in &webs {
+                assert!(w.end[2] > w.start[2] + 0.05, "{kind:?}: {w:?}");
+                assert!(w.end[2] < 2.7 + 0.6 * 3.0 + 0.1, "{kind:?}: {w:?}");
+            }
+        }
+        let per = |k: TrussKind| counts.iter().find(|c| c.0 == k).unwrap().1;
+        assert_eq!(per(TrussKind::Tie), 0);
+        assert_eq!(per(TrussKind::KingPost), 1);
+        assert_eq!(per(TrussKind::Fink), 4);
+        assert!(per(TrussKind::Howe) >= 5, "{counts:?}");
+        assert!(per(TrussKind::Pratt) == per(TrussKind::Howe), "{counts:?}");
+        assert!(per(TrussKind::Warren) >= 3, "{counts:?}");
+        assert_eq!(per(TrussKind::Attic), 2);
+        assert_eq!(
+            of(&m, Role::Collar).len(),
+            ties,
+            "a collar in each attic truss"
+        );
+        let collar = &of(&m, Role::Collar)[0];
+        assert!((collar.start[2] - collar.end[2]).abs() < 1e-6);
+        // The floor: box beams double the joists; trusses take chords and
+        // webs instead.
+        let slab = m.slabs().next().unwrap().id;
+        let joists =
+            |m: &Model, r: Role| slab_members(m, slab).iter().filter(|x| x.role == r).count();
+        let plain = joists(&m, Role::Joist);
+        set(&mut m, &|l| l.joists = JoistKind::Box);
+        assert_eq!(joists(&m, Role::Joist), plain * 2);
+        set(&mut m, &|l| l.joists = JoistKind::Truss);
+        assert_eq!(joists(&m, Role::Joist), 0);
+        assert_eq!(joists(&m, Role::Chord), plain * 2);
+        assert!(joists(&m, Role::Web) > plain * 6);
+        for x in slab_members(&m, slab)
+            .iter()
+            .chain(roof_members(&m, roof).iter())
+        {
+            let s = Solid {
+                owner: x.owner,
+                material: MaterialId(0),
+                triangles: member_triangles(x),
+            };
+            assert!(s.volume() > 0.0, "{x:?}");
         }
     }
 
