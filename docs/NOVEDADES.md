@@ -6,7 +6,7 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 ## 0.118.0
 
-- **Logo nuevo**: la sección de una casa bajo su cubierta a dos aguas, en blanco sobre azul, con un muro cortado y rayado en terracota y el barrido de una puerta: el icono del programa, de los ficheros y de la barra superior.
+- **Logo nuevo**: una flecha de norte cuyos brazos bajan hasta los pies, de modo que se lee como una A que apunta al norte; en claro sobre un cuadrado negro. Es el icono del programa, de los ficheros, de la barra superior y de la pantalla de inicio. El nombre sigue siendo ArchiSim de momento.
 - **Pantalla de inicio de verdad**: ocupa toda la ventana, con Inicio (empezar y recientes), Plantillas (las de tu biblioteca), Aprender (cada herramienta con su animación), Familias, Preguntas frecuentes y Novedades; el aviso de una versión nueva sale en ella, delante.
 - **Herramientas que se explican**: al dejar el ratón sobre Muro, Forjado, Puerta, Ventana, Cubierta, Escalera, Local, Cota, Pilar u Objeto, una tarjeta dice qué hace, qué sale y lo dibuja en una animación corta.
 

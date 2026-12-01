@@ -1,12 +1,11 @@
-"""Draws ArchiSim's application icon (an original design, W6): the section
-of a house under a gable roof, in white on a blue tile, with one wall cut
-in terracotta and hatched — what the program is about: building, cut and
-drawn with its layers — and the swing of a door on the floor. Writes
-crates/archisim-app/assets/icon.png (1024 × 1024), from which the macOS
-.icns and the window icon are made, and crates/archisim-app/assets/icon.ico
-(16 to 256 px) for Windows: the program's icon in Explorer, the taskbar and
-the installer, and the icon of .archisim files. The same drawing is the
-mark of the top bar and the start screen (`app/logo.rs`).
+"""Draws ArchiSim's application icon (an original design, W6): a north
+arrow whose arms have come down to its feet, so it reads as an A pointing
+north, in paper on an ink tile. Writes crates/archisim-app/assets/icon.png
+(1024 × 1024), from which the macOS .icns and the window icon are made, and
+crates/archisim-app/assets/icon.ico (16 to 256 px) for Windows: the
+program's icon in Explorer, the taskbar and the installer, and the icon of
+.archisim files. The same drawing is the mark of the top bar and the start
+screen (`app/logo.rs`: keep the outline there and here in step).
 
     python3 scripts/make_icon.py        # requires Pillow
 """
@@ -15,75 +14,64 @@ from PIL import Image, ImageDraw
 
 S = 4  # supersampling
 N = 1024 * S
+INK = (18, 18, 18, 255)
+PAPER = (244, 242, 236, 255)
+
+# The mark in a 100 square, as in app/logo.rs.
+TIP = (50.0, 6.0)
+RIGHT_FLANK = [(53.12, 42.66), (59.72, 60.7), (80.0, 88.0)]
+BASE_RIGHT = [(60.5, 74.0), (50.0, 72.0)]
+BASE_LEFT = [(39.5, 74.0), (20.0, 88.0)]
+LEFT_FLANK = [(40.28, 60.7), (46.88, 42.66), (50.0, 6.0)]
 
 
-def px(v):
-    return int(round(v * S))
+def outline(steps=64):
+    out = [TIP]
+
+    def cubic(p0, c):
+        p = [p0] + c
+        for i in range(1, steps + 1):
+            t = i / steps
+            u = 1 - t
+            w = [u ** 3, 3 * u * u * t, 3 * u * t * t, t ** 3]
+            out.append((sum(w[k] * p[k][0] for k in range(4)), sum(w[k] * p[k][1] for k in range(4))))
+
+    def quad(p0, c):
+        p = [p0] + c
+        for i in range(1, steps + 1):
+            t = i / steps
+            u = 1 - t
+            w = [u * u, 2 * u * t, t * t]
+            out.append((sum(w[k] * p[k][0] for k in range(3)), sum(w[k] * p[k][1] for k in range(3))))
+
+    cubic(TIP, RIGHT_FLANK)
+    quad(RIGHT_FLANK[2], BASE_RIGHT)
+    quad(BASE_RIGHT[1], BASE_LEFT)
+    cubic(BASE_LEFT[1], LEFT_FLANK)
+    return out[:-1]
 
 
-def pts(*ps):
-    return [(px(x), px(y)) for x, y in ps]
+def icon(share):
+    """The icon at 1024 px, the mark taking `share` of the tile."""
+    img = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Tile: macOS icon grid, 824 px square with ~185 px corner radius.
+    d.rounded_rectangle([100 * S, 100 * S, 924 * S, 924 * S], radius=185 * S, fill=INK)
+    size = 824 * share
+    x0 = y0 = 100 + 824 * (1 - share) / 2
+    d.polygon([((x0 + x * size / 100) * S, (y0 + y * size / 100) * S) for x, y in outline()], fill=PAPER)
+    return img.resize((1024, 1024), Image.LANCZOS)
 
 
-# The drawing, in a 1024 square; shared with app/logo.rs (keep in step).
-ROOF = [(214, 500), (512, 236), (810, 500)]
-ROOF_W = 64
-LEFT_WALL = (318, 410, 380, 784)    # x0, y0, x1, y1
-RIGHT_WALL = (644, 410, 706, 784)   # cut, in terracotta
-GROUND = (220, 784, 804, 806)
-DOOR_HINGE = (380, 784)
-DOOR_R = 170
-
-img = Image.new("RGBA", (N, N), (0, 0, 0, 0))
-
-# Tile: macOS icon grid, 824 px square with ~185 px corner radius, blue
-# going lighter towards the top.
-tile = Image.new("RGBA", (N, N), (0, 0, 0, 0))
-td = ImageDraw.Draw(tile)
-top, bottom = (59, 130, 246), (29, 78, 216)
-for y in range(px(100), px(924)):
-    t = (y - px(100)) / (px(824))
-    c = tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3)) + (255,)
-    td.line([(0, y), (N, y)], fill=c)
-mask = Image.new("L", (N, N), 0)
-ImageDraw.Draw(mask).rounded_rectangle([px(100), px(100), px(924), px(924)], radius=px(185), fill=255)
-img.paste(tile, (0, 0), mask)
-
-d = ImageDraw.Draw(img)
-white = (255, 255, 255, 255)
-terracotta = (232, 120, 84, 255)
-hatch = (255, 236, 226, 255)
-
-# Ground and the left wall, in white.
-d.rectangle([px(GROUND[0]), px(GROUND[1]), px(GROUND[2]), px(GROUND[3])], fill=white)
-x0, y0, x1, y1 = LEFT_WALL
-d.rectangle([px(x0), px(y0), px(x1), px(y1)], fill=white)
-
-# The right wall, cut: terracotta with a light hatch at 45°.
-x0, y0, x1, y1 = RIGHT_WALL
-d.rectangle([px(x0), px(y0), px(x1), px(y1)], fill=terracotta)
-hl = Image.new("RGBA", (N, N), (0, 0, 0, 0))
-hd = ImageDraw.Draw(hl)
-for k in range(-400, 1400, 30):
-    hd.line([(px(k), px(0)), (px(k + 1024), px(1024))], fill=hatch, width=px(7))
-wm = Image.new("L", (N, N), 0)
-ImageDraw.Draw(wm).rectangle([px(x0), px(y0), px(x1), px(y1)], fill=255)
-img.paste(hl, (0, 0), Image.composite(hl, Image.new("RGBA", (N, N)), wm).split()[3])
-
-# The gable roof, a thick white band with square eaves.
-d.line(pts(*ROOF), fill=white, width=px(ROOF_W), joint="curve")
-
-# A door on the floor: its leaf and its swing.
-hx, hy = DOOR_HINGE
-r = DOOR_R
-d.rectangle([px(hx), px(hy - r), px(hx + 12), px(hy)], fill=white)
-d.arc([px(hx - r), px(hy - r), px(hx + r), px(hy + r)], start=270, end=360,
-      fill=white, width=px(8))
-
-out = img.resize((1024, 1024), Image.LANCZOS)
+# Large sizes with the mark at 68 % of the tile; below 48 px it grows to
+# 80 %, or its fine tip vanishes (app/logo.rs does the same).
+out = icon(0.68)
+small = icon(0.8)
 path = Path(__file__).resolve().parent.parent / "crates/archisim-app/assets/icon.png"
 out.save(path, optimize=True)
 print(path)
 ico = path.with_suffix(".ico")
-out.save(ico, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+sizes = [16, 24, 32, 48, 64, 128, 256]
+frames = [(small if n < 48 else out).resize((n, n), Image.LANCZOS) for n in sizes]
+frames[-1].save(ico, sizes=[(n, n) for n in sizes], append_images=frames[:-1])
 print(ico)
