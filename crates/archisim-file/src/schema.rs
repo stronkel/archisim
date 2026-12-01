@@ -6674,6 +6674,8 @@ pub(crate) struct LayoutOf {
     pub truss: String,
     #[serde(default = "plain_code")]
     pub joists: String,
+    #[serde(default)]
+    pub knees: bool,
 }
 
 fn tie_code() -> String {
@@ -6713,6 +6715,7 @@ impl LayoutOf {
             gap: l.gap,
             truss: l.truss.code().into(),
             joists: l.joists.code().into(),
+            knees: l.knees,
         })
     }
 
@@ -6744,6 +6747,7 @@ impl LayoutOf {
                 .ok_or_else(|| bad("truss", &self.truss))?,
             joists: core::JoistKind::from_code(&self.joists)
                 .ok_or_else(|| bad("joists", &self.joists))?,
+            knees: self.knees,
         })
     }
 }

@@ -324,6 +324,124 @@ pub fn framing_group(
     out
 }
 
+/// The «Entramado ligero» group of a column or beam type: whether it is
+/// built up of light-frame members, of which section, and how. Returns the
+/// new framing (or `Some(None)` to take it away) when something changed.
+pub fn member_framing_group(
+    ui: &mut Ui,
+    model: &Model,
+    id: u64,
+    beam: bool,
+    extra: &[(FrameMaterial, FrameSection)],
+) -> Option<Option<Framing>> {
+    let mut out = None;
+    let now = model.type_framing(id).cloned();
+    props::group(
+        ui,
+        &format!("member-framing-{id}"),
+        "Entramado ligero",
+        |ui| {
+            let mut on = now.is_some();
+            props::row(
+                ui,
+                "Entramado",
+                if beam {
+                    "La viga se hace con perfiles de entramado: una pieza, dos en cajón o una celosía tan alta como su sección, con tornapuntas a los pilares de entramado si se quiere (un pórtico ligero)"
+                } else {
+                    "El pilar se hace con montantes de entramado: uno, dos espalda con espalda, un cajón o tres"
+                },
+                |ui, _| {
+                    super::widgets::switch(ui, &mut on, "");
+                },
+            );
+            if on != now.is_some() {
+                out = Some(on.then(|| {
+                    let mut f = Framing::for_depth(FrameMaterial::Steel, 0.15);
+                    f.layout.ends = PostKind::Box;
+                    f.layout.joists = JoistKind::Box;
+                    f
+                }));
+                return;
+            }
+            let Some(f) = now.clone() else {
+                return;
+            };
+            let mut next = f.clone();
+            props::row(ui, "Sistema", "", |ui, w| {
+                next.material = props::choice(
+                    ui,
+                    ("mfr-mat", id),
+                    w,
+                    f.material,
+                    &[
+                        (FrameMaterial::Steel, "Steel frame (acero)"),
+                        (FrameMaterial::Timber, "Madera C24"),
+                    ],
+                );
+            });
+            if next.material != f.material {
+                let mut g = Framing::for_depth(next.material, f.stud.depth);
+                g.layout = f.layout;
+                out = Some(Some(g));
+                return;
+            }
+            let (mut studs, _) = sections_for(f.material, extra);
+            if !studs.iter().any(|s| s.name == f.stud.name) {
+                studs.push(f.stud.clone());
+            }
+            props::row(ui, "Perfil", "El perfil de cada pieza", |ui, w| {
+                let at = studs
+                    .iter()
+                    .position(|s| s.name == f.stud.name)
+                    .unwrap_or(usize::MAX);
+                let names: Vec<(usize, &str)> = studs
+                    .iter()
+                    .enumerate()
+                    .map(|(i, s)| (i, s.name.as_str()))
+                    .collect();
+                let v = props::choice(ui, ("mfr-stud", id), w, at, &names);
+                if let Some(s) = (v != at).then(|| studs.get(v).cloned()).flatten() {
+                    next.stud = s.clone();
+                    next.track = s;
+                }
+            });
+            if beam {
+                props::row(ui, "Composición", "Una pieza, dos C cerradas pestaña con pestaña o una celosía con cordones planos", |ui, w| {
+                let all = [
+                    (JoistKind::Plain, "Una pieza"),
+                    (JoistKind::Box, "En cajón"),
+                    (JoistKind::Truss, "En celosía"),
+                ];
+                next.layout.joists = props::choice(ui, ("mfr-beam", id), w, f.layout.joists, &all);
+            });
+                props::row(ui, "Tornapuntas", "Bajo cada extremo que llega a un pilar de entramado, una diagonal del pilar a la viga", |ui, _| {
+                super::widgets::switch(ui, &mut next.layout.knees, "");
+            });
+            } else {
+                props::row(
+                    ui,
+                    "Composición",
+                    "Cómo se juntan los montantes del pilar",
+                    |ui, w| {
+                        let all = [
+                            (PostKind::Single, "Un montante"),
+                            (PostKind::Double, "Dos espalda con espalda"),
+                            (PostKind::Box, "Cajón (dos en C cerradas)"),
+                            (PostKind::Triple, "Tres montantes"),
+                        ];
+                        next.layout.ends =
+                            props::choice(ui, ("mfr-col", id), w, f.layout.ends, &all);
+                    },
+                );
+            }
+            if next != f {
+                out = Some(Some(next));
+            }
+        },
+    );
+    out
+}
+
 /// How the studs of a wall are laid and finished: what the roll-former is
 /// set up for.
 fn layout_rows(ui: &mut Ui, id: u64, f: &Framing, next: &mut Framing) {

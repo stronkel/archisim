@@ -34,6 +34,9 @@ fn member_kind(role: Role) -> &'static str {
         Role::Web => "MEMBER",
         Role::Collar => "COLLAR",
         Role::Chord => "CHORD",
+        Role::Post => "STUD",
+        Role::BeamMember => "MEMBER",
+        Role::Knee => "BRACE",
         Role::Gusset => "PLATE",
     }
 }
@@ -66,6 +69,14 @@ impl Exporter<'_> {
                 },
                 SolidOwner::Roof(id) => match model.roof(id) {
                     Some(r) => (r.guid.clone(), r.level),
+                    None => continue,
+                },
+                SolidOwner::Column(id) => match model.column(id) {
+                    Some(c) => (c.guid.clone(), c.level),
+                    None => continue,
+                },
+                SolidOwner::Beam(id) => match model.beam(id) {
+                    Some(b) => (b.guid.clone(), b.level),
                     None => continue,
                 },
                 _ => continue,

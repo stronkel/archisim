@@ -4,6 +4,10 @@ Lo que cambia en cada versión, en pocas líneas. ArchiSim enseña la parte de s
 
 Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): es la que busca la publicación.
 
+## 0.122.0
+
+- **Pilares, vigas y pórticos de steel frame**: un tipo de pilar o de viga puede hacerse con perfiles de entramado (en sus propiedades, grupo «Entramado ligero»): pilares de un montante, dos espalda con espalda, cajón o tres; vigas de una pieza, en cajón o en celosía tan alta como su sección; y tornapuntas a los pilares para hacer un pórtico ligero. Salen en 3D, en la lista de corte y en el IFC.
+
 ## 0.121.0
 
 - **Steel frame, cerchas y viguetas** (tercera fase, primera parte): las cubiertas a dos aguas con entramado llevan cerchas de pendolón, Howe, Pratt, Fink, Warren o habitables (con dos montantes y un puente para el bajo cubierta), y los forjados viguetas sencillas, vigas en cajón o cerchas de forjado en celosía, por las que pasan los conductos. Se eligen en Tipos y materiales, en el entramado del tipo de cubierta o de forjado, y salen en 3D, en la lista de corte y en el IFC.

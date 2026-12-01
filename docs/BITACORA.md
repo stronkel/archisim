@@ -6,6 +6,18 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-01 (209) · v0.122: steel frame, fase 3 (segunda parte: pilares, vigas y pórticos)
+
+Sobre la primera parte (PR #250). Rama `bloque/steelframe-3b`. Formato versión 127 (sin publicar: `LayoutOf::knees`; los tipos de pilar y viga ya pueden guardarse en `framings`).
+
+- **Hecho**:
+  - Los tipos de pilar y viga pueden tener entramado (`Model::framable`). **Pilar** (`column_members`, `Role::Post`): uno, dos espalda con espalda, cajón o tres montantes, según `FrameLayout::ends`, con el canto a lo largo de la `x` de la sección. **Viga** (`beam_members`, `Role::BeamMember`): una pieza, cajón o celosía tan alta como la sección del tipo (`floor_truss` con su canto), colgada de su cara de arriba.
+  - **Pórticos ligeros**: con `FrameLayout::knees`, una tornapunta (`Role::Knee`) bajo cada extremo de la viga que llega a un pilar de entramado de la misma planta, de hasta 60 cm.
+  - En 3D con «Entramado a la vista» (`is_framed` para pilares y vigas), en la lista de corte y en el IFC (agregados a su `IfcColumn`/`IfcBeam`). Propiedades del tipo de pilar o viga → grupo «Entramado ligero» (`framing_ui::member_framing_group`). `archisim entramado` pone un pórtico delante de la casa de acero.
+  - Prueba `framed_columns_and_beams_make_a_light_portal`.
+- **Pendiente**: escaleras de steel frame; el cálculo sigue comprobando pilares y vigas por la sección del tipo, no por sus perfiles; fases 4 a 6.
+- **Qué debe probar Antonio**: dibuja dos pilares y una viga entre ellos; en las propiedades del tipo de pilar activa «Entramado ligero» con Composición «Cajón», y en el de la viga «En celosía» y Tornapuntas. Con «Entramado a la vista» en el 3D, mira el pórtico. También en `out/entramado.archisim` tras `cargo run -p archisim-cli -- entramado out/`.
+
 ## 2026-12-01 (208) · v0.121: steel frame, fase 3 (primera parte: cerchas y viguetas)
 
 Sobre la fase 2 (PR #249). Rama `bloque/steelframe-3`. Formato versión 127 (sin publicar: `LayoutOf` gana `truss` y `joists` con valores por defecto).
