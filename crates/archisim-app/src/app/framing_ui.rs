@@ -9,8 +9,9 @@ use std::sync::Mutex;
 use web_time::{Duration, Instant};
 
 use archisim_core::{
-    parse_section_catalogue, steel_studs, steel_tracks, timber_sections, FrameMaterial,
-    FrameSection, Framing, Layer, Model, PostKind, Sheathing, StudMode, TrackFamily,
+    parse_section_catalogue, steel_studs, steel_tracks, timber_sections, BlockKind, Bracing,
+    FrameMaterial, FrameSection, Framing, HeaderKind, Layer, Model, PostKind, Sheathing, StudMode,
+    TrackFamily,
 };
 use eframe::egui::{self, Ui};
 
@@ -356,6 +357,96 @@ fn layout_rows(ui: &mut Ui, id: u64, f: &Framing, next: &mut Framing) {
         "Los montantes se replantean cada separación desde el origen del proyecto, no desde el inicio de cada muro: así quedan uno encima de otro entre plantas y en línea a lo largo de varios muros",
         |ui, _| {
             super::widgets::switch(ui, &mut next.layout.on_grid, "");
+        },
+    );
+    if f.noggins {
+        props::row(
+            ui,
+            "Filas de travesaños",
+            "Cuántas filas de bloqueo hay entre el canal de abajo y el de arriba, repartidas a la misma distancia",
+            |ui, w| {
+                next.layout.rows = props::choice(
+                    ui,
+                    ("fr-rows", id),
+                    w,
+                    f.layout.rows.clamp(1, 4),
+                    &[(1, "Una"), (2, "Dos"), (3, "Tres"), (4, "Cuatro")],
+                );
+            },
+        );
+        props::row(
+            ui,
+            "Bloqueo",
+            "Travesaños en línea, al tresbolillo (uno arriba y otro abajo, para atornillarlos de frente), flejes por las dos caras o travesaños y flejes",
+            |ui, w| {
+                let all: Vec<(BlockKind, &str)> =
+                    BlockKind::ALL.iter().map(|k| (*k, k.name())).collect();
+                next.layout.blocking =
+                    props::choice(ui, ("fr-block", id), w, f.layout.blocking, &all);
+            },
+        );
+    }
+    props::row(
+        ui,
+        "Arriostramiento",
+        "Cruces de San Andrés de fleje con cartelas en las esquinas, en los paneles sin huecos: por una cara o por las dos",
+        |ui, w| {
+            let all: Vec<(Bracing, &str)> = Bracing::ALL.iter().map(|k| (*k, k.name())).collect();
+            next.layout.bracing = props::choice(ui, ("fr-brace", id), w, f.layout.bracing, &all);
+        },
+    );
+    props::row(
+        ui,
+        "Dintel",
+        "Sobre cada hueco: un cajón de dos C, dos C espalda con espalda o una cercha (dos canales con montantes y diagonales) para luces grandes",
+        |ui, w| {
+            let all: Vec<(HeaderKind, &str)> =
+                HeaderKind::ALL.iter().map(|k| (*k, k.name())).collect();
+            next.layout.header = props::choice(ui, ("fr-header", id), w, f.layout.header, &all);
+        },
+    );
+    props::row(
+        ui,
+        "Montantes de apoyo",
+        "A cada lado del hueco, los que recogen el dintel",
+        |ui, w| {
+            next.layout.jacks = props::choice(
+                ui,
+                ("fr-jacks", id),
+                w,
+                f.layout.jacks.min(3),
+                &[(0, "Ninguno"), (1, "Uno"), (2, "Dos"), (3, "Tres")],
+            );
+        },
+    );
+    props::row(
+        ui,
+        "Montantes de refuerzo",
+        "A cada lado del hueco, los de altura completa junto a los de apoyo",
+        |ui, w| {
+            next.layout.kings = props::choice(
+                ui,
+                ("fr-kings", id),
+                w,
+                f.layout.kings.clamp(1, 3),
+                &[(1, "Uno"), (2, "Dos"), (3, "Tres")],
+            );
+        },
+    );
+    props::row(
+        ui,
+        "Holgura del hueco",
+        "Lo que el hueco del entramado es mayor que el de la carpintería, por cada lado (para el premarco y la espuma)",
+        |ui, w| {
+            let mm = (f.layout.gap * 1000.0).round() as u32;
+            let v = props::choice(
+                ui,
+                ("fr-gap", id),
+                w,
+                mm,
+                &[(0, "0 mm"), (5, "5 mm"), (10, "10 mm"), (15, "15 mm"), (20, "20 mm")],
+            );
+            next.layout.gap = v as f64 / 1000.0;
         },
     );
 }

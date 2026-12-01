@@ -6,6 +6,19 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-01 (207) · v0.120: steel frame, fase 2 (arriostramiento y huecos)
+
+Segunda de las seis fases de `ENTRAMADOS.md` §4, sobre la primera (PR #248). Rama `bloque/steelframe-2`. Formato versión 127 (sin publicar aún, así que no sube: `LayoutOf` gana campos con valores por defecto).
+
+- **Hecho**:
+  - **Bloqueo** (`FrameLayout::rows`, `block_rows`, `BlockKind`): de una a cuatro filas a la misma distancia; travesaños en línea o alternos, fleje de 50 mm por las dos caras (`Role::Strap`, cortado en los huecos) o los dos.
+  - **Cruces de San Andrés** (`Bracing`): fleje de 60 mm de esquina a esquina de cada panel sin huecos, por una cara o por las dos, con cartelas de 200 mm (`Role::Brace`, `Role::Gusset`). Flejes y cartelas son chapa plana (`FrameSection::plate`, `is_flat`), dibujada como una placa.
+  - **Huecos**: dintel en cajón, espalda con espalda o en celosía (`HeaderKind`; cordones de canal y montantes y diagonales `Role::HeaderWeb`), montantes de apoyo de 0 a 3 y de refuerzo de 1 a 3 por lado (`jacks`, `kings`) y holgura (`gap`).
+  - En Tipos y materiales → Entramado ligero, filas Filas de travesaños, Bloqueo, Arriostramiento, Dintel, Montantes de apoyo, Montantes de refuerzo y Holgura del hueco. Colores nuevos en los alzados de los paneles; IFC `BRACE` para las cruces y `PLATE` para las cartelas. `archisim entramado` pone dos filas alternas, cruz por una cara y 10 mm de holgura en las fachadas.
+  - Pruebas `walls_are_braced_and_blocked_as_the_frame_says` y `openings_take_the_header_and_studs_of_the_frame`.
+- **Pendiente**: pasatubos y taladros de anclaje (con las operaciones de máquina, fase 5); el peso de la cruz en el cálculo de los muros arriostrados (hoy cuentan los tableros); fases 3 a 6.
+- **Qué debe probar Antonio**: en un tipo de muro de steel frame, pon Filas de travesaños «Dos», Bloqueo «Bloqueos alternos», Arriostramiento «Cruz de San Andrés por las dos caras» y Dintel «Celosía»; con «Entramado a la vista» en el 3D, mira las cruces en los paneles ciegos y los dinteles; en Archivo → Exportar → despiece, mira los alzados de los paneles (las cruces en azul) y que la lista de corte trae los flejes y las cartelas.
+
 ## 2026-12-01 (206) · v0.119: steel frame, fase 1 (perfiles y montantes)
 
 Antonio pasó el plugin Sketchframer 1.8.1 de SketchUp y pidió que ArchiSim llegue a sus herramientas sin copiar su código (viene cifrado: solo se miraron los nombres de las herramientas y los textos de sus ventanas). El estudio trabaja con perfiles de SFsystem (Ingeperfil, Castellbisbal) y una perfiladora Pinnacle. Plan en seis fases en `ENTRAMADOS.md` §4. Antes se unieron #246 (W9) y #247 (W6) a `main`; el nombre del programa sigue siendo ArchiSim, con el logo de la Flecha A. Rama `bloque/steelframe`. Formato versión 127.
