@@ -32,6 +32,8 @@ pub struct Clipboard {
     pub items: BTreeSet<Element>,
     pub base: Point2,
     pub cut: bool,
+    /// The open project it was copied in (W9).
+    pub project: u64,
 }
 
 /// What the menu asked for.
@@ -309,7 +311,13 @@ impl ArchiSimApp {
             return;
         };
         let n = items.len();
-        self.clipboard = Some(Clipboard { items, base, cut });
+        let project = self.project_serial;
+        self.clipboard = Some(Clipboard {
+            items,
+            base,
+            cut,
+            project,
+        });
         self.say(if cut {
             format!("Cortado ({n}): clic derecho → Pegar donde vaya.")
         } else {
@@ -323,6 +331,10 @@ impl ArchiSimApp {
         let Some(c) = self.clipboard.clone() else {
             return;
         };
+        if c.project != self.project_serial {
+            self.paste_from_other(c, at);
+            return;
+        }
         let items: BTreeSet<Element> = c
             .items
             .iter()

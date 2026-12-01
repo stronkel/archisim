@@ -147,7 +147,7 @@ Apuntado tal como lo contó, agrupado en bloques. W2b hecho en `bloque/w2b-sin-f
    - **Barra superior mínima**: escala grande («1:10»), nombre de la vista, Exportar e idioma; nada más.
    - **Tipografía** sobria y pequeña en gris, con los títulos en mayúsculas espaciadas («CASOS DE ESTUDIO»).
 
-### W9 — Varios proyectos a la vez
+### W9 — Varios proyectos a la vez (hecho en v0.117: pestañas de proyecto y copiar y pegar con tipos; falta llevar dibujo 2D, cotas, instalaciones y urbano)
 
 18. **Tener abiertos varios proyectos** en la misma ventana (una pestaña o ventana por proyecto) y **copiar en uno y pegar en otro**: muros, puertas, objetos, locales, dibujo 2D… Lo pegado trae sus tipos y materiales; si el otro proyecto ya tiene uno con el mismo `GlobalId` o el mismo nombre, se usa el suyo, y si no, se añade. Los elementos pegados reciben `GlobalId` nuevos, como cualquier copia.
 

@@ -498,7 +498,7 @@ impl Model {
     // ---- The project's type for a module's -------------------------------
 
     /// The project's type for each type of `src`.
-    fn type_maps(&self, src: &Model) -> TypeMaps {
+    pub(super) fn type_maps(&self, src: &Model) -> TypeMaps {
         let fam = |t: FamilyTypeRef| self.twin_family_type(src, t);
         TypeMaps {
             walls: src
@@ -718,7 +718,7 @@ impl Model {
 
     /// Adds to `parts` the elements of `src` as the copy `p` places them,
     /// their ids raised by `base`.
-    fn instantiate(
+    pub(super) fn instantiate(
         &self,
         parts: &mut ModelParts,
         src: &Model,
@@ -1299,7 +1299,7 @@ impl Model {
 }
 
 /// The project's type for each type of a module.
-struct TypeMaps {
+pub(super) struct TypeMaps {
     walls: BTreeMap<WallTypeId, WallTypeId>,
     slabs: BTreeMap<SlabTypeId, SlabTypeId>,
     openings: BTreeMap<OpeningTypeId, OpeningTypeId>,

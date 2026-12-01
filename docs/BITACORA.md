@@ -6,6 +6,20 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-11-28 (204) · v0.117: W9, varios proyectos a la vez
+
+Antonio pidió unir la cola a `main` (hecho: #241–#245 y #240, v0.116) y seguir el orden de la tanda. Rama `bloque/w9-proyectos`. Sin cambios de formato ni de IFC.
+
+- **Hecho**:
+  - **Proyectos en pestañas** (`app/projects.rs`): abrir, empezar, importar o traer una plantilla ya no cierra el proyecto que se ve si vale la pena guardarlo (tiene cambios, fichero o viene de uno; `project_worth_keeping`); queda aparcado (`Parked`: editor, pestañas de vistas, vista, escala y corte) y la barra superior enseña una pestaña por proyecto, con un punto si tiene cambios y su × (`project_tabs`). `replace_editor` es ahora `show_new_project` sobre `install_editor`. Cerrar pregunta solo si hay cambios (`Pending::CloseProject`, Archivo → «Cerrar proyecto»); al salir, pregunta por cada proyecto con cambios (`next_unsaved_project`). Soltar varios proyectos en la ventana o darlos en la línea de órdenes los abre todos.
+  - **Copiar y pegar entre proyectos**: el portapapeles recuerda de qué proyecto es (`Clipboard::project`); pegar en otro hace `Model::clip_of` (un proyecto con solo lo elegido, las puertas y ventanas de sus muros, las plantas entre la más baja y la más alta, y sus tipos y materiales sin los que no se usan) y `Model::paste_clip` (lo coloca como una copia de módulo y la deshace al momento: tipos por `GlobalId` o nombre, `GlobalId` nuevos, sobre la planta que se ve; `model/transfer.rs`). Ctrl+V lo deja en el mismo sitio; el clic derecho → Pegar, donde se pinche.
+  - El buscador de la barra superior se encoge hasta su lupa si las pestañas no le dejan sitio.
+- **Pendiente**: el dibujo 2D, las cotas, las instalaciones y lo urbano no se llevan aún de un proyecto a otro (se avisa); un proyecto compartido en equipo deja de estarlo si se cambia a otro.
+- **Qué debe probar Antonio**:
+  1. Abre un proyecto y después otro (Archivo → Abrir): arriba deben verse dos pestañas; cambia entre ellas y comprueba que cada uno conserva sus vistas abiertas.
+  2. En uno, elige unos muros con sus puertas y un mueble, Ctrl+C; cambia al otro y Ctrl+V: aparecen en el mismo sitio con sus tipos (mira «Tipos y materiales»).
+  3. Cierra con × el que tiene cambios: debe preguntar.
+
 ## 2026-11-27 (203) · v0.116: detalles numerados y deslizadores
 
 Misma rama `bloque/w10-paneles` (PR #245). Sin cambios de formato ni de IFC.

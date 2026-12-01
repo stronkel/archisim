@@ -54,6 +54,14 @@ impl ArchiSimApp {
                 self.menus(ui);
             });
             ui.add_space(10.0);
+            // Several projects open: one tab each (W9).
+            if self.projects.len() > 1 {
+                self.project_tabs(ui);
+                ui.add_space(8.0);
+                self.search_field(ui);
+                self.top_bar_right(ui);
+                return;
+            }
             // Project and file, in the middle.
             let modified = self.ed.is_modified();
             ui.label(
@@ -82,85 +90,91 @@ impl ArchiSimApp {
             );
             ui.add_space(14.0);
             self.search_field(ui);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.spacing_mut().item_spacing.x = 4.0;
-                self.workspace_switch(ui);
-                ui.add_space(8.0);
-                ui.spacing_mut().item_spacing.x = 4.0;
-                let dark = ui.ctx().global_style().visuals.dark_mode;
-                if icon_button(
-                    ui,
-                    Icon::Theme,
-                    if dark { "Tema claro" } else { "Tema oscuro" },
-                    false,
-                )
-                .clicked()
-                {
-                    self.dark = !dark;
-                    theme::apply(ui.ctx(), self.dark);
-                }
-                if icon_button(
-                    ui,
-                    Icon::SidebarRight,
-                    "Mostrar u ocultar el navegador",
-                    self.show_navigator,
-                )
-                .clicked()
-                {
-                    self.show_navigator = !self.show_navigator;
-                }
-                if icon_button(
-                    ui,
-                    Icon::Sidebar,
-                    "Mostrar u ocultar las propiedades",
-                    self.show_properties,
-                )
-                .clicked()
-                {
-                    self.show_properties = !self.show_properties;
-                }
-                if self.team.is_some() {
-                    ui.separator();
-                    self.team_top_bar(ui);
-                }
+            self.top_bar_right(ui);
+        });
+    }
+
+    /// The right of the top bar: undo, save, deliver, panels, theme and
+    /// the switch between Técnica and Maqueta.
+    fn top_bar_right(&mut self, ui: &mut Ui) {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.spacing_mut().item_spacing.x = 4.0;
+            self.workspace_switch(ui);
+            ui.add_space(8.0);
+            ui.spacing_mut().item_spacing.x = 4.0;
+            let dark = ui.ctx().global_style().visuals.dark_mode;
+            if icon_button(
+                ui,
+                Icon::Theme,
+                if dark { "Tema claro" } else { "Tema oscuro" },
+                false,
+            )
+            .clicked()
+            {
+                self.dark = !dark;
+                theme::apply(ui.ctx(), self.dark);
+            }
+            if icon_button(
+                ui,
+                Icon::SidebarRight,
+                "Mostrar u ocultar el navegador",
+                self.show_navigator,
+            )
+            .clicked()
+            {
+                self.show_navigator = !self.show_navigator;
+            }
+            if icon_button(
+                ui,
+                Icon::Sidebar,
+                "Mostrar u ocultar las propiedades",
+                self.show_properties,
+            )
+            .clicked()
+            {
+                self.show_properties = !self.show_properties;
+            }
+            if self.team.is_some() {
                 ui.separator();
-                self.deliver_button(ui);
-                if icon_button(ui, Icon::Save, "Guardar (Ctrl+S)", false).clicked() {
-                    self.save_quick();
-                }
-                let redo = match self.ed.redo_label() {
-                    Some(l) => format!("Rehacer «{l}» (Ctrl+Y)"),
-                    None => "Nada que rehacer".into(),
-                };
-                if widgets::icon_button_sized(
-                    ui,
-                    Icon::Redo,
-                    &redo,
-                    false,
-                    Vec2::new(28.0, 26.0),
-                    self.ed.redo_label().is_some(),
-                )
-                .clicked()
-                {
-                    self.redo();
-                }
-                let undo = match self.ed.undo_label() {
-                    Some(l) => format!("Deshacer «{l}» (Ctrl+Z)"),
-                    None => "Nada que deshacer".into(),
-                };
-                if widgets::icon_button_sized(
-                    ui,
-                    Icon::Undo,
-                    &undo,
-                    false,
-                    Vec2::new(28.0, 26.0),
-                    self.ed.undo_label().is_some(),
-                )
-                .clicked()
-                {
-                    self.undo();
-                }
-            });
+                self.team_top_bar(ui);
+            }
+            ui.separator();
+            self.deliver_button(ui);
+            if icon_button(ui, Icon::Save, "Guardar (Ctrl+S)", false).clicked() {
+                self.save_quick();
+            }
+            let redo = match self.ed.redo_label() {
+                Some(l) => format!("Rehacer «{l}» (Ctrl+Y)"),
+                None => "Nada que rehacer".into(),
+            };
+            if widgets::icon_button_sized(
+                ui,
+                Icon::Redo,
+                &redo,
+                false,
+                Vec2::new(28.0, 26.0),
+                self.ed.redo_label().is_some(),
+            )
+            .clicked()
+            {
+                self.redo();
+            }
+            let undo = match self.ed.undo_label() {
+                Some(l) => format!("Deshacer «{l}» (Ctrl+Z)"),
+                None => "Nada que deshacer".into(),
+            };
+            if widgets::icon_button_sized(
+                ui,
+                Icon::Undo,
+                &undo,
+                false,
+                Vec2::new(28.0, 26.0),
+                self.ed.undo_label().is_some(),
+            )
+            .clicked()
+            {
+                self.undo();
+            }
         });
     }
 
@@ -384,10 +398,21 @@ impl ArchiSimApp {
             {
                 self.guarded(Pending::FromTemplate(None));
             }
-            if ui.add(shortcut_button("Abrir…", "Ctrl+O")).clicked() {
+            if ui
+                .add(shortcut_button("Abrir…", "Ctrl+O"))
+                .on_hover_text("Se abre en una pestaña nueva; el proyecto que ves sigue abierto")
+                .clicked()
+            {
                 self.guarded(Pending::Open(None));
             }
             self.recent_menu(ui);
+            if ui
+                .button("Cerrar proyecto")
+                .on_hover_text("Cierra el proyecto que ves (pregunta si tiene cambios); se ve el de al lado")
+                .clicked()
+            {
+                self.close_project(self.project_here());
+            }
             ui.separator();
             if ui.add(shortcut_button("Guardar", "Ctrl+S")).clicked() {
                 self.save_quick();

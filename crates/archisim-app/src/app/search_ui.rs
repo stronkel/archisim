@@ -24,8 +24,10 @@ impl ArchiSimApp {
         let p = Palette::current(ui.ctx());
         // As wide as fits before the buttons on the right of the bar (with
         // a large text there is less room).
-        let right = if self.team.is_some() { 500.0 } else { 345.0 };
-        let width = (ui.available_width() - right).clamp(110.0, 250.0);
+        let right = if self.team.is_some() { 600.0 } else { 430.0 };
+        let room = ui.available_width() - right;
+        // With several projects in tabs, it may shrink to its magnifier.
+        let width = if room < 110.0 { 30.0 } else { room.min(250.0) };
         let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 26.0), Sense::click());
         let hovered = resp.hovered();
         ui.painter().rect(
@@ -41,17 +43,19 @@ impl ArchiSimApp {
             glyphs::Glyph::Search,
             p.muted,
         );
-        ui.painter().text(
-            rect.left_center() + Vec2::new(27.0, 0.0),
-            Align2::LEFT_CENTER,
-            if width > 160.0 {
-                "Buscar herramienta…"
-            } else {
-                "Buscar…"
-            },
-            egui::FontId::proportional(12.0),
-            p.muted,
-        );
+        if width > 60.0 {
+            ui.painter().text(
+                rect.left_center() + Vec2::new(27.0, 0.0),
+                Align2::LEFT_CENTER,
+                if width > 160.0 {
+                    "Buscar herramienta…"
+                } else {
+                    "Buscar…"
+                },
+                egui::FontId::proportional(12.0),
+                p.muted,
+            );
+        }
         if width > 230.0 {
             ui.painter().text(
                 rect.right_center() - Vec2::new(8.0, 0.0),
