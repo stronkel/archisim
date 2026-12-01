@@ -10,7 +10,7 @@ use web_time::{Duration, Instant};
 
 use archisim_core::{
     parse_section_catalogue, steel_studs, steel_tracks, timber_sections, FrameMaterial,
-    FrameSection, Framing, Layer, Model, Sheathing,
+    FrameSection, Framing, Layer, Model, PostKind, Sheathing, StudMode, TrackFamily,
 };
 use eframe::egui::{self, Ui};
 
@@ -181,6 +181,7 @@ pub fn framing_group(
                 g.spacing = f.spacing;
                 g.noggins = f.noggins;
                 g.sheathing = f.sheathing.clone();
+                g.layout = f.layout;
                 out = Some(Some(g));
                 return;
             }
@@ -256,6 +257,9 @@ pub fn framing_group(
                 super::widgets::switch(ui, &mut next.noggins, "");
             },
         );
+            if !floor {
+                layout_rows(ui, id, &f, &mut next);
+            }
             props::row(ui, "Tablero", "El tablero de arriostramiento sobre una cara (para la compra y el peso de los paneles)", |ui, w| {
             let list = boards();
             let at = f
@@ -294,6 +298,66 @@ pub fn framing_group(
         },
     );
     out
+}
+
+/// How the studs of a wall are laid and finished: what the roll-former is
+/// set up for.
+fn layout_rows(ui: &mut Ui, id: u64, f: &Framing, next: &mut Framing) {
+    let posts: Vec<(PostKind, &str)> = PostKind::ALL.iter().map(|k| (*k, k.name())).collect();
+    if f.material == FrameMaterial::Steel {
+        props::row(
+            ui,
+            "Canales",
+            "C en canal U: los montantes entran en un canal sin pestañas. C en canal C: el canal es el mismo perfil que los montantes, con la pestaña cortada donde entra cada uno (una sola bobina en la perfiladora)",
+            |ui, w| {
+                let all: Vec<(TrackFamily, &str)> =
+                    TrackFamily::ALL.iter().map(|k| (*k, k.name())).collect();
+                next.layout.family =
+                    props::choice(ui, ("fr-family", id), w, f.layout.family, &all);
+            },
+        );
+    }
+    props::row(
+        ui,
+        "Montantes",
+        "Sencillos, o dobles espalda con espalda (alma con alma) para los muros más cargados",
+        |ui, w| {
+            let all: Vec<(StudMode, &str)> = StudMode::ALL.iter().map(|k| (*k, k.name())).collect();
+            next.layout.studs = props::choice(ui, ("fr-studs", id), w, f.layout.studs, &all);
+        },
+    );
+    props::row(
+        ui,
+        "Extremos del muro",
+        "Lo que va en cada extremo de un muro: uno, dos o tres montantes, o un cajón de dos en C cerradas pestaña con pestaña",
+        |ui, w| {
+            next.layout.ends = props::choice(ui, ("fr-ends", id), w, f.layout.ends, &posts);
+        },
+    );
+    props::row(
+        ui,
+        "Encuentros en T",
+        "En un muro donde otro llega de frente: un montante en el centro, uno a cada lado del otro muro (para atornillar su canal y las placas de las dos caras), un cajón o los tres",
+        |ui, w| {
+            next.layout.tees = props::choice(ui, ("fr-tees", id), w, f.layout.tees, &posts);
+        },
+    );
+    props::row(
+        ui,
+        "Volteados",
+        "Los montantes abren hacia el final del muro en lugar de hacia su inicio",
+        |ui, _| {
+            super::widgets::switch(ui, &mut next.layout.flipped, "");
+        },
+    );
+    props::row(
+        ui,
+        "En la rejilla del proyecto",
+        "Los montantes se replantean cada separación desde el origen del proyecto, no desde el inicio de cada muro: así quedan uno encima de otro entre plantas y en línea a lo largo de varios muros",
+        |ui, _| {
+            super::widgets::switch(ui, &mut next.layout.on_grid, "");
+        },
+    );
 }
 
 #[cfg(test)]

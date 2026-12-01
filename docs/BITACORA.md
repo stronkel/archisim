@@ -6,6 +6,18 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-01 (206) · v0.119: steel frame, fase 1 (perfiles y montantes)
+
+Antonio pasó el plugin Sketchframer 1.8.1 de SketchUp y pidió que ArchiSim llegue a sus herramientas sin copiar su código (viene cifrado: solo se miraron los nombres de las herramientas y los textos de sus ventanas). El estudio trabaja con perfiles de SFsystem (Ingeperfil, Castellbisbal) y una perfiladora Pinnacle. Plan en seis fases en `ENTRAMADOS.md` §4. Antes se unieron #246 (W9) y #247 (W6) a `main`; el nombre del programa sigue siendo ArchiSim, con el logo de la Flecha A. Rama `bloque/steelframe`. Formato versión 127.
+
+- **Hecho**:
+  - **Cómo se montan los montantes** (`Framing::layout`, `FrameLayout`): canales U o C (`TrackFamily`, `Framing::track_section`), montantes sencillos o dobles espalda con espalda (`StudMode`), extremos del muro y encuentros en T (`PostKind`: uno, dos, tres o cajón; `post_studs`, `tee_studs`, `tees_into` en `archisim-geom::framing`), volteados (`open` de cada pieza; las jambas y montantes de apoyo abren hacia fuera del hueco) y replanteo en la rejilla del proyecto (`on_grid`). Por defecto, lo de antes.
+  - En Tipos y materiales → Entramado ligero, filas Canales (solo acero), Montantes, Extremos del muro, Encuentros en T, Volteados y En la rejilla del proyecto (`framing_ui::layout_rows`).
+  - Fichero: `layout` en `FramingOf` (`LayoutOf`), versión 127. `archisim entramado` pone cajones en los extremos, montantes a los lados de los tabiques y la rejilla en las fachadas.
+  - Pruebas `studs_follow_the_layout_of_the_frame` y `studs_on_the_grid_stand_on_its_lines`.
+- **Pendiente**: fases 2 a 6 (`ENTRAMADOS.md` §4). Para la fase 5 hace falta un fichero de ejemplo de la Pinnacle, su modelo y su lista de herramientas. Los ajustes son del tipo; por muro, en la fase 4 (modificadores).
+- **Qué debe probar Antonio**: abre un proyecto con un tipo de muro de steel frame (o `cargo run -p archisim-cli -- entramado out/` y abre `out/entramado.archisim`). En Tipos y materiales → Entramado ligero, cambia Montantes a «Dobles espalda con espalda», Extremos a «Cajón» y Encuentros en T a «Dos montantes»; activa «Entramado a la vista» en el 3D y mira cómo cambian los montantes, sobre todo donde un tabique llega a una fachada. Con «En la rejilla del proyecto», mira que los montantes de la planta alta caen sobre los de la baja.
+
 ## 2026-11-28 (205) · v0.118: W6, identidad y arranque
 
 Rama `bloque/w6-arranque`, sobre la de W9 (PR #246). Sin cambios de formato ni de IFC.

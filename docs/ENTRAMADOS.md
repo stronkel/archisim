@@ -55,6 +55,14 @@ El mismo día pidió que ArchiSim haga también lo de Tricalc LSF y que el progr
 - **Muros curvos**: los montantes van por el arco a la separación y los canales se cortan en cuerdas de montante a montante.
 - El entramado va centrado en la capa de estructura del tipo (o en la más gruesa, si ninguna es de estructura).
 
+**Cómo se montan los montantes** (steel frame, fase 1; en Tipos y materiales, el mismo grupo «Entramado ligero» de los tipos de muro):
+- **Canales**: C en canal U (lo de siempre) o C en canal C, en la que el canal es el mismo perfil que los montantes con la pestaña cortada donde entra cada uno (una sola bobina en la perfiladora). Solo en acero.
+- **Montantes**: sencillos, o dobles espalda con espalda (alma con alma, abriendo hacia fuera) en los muros más cargados.
+- **Extremos del muro**: uno, dos (lo de antes) o tres montantes, o un cajón de dos C cerradas pestaña con pestaña.
+- **Encuentros en T**: en el muro al que llega otro de frente, un montante en el centro del otro muro, uno a cada lado (para atornillar su canal y las placas de las dos caras), un cajón o los tres. Los montantes normales que caerían encima se quitan; no se ponen dentro de un hueco.
+- **Volteados**: los montantes abren hacia el final del muro en lugar de hacia el inicio. Las jambas y los montantes de apoyo de los huecos abren siempre hacia fuera del hueco.
+- **En la rejilla del proyecto**: los montantes se replantean cada separación desde el origen del proyecto, no desde el inicio de cada muro, y quedan uno encima de otro entre plantas y en línea a lo largo de varios muros (muros rectos).
+
 **Forjados**:
 - **Viguetas** perpendiculares al lado más largo del contorno, a la separación, recortadas por el contorno y los huecos.
 - Un **zuncho** por todo el borde y alrededor de los huecos.
@@ -121,7 +129,14 @@ Pino 45×145;madera;145;45
 
 ## 4. Pendiente
 
-- **Ficheros para las máquinas** (perfiladoras de acero, centros de corte de madera): cuando se sepa qué máquina usa el taller, porque cada una lee su formato.
+- **Steel frame como Sketchframer** (pedido de Antonio del 01/12/2026, rama `bloque/steelframe`; las herramientas, no el código, que viene cifrado). Por fases:
+  1. Perfiles y montantes como los fabrica la perfiladora: canales C o U, montantes dobles, extremos, encuentros en T, volteados, rejilla. **Hecha** (0.119).
+  2. Arriostramiento y huecos: bloqueos por subdivisiones, continuos o alternos; flejes, cruces de San Andrés y cartelas; dinteles en cajón o en celosía, número de montantes de apoyo y de jamba, holguras; pasatubos y taladros de anclaje.
+  3. Cerchas, vigas y pórticos: cerchas de cubierta y de forjado con varios tipos de diagonal, aleros y cerchas habitables; vigas en cajón; pilares sueltos; pórticos ligeros con riostras y alma aligerada; escaleras de steel frame.
+  4. Edición fina: «Modificadores» en cada elemento (añadir o quitar un montante, un perfil, un refuerzo, una placa), cortar paneles en vertical u horizontal, extender, recortar y esquina, muro entre dos, copiar propiedades y tabla de edición de muchos elementos.
+  5. Operaciones de máquina y fichero de la perfiladora: muescas, embutidos, cortes de pestaña, perforaciones y taladros calculados en cada cruce. El estudio trabaja con perfiles de SFsystem y una perfiladora Pinnacle: cada máquina será un fichero de la biblioteca del estudio («Formatos de máquina»: qué operaciones hace, con qué herramientas y cómo escribe su fichero), sin marcas en el programa. Falta un fichero de ejemplo de la Pinnacle, su modelo y su lista de herramientas.
+  6. Planos de taller por panel: alzado, planta, cotas, tabla de piezas e imagen 3D; páginas de montaje por planta; lista de compra con precios.
+- **Ficheros para centros de corte de madera**: cuando se sepa qué máquina usa el taller, porque cada una lee su formato.
 - **Cálculo completo**: uniones, arriostramiento por tableros, sismo y fuego quedan para el programa de cálculo.
 - **El entramado del tipo en el IFC**: se escriben las piezas, pero aún no la definición del entramado en el tipo, así que un IFC importado no recupera el entramado.
 - **Dinteles calculados**: el canto sale de una regla de proporción (luz/8 en madera, luz/10 en acero); no es un cálculo estructural.
@@ -133,8 +148,9 @@ Pino 45×145;madera;145;45
   - En `Model`: `framings`, `type_framing`, `set_type_framing`, `frame_layer`, `frame_member_material`.
   - Los materiales de las piezas, con `archisim_library::frame_material`.
   - Formato versión 80: `framings` (`FramingOf`).
+  - Cómo se montan los montantes: `Framing::layout` (`FrameLayout`: `TrackFamily`, `StudMode`, `PostKind` para `ends` y `tees`, `flipped`, `on_grid`) y `Framing::track_section` (en C en canal C, el canal es el montante). Formato versión 127 (`LayoutOf`).
 - **Piezas**: `archisim-geom::framing`.
-  - Las piezas: `Member` con su `Role` y `along` (dónde va a lo largo del muro), y `wall_members` (sobre `WallLine`: recto o curvo, `top_at` con el perfil y los planos de `Model::wall_trim_planes`; `header_section`), `slab_members`, `roof_members` (con los tirantes `Role::Tie`), `all_members`.
+  - Las piezas: `Member` con su `Role`, `open` (hacia dónde abre la C) y `along` (dónde va a lo largo del muro), y `wall_members` (los postes con `post_studs`, `tee_studs` y `tees_into`) (sobre `WallLine`: recto o curvo, `top_at` con el perfil y los planos de `Model::wall_trim_planes`; `header_section`), `slab_members`, `roof_members` (con los tirantes `Role::Tie`), `all_members`.
   - Paneles, cajones y lista de corte: `wall_panels`, `panel_elevation`, `deck_panels` (`Cassette`, `CASSETTE_MAX`, `plan`, `size`), `cut_list` (`CutLine`, `SectionTotal`, `BoardTotal`).
   - Cortes: `member_cut` (las chapas de una pieza en un plano), que usan la planta (`draw_layers`, clase `frame-cut`) y la sección (`section::frame_detail`).
   - IFC: `archisim-ifc::framing` (`write_frame_members`; el importador quita `ArchiSim_FramePart`).

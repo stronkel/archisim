@@ -4,6 +4,10 @@ Lo que cambia en cada versión, en pocas líneas. ArchiSim enseña la parte de s
 
 Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): es la que busca la publicación.
 
+## 0.119.0
+
+- **Steel frame como lo fabrica la perfiladora** (primera fase): en el entramado de cada tipo de muro se elige si los canales son U o la misma C con la pestaña cortada, montantes sencillos o dobles espalda con espalda, qué va en los extremos del muro (uno, dos, tres montantes o un cajón) y en los encuentros en T (un montante en el centro, uno a cada lado del muro que llega, un cajón o los tres), hacia dónde abren los montantes y si se replantean desde el origen del proyecto para que queden uno encima de otro entre plantas.
+
 ## 0.118.0
 
 - **Logo nuevo**: una flecha de norte cuyos brazos bajan hasta los pies, de modo que se lee como una A que apunta al norte; en claro sobre un cuadrado negro. Es el icono del programa, de los ficheros, de la barra superior y de la pantalla de inicio. El nombre sigue siendo ArchiSim de momento.

@@ -20,7 +20,9 @@
 //!   verges, ridge and hips).
 
 use crate::solid::{Solid, SolidOwner, P3};
-use archisim_core::{FrameMaterial, FrameSection, Framing, Model, Point2, Vec2, WallId};
+use archisim_core::{
+    FrameMaterial, FrameSection, Framing, Model, Point2, PostKind, StudMode, Vec2, WallId,
+};
 
 /// The longest prefabricated wall panel that travels on a lorry, metres.
 pub const PANEL_MAX: f64 = 6.0;
@@ -387,6 +389,78 @@ fn wall_end_trims(model: &Model, id: WallId, line: &WallLine) -> [f64; 2] {
     out
 }
 
+/// The studs of a post at an end, from the end inwards (`inward` 1 at a
+/// start, -1 at an end): which way each opens. A box closes lip to lip.
+fn post_studs(kind: PostKind, inward: f64, open: f64) -> Vec<f64> {
+    match kind {
+        PostKind::None | PostKind::Single => vec![open],
+        PostKind::Double => vec![open, open],
+        PostKind::Box => vec![inward, -inward],
+        PostKind::Triple => vec![open, open, open],
+    }
+}
+
+/// The studs of a post where another wall `half` × 2 wide butts in, as
+/// offsets from its middle along the wall and which way each opens: one in
+/// the middle, one each side of it, a box in the middle, or all three.
+fn tee_studs(kind: PostKind, half: f64, sw: f64, open: f64) -> Vec<(f64, f64)> {
+    let side = half + sw / 2.0;
+    match kind {
+        PostKind::None => Vec::new(),
+        PostKind::Single => vec![(0.0, open)],
+        // Each faces away from the other wall, its web to it.
+        PostKind::Double => vec![(-side, -1.0), (side, 1.0)],
+        PostKind::Box => vec![(-sw / 2.0, 1.0), (sw / 2.0, -1.0)],
+        PostKind::Triple => vec![(-side, -1.0), (0.0, open), (side, 1.0)],
+    }
+}
+
+/// Where other straight walls butt into the straight wall `id` (their
+/// ends inside its length, coming in at a clear angle): the point along
+/// its frame line and half the width of the other's frame (or wall).
+fn tees_into(model: &Model, id: WallId, line: &WallLine) -> Vec<(f64, f64)> {
+    if line.curved {
+        return Vec::new();
+    }
+    let host_thick = model
+        .wall_type(line.wall.wall_type)
+        .map_or(0.3, |t| t.thickness());
+    let (p0, t, n) = (line.point(0.0, 0.0), line.tangent(0.0), line.normal(0.0));
+    let mut out: Vec<(f64, f64)> = Vec::new();
+    for o in model.walls() {
+        if o.id == id || o.level != line.wall.level || o.is_curved() {
+            continue;
+        }
+        let Some(dir) = (o.end - o.start).normalized() else {
+            continue;
+        };
+        if (dir.x * n.x + dir.y * n.y).abs() < 0.26 {
+            continue;
+        }
+        let half = wall_line(model, o.id).map_or_else(
+            || model.wall_type(o.wall_type).map_or(0.1, |t| t.thickness()) / 2.0,
+            |l| l.depth / 2.0,
+        );
+        for (k, p) in [(0usize, o.start), (1, o.end)] {
+            if !o.allow_join[k] {
+                continue;
+            }
+            let d = p - p0;
+            let along = d.x * t.x + d.y * t.y;
+            let off = d.x * n.x + d.y * n.y;
+            let inside = along > half + 0.05 && along < line.length - half - 0.05;
+            if inside
+                && off.abs() <= host_thick + 0.05
+                && !out.iter().any(|q| (q.0 - along).abs() < 0.01)
+            {
+                out.push((along, half));
+            }
+        }
+    }
+    out.sort_by(|a, b| a.0.total_cmp(&b.0));
+    out
+}
+
 /// The section of a header over a hole `span` wide: two of the studs'
 /// section on edge, deeper as the span grows (about an eighth of the span
 /// in timber and a tenth in steel), no deeper than `room`.
@@ -447,7 +521,7 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
     let steel = f.material == FrameMaterial::Steel;
     // How high a track or plate lies.
     let lay = |s: &FrameSection| if s.is_steel() { s.thickness } else { s.width };
-    let tw = lay(&f.track);
+    let tw = lay(f.track_section());
     let plates = if steel { 1.0 } else { 2.0 };
     let stud_lo = base + tw;
     // Where the studs stop under the top track(s), square to a sloping top.
@@ -472,13 +546,24 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
             .iter()
             .any(|h| u > h.0 - sw * 2.5 && u < h.1 + sw * 2.5)
     };
-    // The regular studs, from the start at the spacing.
+    let lay_out = f.layout;
+    // Which way the studs open: along the wall, or back (flipped).
+    let open_k = if lay_out.flipped { -1.0 } else { 1.0 };
+    // The regular studs, at the spacing from the start (or from the
+    // project's grid, so that they stand over the studs below).
+    let shift = if lay_out.on_grid && !line.curved {
+        let p0 = line.point(0.0, 0.0);
+        let t0 = line.tangent(0.0);
+        (p0.x * t0.x + p0.y * t0.y).rem_euclid(f.spacing)
+    } else {
+        0.0
+    };
     let mut regular = Vec::new();
     let mut u = u0 + sw / 2.0;
     while u < u1 - sw / 2.0 - 0.05 {
         regular.push(u);
         u = if regular.len() == 1 {
-            (u0 / f.spacing).floor() * f.spacing + f.spacing
+            ((u0 + shift) / f.spacing).floor() * f.spacing + f.spacing - shift
         } else {
             u + f.spacing
         };
@@ -486,6 +571,13 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
             u += f.spacing;
         }
     }
+    // Where other walls butt into this one (T-junctions): the middle of
+    // each, along this wall, and half its frame's width.
+    let tees: Vec<(f64, f64)> = if lay_out.tees == PostKind::None {
+        Vec::new()
+    } else {
+        tees_into(model, id, &line)
+    };
     // The panels: as many as the lorry needs, as even as the studs let
     // them be, cut at a regular stud clear of the holes.
     let mut cuts = vec![u0];
@@ -522,7 +614,7 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
                     section: Option<FrameSection>| {
         let section = section.unwrap_or_else(|| {
             if role.of_track() {
-                f.track.clone()
+                f.track_section().clone()
             } else {
                 f.stud.clone()
             }
@@ -592,19 +684,46 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
         let (pa, pb) = (pair[0], pair[1]);
         // The studs of this panel: both ends (double at the ends of the
         // wall) and the regular ones in between, clear of the holes.
-        let mut studs: Vec<(f64, f64, f64, Role)> = vec![
-            (pa + sw / 2.0, stud_lo, stud_hi(pa + sw / 2.0), Role::Stud),
-            (pb - sw / 2.0, stud_lo, stud_hi(pb - sw / 2.0), Role::Stud),
-        ];
-        if pi == 0 {
-            studs.push((pa + sw * 1.5, stud_lo, stud_hi(pa + sw * 1.5), Role::Stud));
+        // Each stud: where along the wall, bottom, top, role and which way
+        // it opens (1 along the wall, -1 back).
+        let mut studs: Vec<(f64, f64, f64, Role, f64)> = Vec::new();
+        let full = |u: f64, k: f64| (u, stud_lo, stud_hi(u), Role::Stud, k);
+        // The ends of the panel; at the ends of the wall, the post chosen.
+        for (end, inward, wall_end) in [(pa, 1.0, pi == 0), (pb, -1.0, pi + 2 == cuts.len())] {
+            let kind = if wall_end {
+                lay_out.ends
+            } else {
+                PostKind::Single
+            };
+            for (i, k) in post_studs(kind, inward, open_k).into_iter().enumerate() {
+                studs.push(full(end + inward * sw * (0.5 + i as f64), k));
+            }
         }
-        if pi + 2 == cuts.len() {
-            studs.push((pb - sw * 1.5, stud_lo, stud_hi(pb - sw * 1.5), Role::Stud));
+        // The posts at the T-junctions, clear of the holes.
+        let mut posts: Vec<f64> = Vec::new();
+        for &(tu, half) in &tees {
+            if tu < pa + sw * 2.0 || tu > pb - sw * 2.0 || in_hole(tu) {
+                continue;
+            }
+            for (du, k) in tee_studs(lay_out.tees, half, sw, open_k) {
+                let u = tu + du;
+                if u > pa + sw && u < pb - sw {
+                    studs.push(full(u, k));
+                    posts.push(u);
+                }
+            }
         }
         for &s in &regular {
-            if s > pa + sw * 1.4 && s < pb - sw * 1.4 && !in_hole(s) {
-                studs.push((s, stud_lo, stud_hi(s), Role::Stud));
+            let clear = posts.iter().all(|&p| (p - s).abs() > sw * 1.5);
+            if s > pa + sw * 1.4 && s < pb - sw * 1.4 && !in_hole(s) && clear {
+                match lay_out.studs {
+                    StudMode::Single => studs.push(full(s, open_k)),
+                    // Web to web: the two open away from each other.
+                    StudMode::BackToBack => {
+                        studs.push(full(s - sw / 2.0, -1.0));
+                        studs.push(full(s + sw / 2.0, 1.0));
+                    }
+                }
             }
         }
         let stations: Vec<f64> = studs.iter().map(|s| s.0).collect();
@@ -646,12 +765,14 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
             let hs = header_section(&f, b - a, room.max(0.0));
             let hd = hs.depth.min(room.max(0.0));
             for (side, k) in [(a - sw / 2.0, -1.0), (b + sw / 2.0, 1.0)] {
-                studs.push((side, stud_lo, zt.min(stud_hi(side)), Role::JackStud));
+                // Opening away from the hole, their webs to it.
+                studs.push((side, stud_lo, zt.min(stud_hi(side)), Role::JackStud, k));
                 studs.push((
                     side + k * sw,
                     stud_lo,
                     stud_hi(side + k * sw),
                     Role::KingStud,
+                    k,
                 ));
             }
             header_spans.push((a - sw, b + sw, zb, zt + hd));
@@ -688,23 +809,23 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
             for &s in &regular {
                 if s > a + sw && s < b - sw {
                     if zt + hd < stud_hi(s) - 0.05 {
-                        studs.push((s, zt + hd, stud_hi(s), Role::Cripple));
+                        studs.push((s, zt + hd, stud_hi(s), Role::Cripple, open_k));
                     }
                     if sill && zb - tw > stud_lo + 0.05 {
-                        studs.push((s, stud_lo, zb - tw, Role::Cripple));
+                        studs.push((s, stud_lo, zb - tw, Role::Cripple, open_k));
                     }
                 }
             }
         }
         studs.sort_by(|x, y| x.0.total_cmp(&y.0));
-        for &(s, z0, z1, role) in &studs {
+        for &(s, z0, z1, role, k) in &studs {
             if z1 - z0 > 0.02 {
                 push(
                     role,
                     (s, at(s, z0)),
                     (s, at(s, z1)),
                     n3(s),
-                    v3(line.tangent(s)),
+                    mul(v3(line.tangent(s)), k),
                     pi,
                     None,
                 );
@@ -1986,6 +2107,116 @@ mod tests {
                 assert!(s.volume() > 0.0, "{x:?}");
             }
         }
+    }
+
+    /// Lays a partition from `a` to `b` of the house's wall type.
+    fn add_partition(m: &mut Model, a: Point2, b: Point2) -> WallId {
+        let w = m.walls().next().unwrap().clone();
+        m.add_wall(NewWall {
+            wall_type: w.wall_type,
+            level: w.level,
+            start: a,
+            end: b,
+            bulge: 0.0,
+            reference: ReferenceLine::Center,
+            height: 2.7,
+            base_offset: 0.0,
+            top: WallTop::Unconnected,
+        })
+        .unwrap()
+    }
+
+    fn with_layout(m: &mut Model, f: impl Fn(&mut FrameLayout)) {
+        let wt = m.walls().next().unwrap().wall_type;
+        let mut fr = m.type_framing(wt.0).unwrap().clone();
+        f(&mut fr.layout);
+        m.set_type_framing(wt.0, Some(fr)).unwrap();
+    }
+
+    #[test]
+    fn studs_follow_the_layout_of_the_frame() {
+        let mut m = framed_house(FrameMaterial::Steel);
+        // A partition across the house, butting into the two long walls.
+        add_partition(&mut m, Point2::new(4.5, 0.0), Point2::new(4.5, 6.0));
+        let w = m.walls().next().unwrap().id;
+        let studs = |m: &Model| -> Vec<Member> {
+            wall_members(m, w)
+                .into_iter()
+                .filter(|x| x.role == Role::Stud)
+                .collect()
+        };
+        let plain = studs(&m);
+        // Back to back: every regular stud doubled, the two opening away
+        // from each other.
+        with_layout(&mut m, |l| l.studs = StudMode::BackToBack);
+        let btb = studs(&m);
+        assert!(
+            btb.len() > plain.len() + 8,
+            "{} → {}",
+            plain.len(),
+            btb.len()
+        );
+        assert!(btb.windows(2).any(|p| {
+            (p[0].start[0] - p[1].start[0]).abs() < 0.05 && p[0].open[0] * p[1].open[0] < 0.0
+        }));
+        // A box at the ends: the two first studs open towards each other.
+        with_layout(&mut m, |l| {
+            l.studs = StudMode::Single;
+            l.ends = PostKind::Box;
+        });
+        let boxed = studs(&m);
+        let mut first: Vec<&Member> = boxed.iter().filter(|x| x.start[0] < 0.2).collect();
+        first.sort_by(|a, b| a.start[0].total_cmp(&b.start[0]));
+        assert_eq!(first.len(), 2);
+        assert!(first[0].open[0] > 0.0 && first[1].open[0] < 0.0);
+        // Two studs either side of the partition where it butts in.
+        with_layout(&mut m, |l| {
+            l.ends = PostKind::Double;
+            l.tees = PostKind::Double;
+        });
+        let teed = studs(&m);
+        let near = |x: f64| {
+            teed.iter()
+                .filter(|s| (s.start[0] - x).abs() < 0.03)
+                .count()
+        };
+        let half = 0.075 + 0.02;
+        assert!(near(4.5 - half - 0.0) + near(4.5 + half) >= 1, "{teed:?}");
+        assert!(
+            teed.iter()
+                .filter(|s| (s.start[0] - 4.5).abs() < 0.2)
+                .count()
+                >= 2
+        );
+        // C tracks: the studs' own section, with its lips.
+        with_layout(&mut m, |l| l.family = TrackFamily::Cc);
+        let tracks: Vec<Member> = wall_members(&m, w)
+            .into_iter()
+            .filter(|x| x.role == Role::BottomTrack)
+            .collect();
+        assert!(tracks.iter().all(|t| t.section.lip > 0.0));
+    }
+
+    #[test]
+    fn studs_on_the_grid_stand_on_its_lines() {
+        let mut m = framed_house(FrameMaterial::Steel);
+        let p = add_partition(&mut m, Point2::new(0.95, 3.0), Point2::new(8.0, 3.0));
+        // Every line of the grid (every 600 from the origin) in the wall
+        // has a stud on it (or, at a joint of panels, a stud either side).
+        let on_lines = |m: &Model| {
+            let xs: Vec<f64> = wall_members(m, p)
+                .into_iter()
+                .filter(|x| x.role == Role::Stud)
+                .map(|x| x.start[0])
+                .collect();
+            (2..=13).all(|k| {
+                let g = k as f64 * 0.6;
+                xs.iter().any(|x| (x - g).abs() < 0.03)
+            })
+        };
+        assert!(!on_lines(&m), "from the wall's start they are off the grid");
+        with_layout(&mut m, |l| l.on_grid = true);
+        assert!(on_lines(&m));
     }
 
     #[test]

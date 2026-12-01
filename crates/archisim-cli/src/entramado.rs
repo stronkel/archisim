@@ -59,7 +59,14 @@ fn house(
             layer(plaster, 0.015, LayerFunction::Finish),
         ],
     )?;
-    m.set_type_framing(wt.0, Some(Framing::for_depth(material, 0.15)))?;
+    let mut facade = Framing::for_depth(material, 0.15);
+    // The façades as a roll-former would make them: boxes at the ends,
+    // studs either side of each partition that butts in, and studs on the
+    // project's grid (over one another between floors).
+    facade.layout.ends = archisim_core::PostKind::Box;
+    facade.layout.tees = archisim_core::PostKind::Double;
+    facade.layout.on_grid = true;
+    m.set_type_framing(wt.0, Some(facade))?;
     let st = m.add_slab_type(
         format!("Forjado {tag}"),
         SlabFunction::Floor,
