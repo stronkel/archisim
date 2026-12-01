@@ -1,10 +1,11 @@
-"""Draws ArchiSim's application icon (an original design): the plan of a
-wall corner with its layers — render, brick, insulation, inner leaf — and a
-door swing, on a dark blue tile. Writes crates/archisim-app/assets/icon.png
-(1024 × 1024), from which the macOS .icns and the window icon are made,
-and crates/archisim-app/assets/icon.ico (16 to 256 px) for Windows: the
-program's icon in Explorer, the taskbar and the installer, and the icon
-of .archisim files.
+"""Draws ArchiSim's application icon (an original design, W6): a north
+arrow whose arms have come down to its feet, so it reads as an A pointing
+north, in paper on an ink tile. Writes crates/archisim-app/assets/icon.png
+(1024 × 1024), from which the macOS .icns and the window icon are made, and
+crates/archisim-app/assets/icon.ico (16 to 256 px) for Windows: the
+program's icon in Explorer, the taskbar and the installer, and the icon of
+.archisim files. The same drawing is the mark of the top bar and the start
+screen (`app/logo.rs`: keep the outline there and here in step).
 
     python3 scripts/make_icon.py        # requires Pillow
 """
@@ -13,87 +14,64 @@ from PIL import Image, ImageDraw
 
 S = 4  # supersampling
 N = 1024 * S
-img = Image.new("RGBA", (N, N), (0, 0, 0, 0))
-d = ImageDraw.Draw(img)
+INK = (18, 18, 18, 255)
+PAPER = (244, 242, 236, 255)
 
-def px(v):
-    return int(v * S)
+# The mark in a 100 square, as in app/logo.rs.
+TIP = (50.0, 6.0)
+RIGHT_FLANK = [(53.12, 42.66), (59.72, 60.7), (80.0, 88.0)]
+BASE_RIGHT = [(60.5, 74.0), (50.0, 72.0)]
+BASE_LEFT = [(39.5, 74.0), (20.0, 88.0)]
+LEFT_FLANK = [(40.28, 60.7), (46.88, 42.66), (50.0, 6.0)]
 
-# Tile: macOS icon grid, 824 px square with ~185 px corner radius.
-m = 100
-d.rounded_rectangle([px(m), px(m), px(1024 - m), px(1024 - m)], radius=px(185),
-                    fill=(30, 52, 70, 255))
 
-ink = (20, 20, 20, 255)
-# Wall corner: an L, exterior to the top-left. Layers from outside in.
-x0, y0 = 230, 230          # outer corner
-length = 560               # leg length from the corner
-len_h = 400                # the top wall is shorter: a door follows it
-layers = [                 # (thickness, fill)
-    (22, (236, 232, 222, 255)),   # render
-    (78, (226, 170, 140, 255)),   # brick
-    (40, (250, 238, 180, 255)),   # insulation
-    (50, (240, 214, 200, 255)),   # inner leaf
-    (14, (250, 250, 250, 255)),   # plaster
-]
-total = sum(t for t, _ in layers)
-off = 0
-for t, fill in layers:
-    a, b = off, off + t
-    # horizontal leg and vertical leg, mitred at the corner
-    d.polygon([(px(x0 + a), px(y0 + a)), (px(x0 + len_h), px(y0 + a)),
-               (px(x0 + len_h), px(y0 + b)), (px(x0 + b), px(y0 + b))], fill=fill)
-    d.polygon([(px(x0 + a), px(y0 + a)), (px(x0 + b), px(y0 + b)),
-               (px(x0 + b), px(y0 + length)), (px(x0 + a), px(y0 + length))], fill=fill)
-    off = b
+def outline(steps=64):
+    out = [TIP]
 
-# Brick hatch (45°) clipped to the brick layer, and insulation zigzag.
-hatch = Image.new("L", (N, N), 0)
-hd = ImageDraw.Draw(hatch)
-a, b = layers[0][0], layers[0][0] + layers[1][0]
-hd.polygon([(px(x0 + a), px(y0 + a)), (px(x0 + len_h), px(y0 + a)),
-            (px(x0 + len_h), px(y0 + b)), (px(x0 + b), px(y0 + b)),
-            (px(x0 + b), px(y0 + length)), (px(x0 + a), px(y0 + length))], fill=255)
-lines = Image.new("RGBA", (N, N), (0, 0, 0, 0))
-ld = ImageDraw.Draw(lines)
-for k in range(-1024, 2048, 26):
-    ld.line([(px(k), px(0)), (px(k + 1024), px(1024))], fill=(150, 80, 55, 255), width=px(4))
-img.paste(lines, (0, 0), Image.composite(lines, Image.new("RGBA", (N, N)), hatch).split()[3])
+    def cubic(p0, c):
+        p = [p0] + c
+        for i in range(1, steps + 1):
+            t = i / steps
+            u = 1 - t
+            w = [u ** 3, 3 * u * u * t, 3 * u * t * t, t ** 3]
+            out.append((sum(w[k] * p[k][0] for k in range(4)), sum(w[k] * p[k][1] for k in range(4))))
 
-a = layers[0][0] + layers[1][0]
-b = a + layers[2][0]
-mid = (a + b) / 2
-amp = (b - a) / 2 - 6
-pts = []
-for i, x in enumerate(range(x0 + int(b), x0 + len_h + 1, 20)):
-    pts.append((px(x), px(y0 + mid + (amp if i % 2 else -amp))))
-d.line(pts, fill=(170, 140, 60, 255), width=px(4))
-pts = []
-for i, y in enumerate(range(y0 + int(b), y0 + length + 1, 20)):
-    pts.append((px(x0 + mid + (amp if i % 2 else -amp)), px(y)))
-d.line(pts, fill=(170, 140, 60, 255), width=px(4))
+    def quad(p0, c):
+        p = [p0] + c
+        for i in range(1, steps + 1):
+            t = i / steps
+            u = 1 - t
+            w = [u * u, 2 * u * t, t * t]
+            out.append((sum(w[k] * p[k][0] for k in range(3)), sum(w[k] * p[k][1] for k in range(3))))
 
-# Cut lines: outer and inner faces, and the ends of the legs.
-w = px(10)
-d.line([(px(x0), px(y0 + length)), (px(x0), px(y0)), (px(x0 + len_h), px(y0))], fill=ink, width=w, joint="curve")
-d.line([(px(x0 + total), px(y0 + length)), (px(x0 + total), px(y0 + total)),
-        (px(x0 + len_h), px(y0 + total))], fill=ink, width=w, joint="curve")
-d.line([(px(x0 + len_h), px(y0)), (px(x0 + len_h), px(y0 + total))], fill=ink, width=w)
-d.line([(px(x0), px(y0 + length)), (px(x0 + total), px(y0 + length))], fill=ink, width=w)
+    cubic(TIP, RIGHT_FLANK)
+    quad(RIGHT_FLANK[2], BASE_RIGHT)
+    quad(BASE_RIGHT[1], BASE_LEFT)
+    cubic(BASE_LEFT[1], LEFT_FLANK)
+    return out[:-1]
 
-# A door at the end of the top wall: the leaf open at 90° into the room
-# and its swing back to the closed position.
-r = 210
-hx, hy = x0 + len_h, y0 + total           # hinge: inner face, end of the wall
-light = (235, 240, 245, 255)
-d.rectangle([px(hx - 16), px(hy), px(hx), px(hy + r)], fill=light)
-d.arc([px(hx - r), px(hy - r), px(hx + r), px(hy + r)], start=0, end=90,
-      fill=light, width=px(5))
 
-out = img.resize((1024, 1024), Image.LANCZOS)
+def icon(share):
+    """The icon at 1024 px, the mark taking `share` of the tile."""
+    img = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Tile: macOS icon grid, 824 px square with ~185 px corner radius.
+    d.rounded_rectangle([100 * S, 100 * S, 924 * S, 924 * S], radius=185 * S, fill=INK)
+    size = 824 * share
+    x0 = y0 = 100 + 824 * (1 - share) / 2
+    d.polygon([((x0 + x * size / 100) * S, (y0 + y * size / 100) * S) for x, y in outline()], fill=PAPER)
+    return img.resize((1024, 1024), Image.LANCZOS)
+
+
+# Large sizes with the mark at 68 % of the tile; below 48 px it grows to
+# 80 %, or its fine tip vanishes (app/logo.rs does the same).
+out = icon(0.68)
+small = icon(0.8)
 path = Path(__file__).resolve().parent.parent / "crates/archisim-app/assets/icon.png"
 out.save(path, optimize=True)
 print(path)
 ico = path.with_suffix(".ico")
-out.save(ico, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+sizes = [16, 24, 32, 48, 64, 128, 256]
+frames = [(small if n < 48 else out).resize((n, n), Image.LANCZOS) for n in sizes]
+frames[-1].save(ico, sizes=[(n, n) for n in sizes], append_images=frames[:-1])
 print(ico)

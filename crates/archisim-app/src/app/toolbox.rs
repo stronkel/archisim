@@ -1991,7 +1991,22 @@ impl ArchiSimApp {
                 _ if t.key.is_empty() => format!("{} — {}", t.name, t.hint),
                 _ => format!("{} ({}) — {}", t.name, t.key, t.hint),
             };
-            if resp.on_hover_text(hint).clicked() {
+            // With more life (W6): what it does, what comes out and a
+            // small animation, for the tools that have a guide.
+            let resp = match super::guides::guide(t.name) {
+                Some(g) => resp.on_hover_ui(|ui| {
+                    ui.set_max_width(280.0);
+                    super::guides::card(ui, g, 270.0);
+                    ui.add_space(4.0);
+                    ui.label(
+                        egui::RichText::new(&hint)
+                            .small()
+                            .color(super::theme::Palette::current(ui.ctx()).muted),
+                    );
+                }),
+                None => resp.on_hover_text(hint),
+            };
+            if resp.clicked() {
                 if t.variants.is_empty() {
                     self.tile_group = None;
                     self.pick(t.pick);

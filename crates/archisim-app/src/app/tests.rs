@@ -204,6 +204,30 @@ fn furnish(h: &mut Harness) {
 /// W10: the drawing over the whole window, the bars and palettes floating
 /// on it. The view is fitted where the cards leave it free, a wall is drawn
 /// there as always, and the pointer over a card is not over the plan.
+/// W6: the start screen is a window of its own, with its sections; each
+/// draws, and Esc leaves it for the program.
+#[test]
+fn the_start_screen_is_a_window_of_its_own() {
+    let mut h = Harness::new(Editor::new_project());
+    h.app.start.open = true;
+    for s in [
+        start_ui::StartSection::Home,
+        start_ui::StartSection::Templates,
+        start_ui::StartSection::Learn,
+        start_ui::StartSection::Families,
+        start_ui::StartSection::Questions,
+        start_ui::StartSection::News,
+    ] {
+        h.app.start.section = s;
+        h.frame();
+        assert!(h.app.start.open);
+    }
+    h.key(Key::Escape);
+    h.frame();
+    assert!(!h.app.start.open);
+    assert!(guides::GUIDES.iter().all(|g| !g.what.is_empty()));
+}
+
 /// W9: several projects open at once. Opening another keeps the first in
 /// its tab; a wall and its door copied in one are pasted in the other with
 /// their types, and the first comes back with its views as they were.

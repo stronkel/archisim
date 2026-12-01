@@ -9,8 +9,9 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use crate::app::widgets::SwitchExt;
 use archisim_core::Model;
-use eframe::egui::{self, Align2, Color32, CornerRadius, Id, Rect, Sense, Stroke, Vec2};
+use eframe::egui::{self, Align2, Color32, CornerRadius, Rect, Sense, Stroke, Vec2};
 
 use super::*;
 use crate::app::theme::Palette;
@@ -22,9 +23,36 @@ pub const RECENT_MAX: usize = 12;
 /// Size of the small plans, in pixels.
 const THUMB: [usize; 2] = [320, 200];
 
+/// The sections of the start screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum StartSection {
+    #[default]
+    Home,
+    Templates,
+    Learn,
+    Families,
+    Questions,
+    News,
+}
+
+impl StartSection {
+    const ALL: [(StartSection, &'static str); 6] = [
+        (StartSection::Home, "Inicio"),
+        (StartSection::Templates, "Plantillas"),
+        (StartSection::Learn, "Aprender"),
+        (StartSection::Families, "Familias"),
+        (StartSection::Questions, "Preguntas frecuentes"),
+        (StartSection::News, "Novedades"),
+    ];
+}
+
+/// What each version brought, as written for the updates.
+const NOVEDADES: &str = include_str!("../../../../docs/NOVEDADES.md");
+
 #[derive(Default)]
 pub struct StartScreen {
     pub open: bool,
+    pub section: StartSection,
     /// Small plans loaded, by file (`None`: there is none).
     pub(super) thumbs: HashMap<PathBuf, Option<egui::TextureHandle>>,
 }
@@ -195,6 +223,10 @@ fn civil(days: i64) -> (i64, u32, u32) {
 enum Choice {
     New,
     FromTemplate,
+    Template(PathBuf),
+    Library,
+    Updates,
+    UpdateWindow,
     Open,
     Import,
     Team,
@@ -259,64 +291,52 @@ impl ArchiSimApp {
         }
     }
 
-    /// Draws the start screen over the window, while it is open.
-    pub(super) fn start_screen(&mut self, ctx: &egui::Context) {
-        if !self.start.open {
-            return;
-        }
-        let p = Palette::current(ctx);
-        let screen = ctx.content_rect();
+    /// The start screen, while it is open: a window of its own (W6), not
+    /// a box over the program. On the left, the mark and the sections; on
+    /// the right, the section chosen.
+    pub(super) fn start_page(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        let p = Palette::current(&ctx);
         // It offers the missions: the welcome card is not needed.
         self.prefs.welcomed = true;
-        // The window behind, dimmed, and not clickable.
-        egui::Area::new(Id::unique("start-backdrop"))
-            .order(egui::Order::Middle)
-            .fixed_pos(screen.min)
-            .show(ctx, |ui| {
-                ui.allocate_exact_size(screen.size(), Sense::click());
-            });
-        let size = Vec2::new(
-            (screen.width() - 64.0).clamp(560.0, 980.0),
-            (screen.height() - 64.0).clamp(420.0, 620.0),
-        );
+        let full = ui.max_rect();
+        ui.painter().rect_filled(full, CornerRadius::ZERO, p.ground);
         let mut choice = None;
-        egui::Area::new(Id::unique("start-screen"))
-            .order(egui::Order::Foreground)
-            .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
-            .show(ctx, |ui| {
-                // Under the screen, on its own layer (the area's painter
-                // only reaches the area).
-                ui.ctx().layer_painter(ui.layer_id()).rect_filled(
-                    screen,
-                    CornerRadius::ZERO,
-                    Color32::from_black_alpha(90),
-                );
-                egui::Frame::new()
-                    .fill(p.panel)
-                    .stroke(Stroke::new(1.0, p.line))
-                    .corner_radius(CornerRadius::same(12))
-                    .shadow(egui::epaint::Shadow {
-                        offset: [0, 8],
-                        blur: 32,
-                        spread: 0,
-                        color: Color32::from_black_alpha(60),
-                    })
-                    .show(ui, |ui| {
-                        ui.set_min_size(size);
-                        ui.set_max_size(size);
-                        ui.horizontal_top(|ui| {
-                            choice = self.start_left(ui, &p, size.y).or(choice.take());
-                            ui.add_space(4.0);
-                            if let Some(c) = self.start_recent(ui, &p, size - Vec2::new(250.0, 0.0))
-                            {
-                                choice = Some(c);
-                            }
-                        });
+        let side = 250.0;
+        let left = Rect::from_min_size(full.min, Vec2::new(side, full.height()));
+        let right = Rect::from_min_max(egui::pos2(full.min.x + side, full.min.y), full.max);
+        ui.painter().rect_filled(left, CornerRadius::ZERO, p.panel);
+        ui.painter()
+            .vline(left.right(), left.y_range(), Stroke::new(1.0, p.line));
+        ui.scope_builder(
+            egui::UiBuilder::new().max_rect(left.shrink2(Vec2::new(18.0, 22.0))),
+            |ui| {
+                self.start_side(ui, &p, &mut choice);
+            },
+        );
+        ui.scope_builder(
+            egui::UiBuilder::new().max_rect(right.shrink2(Vec2::new(36.0, 28.0))),
+            |ui| {
+                egui::ScrollArea::vertical()
+                    .id_salt("start-page")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| match self.start.section {
+                        StartSection::Home => self.start_home(ui, &p, &mut choice),
+                        StartSection::Templates => self.start_templates(ui, &p, &mut choice),
+                        StartSection::Learn => self.start_learn(ui, &p, &mut choice),
+                        StartSection::Families => self.start_families(ui, &p, &mut choice),
+                        StartSection::Questions => start_questions(ui, &p),
+                        StartSection::News => self.start_news(ui, &p, &mut choice),
                     });
-            });
+            },
+        );
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             choice = Some(Choice::Close);
         }
+        self.start_choice(choice);
+    }
+
+    fn start_choice(&mut self, choice: Option<Choice>) {
         match choice {
             Some(Choice::New) => {
                 self.start.open = false;
@@ -325,6 +345,10 @@ impl ArchiSimApp {
             Some(Choice::FromTemplate) => {
                 self.start.open = false;
                 self.guarded(Pending::FromTemplate(None));
+            }
+            Some(Choice::Template(path)) => {
+                self.start.open = false;
+                self.guarded(Pending::FromTemplate(Some(path)));
             }
             Some(Choice::Open) => self.guarded(Pending::Open(None)),
             Some(Choice::Import) => self.guarded(Pending::Import(None)),
@@ -336,103 +360,333 @@ impl ArchiSimApp {
                 self.missions.window_open = true;
                 self.prefs.welcomed = true;
             }
+            Some(Choice::Library) => {
+                self.start.open = false;
+                self.library.open = true;
+            }
+            Some(Choice::Updates) => self.check_for_updates(false),
+            Some(Choice::UpdateWindow) => self.update.open = true,
             Some(Choice::Close) => self.start.open = false,
             None => {}
         }
     }
 
-    /// The welcome and the ways to begin.
-    fn start_left(&mut self, ui: &mut egui::Ui, p: &Palette, height: f32) -> Option<Choice> {
-        let mut choice = None;
-        egui::Frame::new()
-            .fill(p.raised)
-            .corner_radius(CornerRadius {
-                nw: 12,
-                sw: 12,
-                ne: 0,
-                se: 0,
-            })
-            .inner_margin(egui::Margin::same(22))
-            .show(ui, |ui| {
-                ui.vertical(|ui| self.start_left_body(ui, p, height, &mut choice));
+    /// The mark, the sections and the ways out.
+    fn start_side(&mut self, ui: &mut egui::Ui, p: &Palette, choice: &mut Option<Choice>) {
+        ui.horizontal(|ui| {
+            let (r, _) = ui.allocate_exact_size(Vec2::splat(44.0), Sense::hover());
+            super::logo::paint(ui.painter(), r);
+            ui.add_space(6.0);
+            ui.vertical(|ui| {
+                ui.label(
+                    egui::RichText::new("ArchiSim")
+                        .font(strong_font(20.0))
+                        .color(p.text),
+                );
+                ui.label(
+                    egui::RichText::new(format!("versión {}", env!("CARGO_PKG_VERSION")))
+                        .small()
+                        .color(p.muted),
+                );
             });
-        choice
+        });
+        ui.add_space(26.0);
+        for (s, name) in StartSection::ALL {
+            let on = self.start.section == s;
+            let (r, resp) =
+                ui.allocate_exact_size(Vec2::new(ui.available_width(), 34.0), Sense::click());
+            if on {
+                ui.painter()
+                    .rect_filled(r, CornerRadius::same(8), p.accent_soft);
+            } else if resp.hovered() {
+                ui.painter().rect_filled(r, CornerRadius::same(8), p.raised);
+            }
+            ui.painter().text(
+                r.left_center() + Vec2::new(12.0, 0.0),
+                Align2::LEFT_CENTER,
+                name,
+                if on {
+                    strong_font(13.5)
+                } else {
+                    egui::FontId::proportional(13.5)
+                },
+                if on { p.accent } else { p.text },
+            );
+            if resp.clicked() {
+                self.start.section = s;
+            }
+            ui.add_space(2.0);
+        }
+        // A new version, here in front, where it is seen.
+        let newer = self
+            .update
+            .found
+            .as_ref()
+            .filter(|r| crate::updates::is_newer(&r.version, crate::updates::CURRENT))
+            .map(|r| r.version.clone());
+        ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+            if ui.link("Seguir sin abrir nada (Esc)").clicked() {
+                *choice = Some(Choice::Close);
+            }
+            ui.add_space(10.0);
+            if let Some(v) = newer {
+                egui::Frame::new()
+                    .fill(p.accent_soft)
+                    .stroke(Stroke::new(1.0, p.accent))
+                    .corner_radius(CornerRadius::same(10))
+                    .inner_margin(egui::Margin::same(10))
+                    .show(ui, |ui| {
+                        ui.label(
+                            egui::RichText::new(format!("Hay una versión nueva: la {v}"))
+                                .font(strong_font(12.5))
+                                .color(p.text),
+                        );
+                        if ui.button("Ver novedades y actualizar").clicked() {
+                            *choice = Some(Choice::UpdateWindow);
+                        }
+                    });
+            }
+        });
     }
 
-    fn start_left_body(
-        &mut self,
-        ui: &mut egui::Ui,
-        p: &Palette,
-        height: f32,
-        choice: &mut Option<Choice>,
-    ) {
-        ui.set_width(206.0);
-        ui.set_min_height(height - 44.0);
+    fn start_heading(ui: &mut egui::Ui, p: &Palette, title: &str, sub: &str) {
         ui.label(
-            egui::RichText::new("ArchiSim")
-                .font(strong_font(26.0))
+            egui::RichText::new(title)
+                .font(strong_font(24.0))
                 .color(p.text),
         );
-        ui.label(
-            egui::RichText::new(format!("versión {}", env!("CARGO_PKG_VERSION")))
-                .small()
-                .color(p.muted),
+        ui.add_space(4.0);
+        ui.label(egui::RichText::new(sub).color(p.muted));
+        ui.add_space(18.0);
+    }
+
+    /// Begin: the ways to start and the recent projects.
+    fn start_home(&mut self, ui: &mut egui::Ui, p: &Palette, choice: &mut Option<Choice>) {
+        Self::start_heading(
+            ui,
+            p,
+            "Bienvenido",
+            "Empieza un proyecto o sigue con uno de los últimos.",
         );
-        ui.add_space(18.0);
-        ui.label(egui::RichText::new("Bienvenido.").color(p.text));
-        ui.label(
-            egui::RichText::new("Empieza un proyecto o sigue con uno de los últimos.")
-                .color(p.muted),
-        );
-        ui.add_space(18.0);
-        let big = |ui: &mut egui::Ui, text: &str, accent: bool| {
-            let b = egui::Button::new(egui::RichText::new(text).color(if accent {
-                Color32::WHITE
-            } else {
-                p.text
-            }))
-            .min_size(Vec2::new(206.0, 32.0));
-            let b = if accent { b.fill(p.accent) } else { b };
-            ui.add(b).clicked()
-        };
-        if big(ui, "Proyecto nuevo", true) {
-            *choice = Some(Choice::New);
-        }
-        ui.add_space(4.0);
-        if big(ui, "Nuevo desde plantilla…", false) {
-            *choice = Some(Choice::FromTemplate);
-        }
-        ui.add_space(4.0);
-        if big(ui, "Abrir…", false) {
-            *choice = Some(Choice::Open);
-        }
-        ui.add_space(4.0);
-        if big(ui, "Importar IFC…", false) {
-            *choice = Some(Choice::Import);
-        }
-        ui.add_space(4.0);
-        if big(ui, "Proyecto en equipo…", false) {
-            *choice = Some(Choice::Team);
-        }
-        ui.add_space(18.0);
-        ui.separator();
-        ui.add_space(8.0);
-        if ui
-            .link(format!(
-                "Primeros pasos: {} misiones",
-                crate::missions::MISSIONS.len()
-            ))
-            .on_hover_text("Te enseñan dónde está cada cosa, paso a paso")
-            .clicked()
-        {
-            *choice = Some(Choice::Missions);
-        }
-        ui.add_space(12.0);
-        if ui.link("Seguir sin abrir nada").clicked() {
-            *choice = Some(Choice::Close);
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(10.0, 10.0);
+            let ways: [(&str, &str, Choice, bool); 5] = [
+                (
+                    "Proyecto nuevo",
+                    "Con la plantilla de ArchiSim",
+                    Choice::New,
+                    true,
+                ),
+                (
+                    "Desde plantilla",
+                    "Con las plantas, tipos y planos de otra",
+                    Choice::FromTemplate,
+                    false,
+                ),
+                ("Abrir", "Un proyecto .archisim", Choice::Open, false),
+                (
+                    "Importar IFC",
+                    "De ArchiCAD, Revit u otro",
+                    Choice::Import,
+                    false,
+                ),
+                ("En equipo", "Una carpeta compartida", Choice::Team, false),
+            ];
+            for (title, sub, c, accent) in ways {
+                if way_card(ui, p, title, sub, accent) {
+                    *choice = Some(c);
+                }
+            }
+        });
+        ui.add_space(26.0);
+        let size = Vec2::new(ui.available_width(), 10_000.0);
+        if let Some(c) = self.start_recent(ui, p, size) {
+            *choice = Some(c);
         }
     }
 
+    /// Templates: ArchiSim's, those of the library's «Plantillas» folder
+    /// and any other project as a template.
+    fn start_templates(&mut self, ui: &mut egui::Ui, p: &Palette, choice: &mut Option<Choice>) {
+        Self::start_heading(
+            ui,
+            p,
+            "Plantillas",
+            "Un proyecto nuevo con las plantas, tipos, materiales, plantillas de vista y planos de otro, sin lo dibujado.",
+        );
+        let folder = crate::editor::library::library_dir().join("Plantillas");
+        let mut found: Vec<PathBuf> = std::fs::read_dir(&folder)
+            .map(|d| {
+                d.flatten()
+                    .map(|e| e.path())
+                    .filter(|p| {
+                        p.extension()
+                            .is_some_and(|e| e.eq_ignore_ascii_case(archisim_file::EXTENSION))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        found.sort();
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(10.0, 10.0);
+            if way_card(
+                ui,
+                p,
+                "Plantilla de ArchiSim",
+                "Materiales, tipos, estilos y planos de partida",
+                true,
+            ) {
+                *choice = Some(Choice::New);
+            }
+            for f in &found {
+                let name = f
+                    .file_stem()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                if way_card(
+                    ui,
+                    p,
+                    &name,
+                    "De la carpeta Plantillas de tu biblioteca",
+                    false,
+                ) {
+                    *choice = Some(Choice::Template(f.clone()));
+                }
+            }
+            if way_card(
+                ui,
+                p,
+                "Otra plantilla…",
+                "Cualquier proyecto sirve de plantilla",
+                false,
+            ) {
+                *choice = Some(Choice::FromTemplate);
+            }
+        });
+        ui.add_space(14.0);
+        ui.label(
+            egui::RichText::new(format!(
+                "Guarda las tuyas con Archivo → «Guardar como plantilla…» en {}: saldrán aquí.",
+                folder.display()
+            ))
+            .small()
+            .color(p.muted),
+        );
+    }
+
+    /// Learn: the first-steps missions and each tool with its animation.
+    fn start_learn(&mut self, ui: &mut egui::Ui, p: &Palette, choice: &mut Option<Choice>) {
+        Self::start_heading(
+            ui,
+            p,
+            "Aprender",
+            "Cada herramienta, qué hace y qué sale de ella. Las misiones te llevan de la mano dentro del programa.",
+        );
+        if way_card(
+            ui,
+            p,
+            &format!(
+                "Primeros pasos: {} misiones",
+                crate::missions::MISSIONS.len()
+            ),
+            "Te enseñan dónde está cada cosa, paso a paso",
+            true,
+        ) {
+            *choice = Some(Choice::Missions);
+        }
+        ui.add_space(18.0);
+        let card_w = 260.0;
+        let cols = ((ui.available_width() + 16.0) / (card_w + 16.0))
+            .floor()
+            .max(1.0) as usize;
+        egui::Grid::new("start-guides")
+            .spacing(Vec2::new(16.0, 18.0))
+            .show(ui, |ui| {
+                for (i, g) in super::guides::GUIDES.iter().enumerate() {
+                    egui::Frame::new()
+                        .fill(p.panel)
+                        .stroke(Stroke::new(1.0, p.line))
+                        .corner_radius(CornerRadius::same(12))
+                        .inner_margin(egui::Margin::same(10))
+                        .show(ui, |ui| {
+                            ui.set_width(card_w - 20.0);
+                            ui.set_min_height(250.0);
+                            super::guides::card(ui, g, card_w - 20.0);
+                        });
+                    if (i + 1) % cols == 0 {
+                        ui.end_row();
+                    }
+                }
+            });
+    }
+
+    /// Families: what they are and where to make and bring them.
+    fn start_families(&mut self, ui: &mut egui::Ui, p: &Palette, choice: &mut Option<Choice>) {
+        Self::start_heading(
+            ui,
+            p,
+            "Familias",
+            "Puertas, ventanas y objetos salen de recetas de texto (.asfam): sus medidas, sus piezas y cómo se dibujan a cada escala.",
+        );
+        for (title, text) in [
+            (
+                "Un tipo de una familia",
+                "En «Tipos y materiales», elige una familia y crea un tipo: cambia sus medidas, sus materiales y su dibujo en planta; las vistas previas en planta, alzado, sección y 3D cambian a la vez.",
+            ),
+            (
+                "Familias de tu estudio",
+                "En la carpeta de tu biblioteca, cada .asfam es una familia y su catálogo de tipos. La Biblioteca las carga, las actualiza en tus proyectos y quita los tipos que no se usan.",
+            ),
+            (
+                "Escribir una receta",
+                "Una receta dice sus parámetros, su cuerpo en 3D, su dibujo a 1:50, 1:100 y de presentación, y lo que exporta al IFC. Cómo se escriben, en docs/FAMILIAS.md.",
+            ),
+        ] {
+            ui.label(egui::RichText::new(title).font(strong_font(14.0)).color(p.text));
+            ui.add_space(2.0);
+            ui.label(egui::RichText::new(text).color(p.text));
+            ui.add_space(14.0);
+        }
+        if way_card(
+            ui,
+            p,
+            "Abrir la Biblioteca",
+            "Cargar, actualizar y purgar familias y tipos",
+            true,
+        ) {
+            *choice = Some(Choice::Library);
+        }
+    }
+
+    /// News: what each version brought, and keeping up to date.
+    fn start_news(&mut self, ui: &mut egui::Ui, p: &Palette, choice: &mut Option<Choice>) {
+        Self::start_heading(
+            ui,
+            p,
+            "Novedades",
+            "Lo que trae cada versión. ArchiSim te avisa de las nuevas al abrirse.",
+        );
+        ui.horizontal(|ui| {
+            if ui
+                .switch(
+                    &mut self.prefs.check_updates,
+                    "Buscar versiones nuevas al abrir",
+                )
+                .changed()
+            {
+                self.prefs.save();
+            }
+            ui.add_space(12.0);
+            if ui.button("Buscar ahora").clicked() {
+                *choice = Some(Choice::Updates);
+            }
+            if self.update.check.is_some() {
+                ui.spinner();
+            }
+        });
+        ui.add_space(14.0);
+        news(ui, p, NOVEDADES, 4);
+    }
     /// The projects opened lately, as cards.
     fn start_recent(&mut self, ui: &mut egui::Ui, p: &Palette, size: Vec2) -> Option<Choice> {
         let mut choice = None;
@@ -600,6 +854,130 @@ impl ArchiSimApp {
     }
 }
 
+/// A card to begin something: a title and a line under it.
+fn way_card(ui: &mut egui::Ui, p: &Palette, title: &str, sub: &str, accent: bool) -> bool {
+    let size = Vec2::new(210.0, 74.0);
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    let hovered = resp.hovered();
+    let (fill, ink, muted) = if accent {
+        (p.accent, Color32::WHITE, Color32::from_white_alpha(210))
+    } else if hovered {
+        (p.accent_soft, p.text, p.muted)
+    } else {
+        (p.panel, p.text, p.muted)
+    };
+    ui.painter().rect(
+        rect,
+        CornerRadius::same(12),
+        fill,
+        Stroke::new(1.0, if accent || hovered { p.accent } else { p.line }),
+        egui::StrokeKind::Inside,
+    );
+    ui.painter().text(
+        rect.left_top() + Vec2::new(14.0, 14.0),
+        Align2::LEFT_TOP,
+        title,
+        strong_font(14.0),
+        ink,
+    );
+    let galley = ui.painter().layout(
+        sub.to_string(),
+        egui::FontId::proportional(11.5),
+        muted,
+        size.x - 28.0,
+    );
+    ui.painter()
+        .galley(rect.left_top() + Vec2::new(14.0, 36.0), galley, muted);
+    resp.clicked()
+}
+
+/// The frequent questions, with their answers.
+const QUESTIONS: &[(&str, &str)] = &[
+    (
+        "¿Cómo dibujo un muro de una medida exacta?",
+        "Pincha el primer punto, mueve el ratón hacia donde va, teclea la longitud en milímetros (4500) y pulsa Intro.",
+    ),
+    (
+        "¿Por qué no se unen dos muros?",
+        "Se unen por la prioridad de sus capas; si uno tiene «No permitir unión» en ese extremo, no se une: clic derecho en el extremo para cambiarlo.",
+    ),
+    (
+        "¿Cómo paso un proyecto de ArchiCAD o Revit?",
+        "Exporta desde ellos un IFC y ábrelo con «Importar IFC»: muros, forjados, puertas, ventanas, locales y tipos llegan editables.",
+    ),
+    (
+        "¿Cómo entrego los planos?",
+        "Con «Entregar», arriba a la derecha: PDF de los planos, DXF, IFC, mediciones y BC3, imágenes y el modelo 3D.",
+    ),
+    (
+        "¿Puedo tener varios proyectos abiertos?",
+        "Sí: cada uno en su pestaña de la barra superior. Lo copiado en uno se pega en otro con sus tipos y materiales.",
+    ),
+    (
+        "¿Dónde están mis tipos y familias?",
+        "En «Tipos y materiales» los del proyecto; en la Biblioteca los de tu estudio, para cualquier proyecto.",
+    ),
+    (
+        "¿Cómo comparto un proyecto con el estudio?",
+        "«En equipo» sobre una carpeta compartida (Google Drive, el NAS…): cada uno reserva lo que toca y ve lo de los demás.",
+    ),
+    (
+        "¿Qué hace la Maqueta?",
+        "Es el entorno para decorar y presentar: catálogo de muebles, materiales en tarjetas y luz de día, tarde o noche. F4 cambia entre Técnica y Maqueta.",
+    ),
+];
+
+fn start_questions(ui: &mut egui::Ui, p: &Palette) {
+    ArchiSimApp::start_heading(
+        ui,
+        p,
+        "Preguntas frecuentes",
+        "Lo que más se pregunta al empezar.",
+    );
+    for (q, a) in QUESTIONS {
+        egui::CollapsingHeader::new(
+            egui::RichText::new(*q)
+                .font(strong_font(13.5))
+                .color(p.text),
+        )
+        .id_salt(q)
+        .show(ui, |ui| {
+            ui.label(egui::RichText::new(*a).color(p.text));
+            ui.add_space(6.0);
+        });
+        ui.add_space(4.0);
+    }
+}
+
+/// The first `versions` versions of NOVEDADES.md: titles and points.
+fn news(ui: &mut egui::Ui, p: &Palette, text: &str, versions: usize) {
+    let mut seen = 0;
+    for line in text.lines() {
+        if let Some(v) = line.strip_prefix("## ") {
+            seen += 1;
+            if seen > versions {
+                break;
+            }
+            ui.add_space(10.0);
+            ui.label(
+                egui::RichText::new(format!("Versión {v}"))
+                    .font(strong_font(16.0))
+                    .color(p.text),
+            );
+            ui.add_space(4.0);
+        } else if seen > 0 {
+            if let Some(point) = line.strip_prefix("- ") {
+                let plain = point.replace("**", "");
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(egui::RichText::new("•").color(p.accent));
+                    ui.label(egui::RichText::new(plain).color(p.text));
+                });
+                ui.add_space(2.0);
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -619,6 +997,19 @@ mod tests {
         }
         assert_eq!(r.len(), RECENT_MAX);
         assert_eq!(r[0], "/p19.archisim");
+    }
+
+    #[test]
+    fn the_news_shows_the_latest_versions() {
+        let first = NOVEDADES
+            .lines()
+            .find_map(|l| l.strip_prefix("## "))
+            .unwrap();
+        assert_eq!(
+            first,
+            env!("CARGO_PKG_VERSION"),
+            "NOVEDADES.md starts with this version"
+        );
     }
 
     #[test]

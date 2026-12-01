@@ -98,7 +98,7 @@ Apuntado tal como lo contó, agrupado en bloques. W2b hecho en `bloque/w2b-sin-f
 7. **Símbolos 2D propios de los objetos en planta y alzado**: muchos objetos se dibujan con su malla, tan simples que no se distinguen o con miles de puntos en alzado y sección. Cada objeto necesita un dibujo 2D bonito que se superponga al 3D, como los de Synaps.
 8. **Texturas menos robóticas**, con el aspecto amable de Synaps.
 
-### W6 — Identidad y arranque
+### W6 — Identidad y arranque (hecho en v0.118: logo, pantalla de inicio en su ventana con secciones, herramientas explicadas con animación; faltan vídeos reales y suscripción)
 
 9. **Logo nuevo**, atractivo y con la filosofía actual del programa.
 10. **Pantalla de inicio de verdad**: una ventana propia al pinchar el icono de ArchiSim, no un recuadro encima del programa abierto. Con proyectos, plantillas, modelado de familias, tutoriales por elemento, preguntas frecuentes, novedades o blog, y suscripción. Los avisos de actualización salen hoy por detrás: tienen que verse delante.

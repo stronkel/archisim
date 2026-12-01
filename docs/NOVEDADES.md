@@ -4,6 +4,12 @@ Lo que cambia en cada versión, en pocas líneas. ArchiSim enseña la parte de s
 
 Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): es la que busca la publicación.
 
+## 0.118.0
+
+- **Logo nuevo**: una flecha de norte cuyos brazos bajan hasta los pies, de modo que se lee como una A que apunta al norte; en claro sobre un cuadrado negro. Es el icono del programa, de los ficheros, de la barra superior y de la pantalla de inicio. El nombre sigue siendo ArchiSim de momento.
+- **Pantalla de inicio de verdad**: ocupa toda la ventana, con Inicio (empezar y recientes), Plantillas (las de tu biblioteca), Aprender (cada herramienta con su animación), Familias, Preguntas frecuentes y Novedades; el aviso de una versión nueva sale en ella, delante.
+- **Herramientas que se explican**: al dejar el ratón sobre Muro, Forjado, Puerta, Ventana, Cubierta, Escalera, Local, Cota, Pilar u Objeto, una tarjeta dice qué hace, qué sale y lo dibuja en una animación corta.
+
 ## 0.117.0
 
 - **Varios proyectos a la vez**: abrir o empezar un proyecto ya no cierra el que tienes; cada uno queda en una pestaña de la barra superior, con sus vistas como las dejaste, y se cierra con su ×. Soltar varios proyectos en la ventana los abre todos.
