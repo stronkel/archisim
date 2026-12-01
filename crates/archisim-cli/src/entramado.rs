@@ -84,6 +84,10 @@ fn house(
     )?;
     let mut floor = Framing::for_depth(material, 0.22);
     floor.spacing = 0.4;
+    // Steel floors in lattice trusses, for the ducts to run through.
+    if material == FrameMaterial::Steel {
+        floor.layout.joists = archisim_core::JoistKind::Truss;
+    }
     m.set_type_framing(st.0, Some(floor))?;
     let rt = m.add_slab_type(
         format!("Cubierta {tag}"),
@@ -94,7 +98,9 @@ fn house(
             layer(plaster, 0.015, LayerFunction::Finish),
         ],
     )?;
-    m.set_type_framing(rt.0, Some(Framing::for_depth(material, 0.2)))?;
+    let mut roof_frame = Framing::for_depth(material, 0.2);
+    roof_frame.layout.truss = archisim_core::TrussKind::Howe;
+    m.set_type_framing(rt.0, Some(roof_frame))?;
     let (w, d) = (9.0, 7.0);
     let corners = [
         at,

@@ -6,6 +6,18 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-01 (208) · v0.121: steel frame, fase 3 (primera parte: cerchas y viguetas)
+
+Sobre la fase 2 (PR #249). Rama `bloque/steelframe-3`. Formato versión 127 (sin publicar: `LayoutOf` gana `truss` y `joists` con valores por defecto).
+
+- **Hecho**:
+  - **Cerchas de cubierta** (`FrameLayout::truss`, `TrussKind`; `truss_webs` en `archisim-geom::framing`): sobre cada par de cabios con su tirante, pendolón, Howe, Pratt, Fink, Warren o habitable (montantes en los cuartos y puente horizontal, `Role::Collar`, a 2,5 m como mucho). Los montantes y diagonales (`Role::Web`) van de la cara de arriba del tirante a la de abajo de los cabios; nudos a 1,2 m como mucho.
+  - **Viguetas de forjado** (`FrameLayout::joists`, `JoistKind`): vigas en cajón (dos C pestaña con pestaña) o cerchas de forjado (`floor_truss`: cordones planos de canal `Role::Chord`, montante en cada apoyo y diagonales tan largas como el canto).
+  - En Tipos y materiales → Entramado ligero de los tipos de forjado y cubierta, filas Viguetas y Cerchas. IFC: `MEMBER`, `COLLAR` y `CHORD`. `archisim entramado` pone cerchas Howe en las cubiertas y cerchas de forjado en el forjado de acero.
+  - Prueba `roofs_are_trussed_and_floors_take_their_joists`.
+- **Pendiente**: el cálculo sigue comprobando las viguetas y cabios como piezas sencillas (las cerchas no se calculan como celosía); aleros con su cercha, pilares sueltos, pórticos ligeros y escaleras de steel frame (segunda parte de la fase 3); fases 4 a 6.
+- **Qué debe probar Antonio**: en un tipo de cubierta con entramado, cambia Cerchas a «Fink (en W)» y a «Habitable»; con una cubierta a dos aguas y «Entramado a la vista» en el 3D, mira las cerchas. En un tipo de forjado de acero, Viguetas «Cerchas de forjado» y mira el forjado en 3D y la lista de corte (cordones y diagonales).
+
 ## 2026-12-01 (207) · v0.120: steel frame, fase 2 (arriostramiento y huecos)
 
 Segunda de las seis fases de `ENTRAMADOS.md` §4, sobre la primera (PR #248). Rama `bloque/steelframe-2`. Formato versión 127 (sin publicar aún, así que no sube: `LayoutOf` gana campos con valores por defecto).

@@ -10,8 +10,8 @@ use web_time::{Duration, Instant};
 
 use archisim_core::{
     parse_section_catalogue, steel_studs, steel_tracks, timber_sections, BlockKind, Bracing,
-    FrameMaterial, FrameSection, Framing, HeaderKind, Layer, Model, PostKind, Sheathing, StudMode,
-    TrackFamily,
+    FrameMaterial, FrameSection, Framing, HeaderKind, JoistKind, Layer, Model, PostKind, Sheathing,
+    StudMode, TrackFamily, TrussKind,
 };
 use eframe::egui::{self, Ui};
 
@@ -260,6 +260,29 @@ pub fn framing_group(
         );
             if !floor {
                 layout_rows(ui, id, &f, &mut next);
+            } else {
+                props::row(
+                    ui,
+                    "Viguetas",
+                    "En los forjados: viguetas sencillas, vigas en cajón (dos C cerradas pestaña con pestaña) o cerchas de forjado en celosía, por las que pasan conductos y tuberías",
+                    |ui, w| {
+                        let all: Vec<(JoistKind, &str)> =
+                            JoistKind::ALL.iter().map(|k| (*k, k.name())).collect();
+                        next.layout.joists =
+                            props::choice(ui, ("fr-joists", id), w, f.layout.joists, &all);
+                    },
+                );
+                props::row(
+                    ui,
+                    "Cerchas",
+                    "En las cubiertas a dos aguas: lo que va dentro de cada par de cabios con su tirante (pendolón, Howe, Pratt, Fink, Warren o habitable, con dos montantes y un puente para el bajo cubierta)",
+                    |ui, w| {
+                        let all: Vec<(TrussKind, &str)> =
+                            TrussKind::ALL.iter().map(|k| (*k, k.name())).collect();
+                        next.layout.truss =
+                            props::choice(ui, ("fr-truss", id), w, f.layout.truss, &all);
+                    },
+                );
             }
             props::row(ui, "Tablero", "El tablero de arriostramiento sobre una cara (para la compra y el peso de los paneles)", |ui, w| {
             let list = boards();
