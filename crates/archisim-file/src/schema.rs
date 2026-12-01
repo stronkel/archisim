@@ -6637,6 +6637,55 @@ pub(crate) struct FramingOf {
     pub noggins: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sheathing: Option<SheathingOf>,
+    /// How the studs are laid out (version 127); missing, as before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<LayoutOf>,
+}
+
+/// How the studs of a frame are laid out (version 127): `family` `cu` or
+/// `cc`, `studs` `single` or `btb`, `ends` and `tees` `none`, `single`,
+/// `double`, `box` or `triple`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct LayoutOf {
+    pub family: String,
+    pub studs: String,
+    pub ends: String,
+    pub tees: String,
+    #[serde(default)]
+    pub flipped: bool,
+    #[serde(default)]
+    pub on_grid: bool,
+}
+
+impl LayoutOf {
+    fn out(l: &core::FrameLayout) -> Option<Self> {
+        (*l != core::FrameLayout::default()).then(|| LayoutOf {
+            family: l.family.code().into(),
+            studs: l.studs.code().into(),
+            ends: l.ends.code().into(),
+            tees: l.tees.code().into(),
+            flipped: l.flipped,
+            on_grid: l.on_grid,
+        })
+    }
+
+    fn into_core(self, type_id: u64) -> Result<core::FrameLayout, FileError> {
+        let bad = |what: &str, v: &str| FileError::Value {
+            element: format!("framing of type {type_id}"),
+            message: format!("{what} «{v}»"),
+        };
+        Ok(core::FrameLayout {
+            family: core::TrackFamily::from_code(&self.family)
+                .ok_or_else(|| bad("family", &self.family))?,
+            studs: core::StudMode::from_code(&self.studs)
+                .ok_or_else(|| bad("studs", &self.studs))?,
+            ends: core::PostKind::from_code(&self.ends).ok_or_else(|| bad("ends", &self.ends))?,
+            tees: core::PostKind::from_code(&self.tees).ok_or_else(|| bad("tees", &self.tees))?,
+            flipped: self.flipped,
+            on_grid: self.on_grid,
+        })
+    }
 }
 
 /// A section of a frame, m (`lip` and `thickness` 0 for timber).
@@ -6694,6 +6743,7 @@ impl FramingOf {
                 thickness: s.thickness,
                 board: [s.board.0, s.board.1],
             }),
+            layout: LayoutOf::out(&f.layout),
         }
     }
 
@@ -6703,9 +6753,14 @@ impl FramingOf {
                 element: format!("framing of type {}", self.type_id),
                 message: format!("material «{}»", self.material),
             })?;
+        let layout = match self.layout {
+            Some(l) => l.into_core(self.type_id)?,
+            None => core::FrameLayout::default(),
+        };
         Ok((
             self.type_id,
             core::Framing {
+                layout,
                 material,
                 stud: self.stud.into_core(),
                 track: self.track.into_core(),

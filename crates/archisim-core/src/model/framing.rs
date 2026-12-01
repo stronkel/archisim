@@ -250,6 +250,156 @@ impl Sheathing {
     }
 }
 
+/// How the tracks of a steel wall hold its studs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TrackFamily {
+    /// C studs in U tracks (the usual).
+    #[default]
+    Cu,
+    /// C studs in C tracks: the tracks are the studs' own section, their
+    /// lips cut where a stud goes in (one coil, one machine set-up).
+    Cc,
+}
+
+impl TrackFamily {
+    pub const ALL: [TrackFamily; 2] = [TrackFamily::Cu, TrackFamily::Cc];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            TrackFamily::Cu => "C en canal U",
+            TrackFamily::Cc => "C en canal C (pestaña cortada)",
+        }
+    }
+
+    pub fn code(self) -> &'static str {
+        match self {
+            TrackFamily::Cu => "cu",
+            TrackFamily::Cc => "cc",
+        }
+    }
+
+    pub fn from_code(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.code() == s)
+    }
+}
+
+/// How each stud of a wall is made.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum StudMode {
+    /// One section.
+    #[default]
+    Single,
+    /// Two, back to back (web to web): for walls that carry more.
+    BackToBack,
+}
+
+impl StudMode {
+    pub const ALL: [StudMode; 2] = [StudMode::Single, StudMode::BackToBack];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            StudMode::Single => "Sencillos",
+            StudMode::BackToBack => "Dobles espalda con espalda",
+        }
+    }
+
+    pub fn code(self) -> &'static str {
+        match self {
+            StudMode::Single => "single",
+            StudMode::BackToBack => "btb",
+        }
+    }
+
+    pub fn from_code(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.code() == s)
+    }
+}
+
+/// What stands at each end of a wall (and stiffens a stud post).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PostKind {
+    /// Nothing more than the studs there already.
+    None,
+    /// One stud.
+    Single,
+    /// Two studs side by side.
+    #[default]
+    Double,
+    /// Two studs lip to lip, closing a box.
+    Box,
+    /// Three studs.
+    Triple,
+}
+
+impl PostKind {
+    pub const ALL: [PostKind; 5] = [
+        PostKind::None,
+        PostKind::Single,
+        PostKind::Double,
+        PostKind::Box,
+        PostKind::Triple,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            PostKind::None => "Ninguno",
+            PostKind::Single => "Un montante",
+            PostKind::Double => "Dos montantes",
+            PostKind::Box => "Cajón (dos en C cerradas)",
+            PostKind::Triple => "Tres montantes",
+        }
+    }
+
+    pub fn code(self) -> &'static str {
+        match self {
+            PostKind::None => "none",
+            PostKind::Single => "single",
+            PostKind::Double => "double",
+            PostKind::Box => "box",
+            PostKind::Triple => "triple",
+        }
+    }
+
+    pub fn from_code(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.code() == s)
+    }
+}
+
+/// How the studs of a wall are laid out and finished: what a roll-former
+/// is set up for (the fabrication rules of the frame).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FrameLayout {
+    /// Steel only: what the tracks are.
+    pub family: TrackFamily,
+    pub studs: StudMode,
+    /// At each end of a wall.
+    pub ends: PostKind,
+    /// In a wall, where another wall butts into it (a T): the studs that
+    /// take the other wall's frame and its boards. `None` leaves it to the
+    /// regular studs.
+    pub tees: PostKind,
+    /// The studs open towards the wall's end instead of its start.
+    pub flipped: bool,
+    /// The studs are set out from the project's grid (multiples of the
+    /// spacing from the origin, along the wall's direction) rather than
+    /// from the wall's start, so that they stand over the studs below and
+    /// in line along a run of walls.
+    pub on_grid: bool,
+}
+
+impl Default for FrameLayout {
+    fn default() -> Self {
+        FrameLayout {
+            family: TrackFamily::Cu,
+            studs: StudMode::Single,
+            ends: PostKind::Double,
+            tees: PostKind::None,
+            flipped: false,
+            on_grid: false,
+        }
+    }
+}
+
 /// How a wall type or a slab type is framed.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Framing {
@@ -263,9 +413,21 @@ pub struct Framing {
     /// Rows of blocking between the studs (noggins) or the joists.
     pub noggins: bool,
     pub sheathing: Option<Sheathing>,
+    /// How the studs are laid out and finished (walls).
+    pub layout: FrameLayout,
 }
 
 impl Framing {
+    /// The section of the tracks as laid: the studs' own in a C-in-C
+    /// steel frame, else the track's.
+    pub fn track_section(&self) -> &FrameSection {
+        if self.material == FrameMaterial::Steel && self.layout.family == TrackFamily::Cc {
+            &self.stud
+        } else {
+            &self.track
+        }
+    }
+
     /// Light steel frame: C 90 studs and U 92 tracks of 1 mm at 600.
     pub fn steel() -> Self {
         Framing {
@@ -275,6 +437,7 @@ impl Framing {
             spacing: 0.6,
             noggins: true,
             sheathing: Some(Sheathing::osb()),
+            layout: FrameLayout::default(),
         }
     }
 
@@ -287,6 +450,7 @@ impl Framing {
             spacing: 0.6,
             noggins: true,
             sheathing: Some(Sheathing::osb()),
+            layout: FrameLayout::default(),
         }
     }
 
@@ -495,6 +659,7 @@ impl Framing {
             noggins: true,
             // The boards are layers of the type already.
             sheathing: None,
+            layout: FrameLayout::default(),
         })
     }
 }
