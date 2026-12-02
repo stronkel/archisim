@@ -1146,8 +1146,153 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
             );
         }
     }
+    // The panels cut across: every upright broken at the height, a top
+    // track under and a bottom track over, except across the holes.
+    for (k, h) in edits.splits.iter().enumerate() {
+        let z = base + h;
+        let split_panel = |p: Option<usize>| p.map(|p| p + SPLIT_PANELS * (k + 1));
+        let mut broken = Vec::new();
+        for m in out.drain(..) {
+            let upright = (m.start[2] - m.end[2]).abs() > 0.3
+                && (m.start[0] - m.end[0]).hypot(m.start[1] - m.end[1]) < 1e-6;
+            let (lo, hi) = (m.start[2].min(m.end[2]), m.start[2].max(m.end[2]));
+            // A noggin where the tracks go is in the way.
+            if m.role == Role::Noggin && (m.start[2] - z).abs() < tw * 1.5 {
+                continue;
+            }
+            if !upright || lo > z - tw * 1.5 || hi < z + tw * 1.5 {
+                broken.push(m);
+                continue;
+            }
+            let (bottom, top) = if m.start[2] < m.end[2] {
+                (m.start, m.end)
+            } else {
+                (m.end, m.start)
+            };
+            broken.push(Member {
+                start: bottom,
+                end: [bottom[0], bottom[1], z - tw],
+                ..m.clone()
+            });
+            broken.push(Member {
+                start: [top[0], top[1], z + tw],
+                end: top,
+                panel: split_panel(m.panel),
+                ..m
+            });
+        }
+        out = broken;
+        for (pi, pair) in cuts.windows(2).enumerate() {
+            let (pa, pb) = (pair[0], pair[1]);
+            if z > line.top_at((pa + pb) / 2.0) - tw * 2.0 {
+                continue;
+            }
+            // The runs of the panel clear of the holes at that height.
+            let mut runs = vec![(pa, pb)];
+            for &(ha, hb, zb, zt) in &holes {
+                if z <= zb - tw || z >= zt + tw {
+                    continue;
+                }
+                runs = runs
+                    .into_iter()
+                    .flat_map(|(a, b)| {
+                        let mut r = Vec::new();
+                        if ha > a {
+                            r.push((a, ha.min(b)));
+                        }
+                        if hb < b {
+                            r.push((hb.max(a), b));
+                        }
+                        r
+                    })
+                    .filter(|(a, b)| b - a > 0.05)
+                    .collect();
+            }
+            let track = f.track_section().clone();
+            for (a, b) in runs {
+                for (role, zz, open, panel) in [
+                    (Role::TopTrack, z - tw / 2.0, mul(UP, -1.0), pi),
+                    (
+                        Role::BottomTrack,
+                        z + tw / 2.0,
+                        UP,
+                        pi + SPLIT_PANELS * (k + 1),
+                    ),
+                ] {
+                    out.push(Member {
+                        owner,
+                        role,
+                        material: f.material,
+                        section: track.clone(),
+                        start: at(a, zz),
+                        end: at(b, zz),
+                        across: n3((a + b) / 2.0),
+                        open,
+                        panel: Some(panel),
+                        along: [a, b],
+                    });
+                }
+            }
+        }
+    }
+    // The pieces put by hand.
+    for p in &edits.pieces {
+        let (a, b) = (p.from, p.to);
+        let (pa, pb) = (at(a.0, base + a.1), at(b.0, base + b.1));
+        let axis = sub(pb, pa);
+        if len(axis) < 0.02 {
+            continue;
+        }
+        let mid = (a.0 + b.0) / 2.0;
+        let n = n3(mid);
+        let in_plane = {
+            let c = cross(n, axis);
+            mul(c, 1.0 / len(c).max(1e-9))
+        };
+        let panel = cuts
+            .windows(2)
+            .position(|c| mid >= c[0] && mid <= c[1])
+            .unwrap_or(0);
+        let (role, section, start, end, across, open) = match p.kind {
+            archisim_core::LooseKind::Stud => (Role::Stud, f.stud.clone(), pa, pb, n, in_plane),
+            archisim_core::LooseKind::Track => {
+                (Role::Noggin, f.track_section().clone(), pa, pb, n, in_plane)
+            }
+            archisim_core::LooseKind::Strap | archisim_core::LooseKind::Plate => {
+                let plate = if p.kind == archisim_core::LooseKind::Strap {
+                    FrameSection::plate(50.0, f.stud.thickness.max(0.001) * 1000.0)
+                } else {
+                    FrameSection::plate(200.0, f.stud.thickness.max(0.001) * 1000.0)
+                };
+                let o = line.depth / 2.0 + plate.thickness / 2.0;
+                let (s0, s1) = (at_off(a.0, base + a.1, o), at_off(b.0, base + b.1, o));
+                let role = if p.kind == archisim_core::LooseKind::Strap {
+                    Role::Strap
+                } else {
+                    Role::Gusset
+                };
+                (role, plate, s0, s1, in_plane, n)
+            }
+        };
+        out.push(Member {
+            owner,
+            role,
+            material: f.material,
+            section,
+            start,
+            end,
+            across,
+            open,
+            panel: Some(panel),
+            along: [a.0, b.0],
+        });
+    }
     out
 }
+
+/// The panels over a cut across a wall are numbered from here (one more
+/// for each cut).
+const SPLIT_PANELS: usize = 100;
 
 /// The members of a deck (a floor or a roof plane): members along `dir` at
 /// the spacing, cut by the outline and the holes, a rim round every edge,
@@ -2325,6 +2470,9 @@ pub fn wall_panels(model: &Model) -> Vec<Panel> {
         n += 1;
         let base = model.level(w.level).map_or(0.0, |l| l.elevation) + w.base_offset;
         let count = members.iter().filter_map(|m| m.panel).max().unwrap_or(0) + 1;
+        // Numbered as they come: along the wall, then the ones over a cut
+        // across.
+        let mut seq = 0;
         for i in 0..count {
             let mine: Vec<Member> = members
                 .iter()
@@ -2350,13 +2498,20 @@ pub fn wall_panels(model: &Model) -> Vec<Panel> {
                 .iter()
                 .map(|m| m.start[2].max(m.end[2]) + m.section.thickness.max(0.0))
                 .fold(base, f64::max);
+            // A panel over a cut across stands on its own bottom track.
+            let bottom = bottoms
+                .iter()
+                .map(|m| m.start[2].min(m.end[2]) - m.section.width / 2.0)
+                .fold(f64::INFINITY, f64::min)
+                .max(base);
+            seq += 1;
             out.push(Panel {
-                mark: format!("M{n}-{}", i + 1),
+                mark: format!("M{n}-{seq}"),
                 wall: w.id,
                 index: i,
                 from,
                 to,
-                bottom: base,
+                bottom: if bottom - base < 0.05 { base } else { bottom },
                 top: top.max(base + 0.1),
                 members: mine,
             });
@@ -2798,6 +2953,7 @@ mod tests {
                 removed: vec![gone + 0.02],
                 cuts: vec![7.8],
                 rows: vec![1.0, 2.2],
+                ..archisim_core::FrameEdits::default()
             },
         )
         .unwrap();
@@ -2832,6 +2988,88 @@ mod tests {
             .unwrap();
         assert!(m.frame_edits(w).is_none());
         assert_eq!(studs(&m), before);
+    }
+
+    #[test]
+    fn a_wall_cut_across_and_with_pieces_by_hand() {
+        use archisim_core::{FrameEdits, LooseKind, LoosePiece};
+        let mut m = framed_house(FrameMaterial::Steel);
+        let w = m.walls().next().unwrap().id;
+        let base = m.levels()[0].elevation;
+        let before = wall_members(&m, w);
+        let studs_before = before.iter().filter(|x| x.role == Role::Stud).count();
+        m.set_frame_edits(
+            w,
+            FrameEdits {
+                splits: vec![1.2],
+                pieces: vec![
+                    LoosePiece {
+                        kind: LooseKind::Plate,
+                        from: (5.0, 1.0),
+                        to: (5.8, 1.0),
+                    },
+                    LoosePiece {
+                        kind: LooseKind::Stud,
+                        from: (6.2, 0.1),
+                        to: (6.9, 1.0),
+                    },
+                ],
+                ..FrameEdits::default()
+            },
+        )
+        .unwrap();
+        let after = wall_members(&m, w);
+        // Every full stud in two, none across the cut.
+        let studs: Vec<&Member> = after.iter().filter(|x| x.role == Role::Stud).collect();
+        assert!(
+            studs.len() >= studs_before * 2 - 2,
+            "{studs_before} → {}",
+            studs.len()
+        );
+        let z = base + 1.2;
+        for s in after
+            .iter()
+            .filter(|x| x.role == Role::Stud && x.start[0] == x.end[0])
+        {
+            let (lo, hi) = (s.start[2].min(s.end[2]), s.start[2].max(s.end[2]));
+            assert!(hi <= z + 1e-9 || lo >= z - 1e-9, "{s:?}");
+        }
+        // A track either side of the cut, the upper on panels of their own.
+        let tracks_at = |r: Role| {
+            after
+                .iter()
+                .filter(|x| x.role == r && (x.start[2] - z).abs() < 0.1)
+                .count()
+        };
+        assert!(tracks_at(Role::TopTrack) >= 2 && tracks_at(Role::BottomTrack) >= 2);
+        let panels: std::collections::BTreeSet<usize> =
+            after.iter().filter_map(|x| x.panel).collect();
+        assert!(panels.iter().any(|p| *p >= SPLIT_PANELS));
+        // The pieces by hand, the plate on the outer face.
+        assert!(after
+            .iter()
+            .any(|x| x.role == Role::Gusset && x.section.is_flat()));
+        assert!(after.iter().any(|x| x.role == Role::Stud
+            && (x.start[2] - x.end[2]).abs() > 0.5
+            && x.start[0] != x.end[0]));
+        // The panels list sees one more row of panels, numbered on.
+        let marks: Vec<String> = wall_panels(&m)
+            .into_iter()
+            .filter(|p| p.wall == w)
+            .map(|p| p.mark)
+            .collect();
+        assert!(marks.len() >= 4, "{marks:?}");
+        assert!(wall_panels(&m)
+            .iter()
+            .any(|p| p.wall == w && p.bottom > base + 1.0));
+        // Split the wall: the modifiers go each to its part.
+        let other = m.split_wall(w, 6.0).unwrap();
+        let first = m.frame_edits(w).unwrap();
+        let second = m.frame_edits(other).unwrap();
+        assert_eq!(first.pieces.len(), 1);
+        assert_eq!(second.pieces.len(), 1);
+        assert!((second.pieces[0].from.0 - 0.2).abs() < 1e-9);
+        assert_eq!(second.splits, vec![1.2]);
     }
 
     #[test]

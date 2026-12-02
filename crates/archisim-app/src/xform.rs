@@ -91,6 +91,10 @@ pub fn transform(
                         top: w.top,
                     })?;
                     out.insert(Element::Wall(new));
+                    // Its framing modifiers go with the copy.
+                    if let Some(e) = model.frame_edits(id).cloned() {
+                        model.set_frame_edits(new, e.transformed(length, f, mirror))?;
+                    }
                     for (oid, along, hand) in hosted {
                         let o = model
                             .opening(oid)
@@ -109,6 +113,11 @@ pub fn transform(
                     }
                 } else {
                     model.place_wall(id, start, end, w.bulge, &hosted)?;
+                    if mirror || (f - 1.0).abs() > 1e-9 {
+                        if let Some(e) = model.frame_edits(id).cloned() {
+                            model.set_frame_edits(id, e.transformed(length, f, mirror))?;
+                        }
+                    }
                     out.insert(*e);
                     for (oid, _, _) in hosted {
                         out.insert(Element::Opening(oid));

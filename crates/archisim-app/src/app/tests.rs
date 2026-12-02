@@ -14409,3 +14409,72 @@ fn a_new_plan_is_presented_and_f7_shows_it_technical() {
     h.key(Key::F7);
     assert!(h.app.screen_style().presentation.is_some());
 }
+
+/// Steel frame, phase 4: a framed wall shows «Entramado de este muro» in
+/// its properties, and the table of the walls draws with its modifiers.
+#[test]
+fn a_framed_wall_shows_its_own_frame_and_the_table() {
+    let mut ed = Editor::new_project();
+    let level = ed.level;
+    let wall_type = ed.model().wall_types().next().unwrap().id;
+    let wall = ed
+        .transact("Muro", |m| {
+            archisim_library::frame_material(m, archisim_core::FrameMaterial::Steel);
+            m.set_type_framing(wall_type.0, Some(archisim_core::Framing::steel()))?;
+            m.add_wall(archisim_core::NewWall {
+                wall_type,
+                level,
+                start: Point2::new(0.0, 0.0),
+                end: Point2::new(8.0, 0.0),
+                reference: archisim_core::ReferenceLine::Center,
+                height: 2.7,
+                base_offset: 0.0,
+                bulge: 0.0,
+                top: archisim_core::WallTop::Unconnected,
+            })
+        })
+        .unwrap();
+    let mut h = Harness::new(ed);
+    h.app.ed.selection.insert(Element::Wall(wall));
+    h.frame();
+    h.frame();
+    let r = h.app.ed.transact("Entramado del muro", |m| {
+        m.set_frame_edits(
+            wall,
+            archisim_core::FrameEdits {
+                added: vec![2.5],
+                splits: vec![1.3],
+                pieces: vec![archisim_core::LoosePiece {
+                    kind: archisim_core::LooseKind::Strap,
+                    from: (1.0, 0.2),
+                    to: (3.0, 2.4),
+                }],
+                ..Default::default()
+            },
+        )
+    });
+    assert!(r.is_ok());
+    h.app.frame_table = true;
+    h.frame();
+    h.frame();
+    assert!(h.app.frame_table, "the table stays open");
+    // A copy of the wall carries its modifiers.
+    let sel = h.app.ed.selection.clone();
+    let t = archisim_draft::transform::Transform::translate(archisim_core::Vec2::new(0.0, 5.0));
+    let made = h
+        .app
+        .ed
+        .transact("Copiar", |m| crate::xform::transform(m, &sel, &t, true))
+        .unwrap();
+    let copy = made
+        .iter()
+        .find_map(|e| match e {
+            Element::Wall(w) if *w != wall => Some(*w),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(
+        h.app.ed.model().frame_edits(copy),
+        h.app.ed.model().frame_edits(wall)
+    );
+}

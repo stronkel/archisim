@@ -4725,6 +4725,16 @@ impl ProjectFile {
                     removed: e.removed.clone(),
                     cuts: e.cuts.clone(),
                     rows: e.rows.clone(),
+                    splits: e.splits.clone(),
+                    pieces: e
+                        .pieces
+                        .iter()
+                        .map(|p| LoosePieceOf {
+                            kind: p.kind.code().into(),
+                            from: [p.from.0, p.from.1],
+                            to: [p.to.0, p.to.1],
+                        })
+                        .collect(),
                 })
                 .collect(),
             floor_systems: p
@@ -5358,17 +5368,35 @@ impl ProjectFile {
                 .frame_edits
                 .into_iter()
                 .map(|e| {
-                    (
+                    let pieces = e
+                        .pieces
+                        .into_iter()
+                        .map(|p| {
+                            Ok(core::LoosePiece {
+                                kind: core::LooseKind::from_code(&p.kind).ok_or_else(|| {
+                                    FileError::Value {
+                                        element: format!("framing of wall {}", e.wall),
+                                        message: format!("piece «{}»", p.kind),
+                                    }
+                                })?,
+                                from: (p.from[0], p.from[1]),
+                                to: (p.to[0], p.to[1]),
+                            })
+                        })
+                        .collect::<Result<Vec<_>, FileError>>()?;
+                    Ok((
                         core::WallId(e.wall),
                         core::FrameEdits {
                             added: e.added,
                             removed: e.removed,
                             cuts: e.cuts,
                             rows: e.rows,
+                            splits: e.splits,
+                            pieces,
                         },
-                    )
+                    ))
                 })
-                .collect(),
+                .collect::<Result<_, FileError>>()?,
             floor_systems: self
                 .floor_systems
                 .into_iter()
@@ -6663,6 +6691,17 @@ pub(crate) struct FrameEditsOf {
     pub cuts: Vec<f64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rows: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub splits: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pieces: Vec<LoosePieceOf>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct LoosePieceOf {
+    pub kind: String,
+    pub from: [f64; 2],
+    pub to: [f64; 2],
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -609,11 +609,76 @@ fn read_list(text: &str) -> Option<Vec<f64>> {
         .collect()
 }
 
+/// A list of lengths in a text box: what it shows while not typed in, and
+/// what was typed when it loses the focus (`Err` if it does not read).
+fn list_field(
+    ui: &mut Ui,
+    mem: egui::Id,
+    value: &[f64],
+    width: f32,
+) -> Result<Option<Vec<f64>>, ()> {
+    let mut text: String = ui
+        .data_mut(|d| d.get_temp::<String>(mem))
+        .unwrap_or_else(|| list_text(value));
+    let r = ui.add(
+        egui::TextEdit::singleline(&mut text)
+            .desired_width(width)
+            .hint_text("—"),
+    );
+    if r.changed() {
+        ui.data_mut(|d| d.insert_temp(mem, text.clone()));
+    }
+    if r.lost_focus() {
+        ui.data_mut(|d| d.remove::<String>(mem));
+        return read_list(&text).map(Some).ok_or(());
+    }
+    if !r.has_focus() {
+        ui.data_mut(|d| d.remove::<String>(mem));
+    }
+    Ok(None)
+}
+
+/// The lists of a wall's modifiers: name, hint and where it lives.
+type ListOf = fn(&mut archisim_core::FrameEdits) -> &mut Vec<f64>;
+const LISTS: [(&str, &str, &str, ListOf); 5] = [
+    (
+        "Montantes añadidos",
+        "Montantes de altura completa en estos puntos, medidos desde el inicio del muro (separados por «;»)",
+        "added",
+        |e| &mut e.added,
+    ),
+    (
+        "Montantes quitados",
+        "Quita el montante del tipo más cercano a cada punto (a menos de 5 cm)",
+        "removed",
+        |e| &mut e.removed,
+    ),
+    (
+        "Cortes de panel",
+        "Juntas de panel en estos puntos; los paneles que sigan siendo más largos que el camión se cortan además solos",
+        "cuts",
+        |e| &mut e.cuts,
+    ),
+    (
+        "Filas de refuerzo",
+        "Filas de travesaños a estas alturas sobre la base del muro, además de las del tipo (para colgar muebles, por ejemplo)",
+        "rows",
+        |e| &mut e.rows,
+    ),
+    (
+        "Cortes en horizontal",
+        "Los paneles se cortan a estas alturas sobre la base del muro: los montantes se parten, con un canal arriba y otro abajo (muros altos, paneles que suben en dos)",
+        "splits",
+        |e| &mut e.splits,
+    ),
+];
+
 impl super::ArchiSimApp {
     /// «Entramado de este muro»: what a framed wall does differently from
     /// its type (the modifiers of one element). With several walls
     /// selected, what is typed goes to all of them.
     pub(super) fn wall_frame_group(&mut self, ui: &mut Ui, id: archisim_core::WallId) {
+        use archisim_core::{FrameEdits, LooseKind, LoosePiece};
         let m = self.ed.model();
         let Some(w) = m.wall(id) else {
             return;
@@ -621,6 +686,7 @@ impl super::ArchiSimApp {
         if m.type_framing(w.wall_type.0).is_none() {
             return;
         }
+        let (length, height) = (w.length(), w.height);
         let walls: Vec<archisim_core::WallId> = {
             let picked: Vec<archisim_core::WallId> = self
                 .ed
@@ -643,67 +709,75 @@ impl super::ArchiSimApp {
         };
         let now = m.frame_edits(id).cloned().unwrap_or_default();
         let like = m.walls_like(id);
-        let mut next: Option<archisim_core::FrameEdits> = None;
+        let mut next: Option<FrameEdits> = None;
         let mut copy: Option<bool> = None;
         let mut bad = false;
+        let mut table = false;
         let title = if walls.len() > 1 {
             format!("Entramado de estos {} muros", walls.len())
         } else {
             "Entramado de este muro".to_string()
         };
         props::group(ui, "wall-frame-edits", &title, |ui| {
-            let mut field = |ui: &mut Ui, name: &str, hint: &str, key: &str, value: &[f64]| {
-                let mut out = None;
+            let mut e = now.clone();
+            for (name, hint, key, list) in LISTS {
                 props::row(ui, name, hint, |ui, w| {
                     let mem = egui::Id::unique(("wall-frame-edit", key, id.0));
-                    let mut text: String = ui
-                        .data_mut(|d| d.get_temp::<String>(mem))
-                        .unwrap_or_else(|| list_text(value));
-                    let r = ui.add(
-                        egui::TextEdit::singleline(&mut text)
-                            .desired_width(w)
-                            .hint_text("—"),
-                    );
-                    if r.changed() {
-                        ui.data_mut(|d| d.insert_temp(mem, text.clone()));
-                    }
-                    if r.lost_focus() {
-                        ui.data_mut(|d| d.remove::<String>(mem));
-                        match read_list(&text) {
-                            Some(v) => out = Some(v),
-                            None => bad = true,
-                        }
-                    } else if !r.has_focus() {
-                        ui.data_mut(|d| d.remove::<String>(mem));
+                    match list_field(ui, mem, list(&mut now.clone()), w) {
+                        Ok(Some(v)) => *list(&mut e) = v,
+                        Ok(None) => {}
+                        Err(()) => bad = true,
                     }
                 });
-                out
-            };
-            let mut e = now.clone();
-            let mut changed = false;
-            if let Some(v) = field(ui, "Montantes añadidos", "Montantes de altura completa en estos puntos, medidos desde el inicio del muro (separados por «;»)", "added", &now.added) {
-                e.added = v;
-                changed = true;
             }
-            if let Some(v) = field(
-                ui,
-                "Montantes quitados",
-                "Quita el montante del tipo más cercano a cada punto (a menos de 5 cm)",
-                "removed",
-                &now.removed,
-            ) {
-                e.removed = v;
-                changed = true;
+            // The pieces put by hand: what, from and to (along, up).
+            ui.add(egui::Label::new(egui::RichText::new("Piezas sueltas").size(12.0).strong()))
+                .on_hover_text("Perfiles, flejes y placas puestos a mano sobre el alzado del muro: desde un punto hasta otro, a lo largo del muro desde su inicio y en altura sobre su base, en metros");
+            let mut gone = None;
+            for (k, p) in now.pieces.iter().enumerate() {
+                let mut q = *p;
+                ui.horizontal(|ui| {
+                    let all: Vec<(LooseKind, &str)> =
+                        LooseKind::ALL.iter().map(|k| (*k, k.name())).collect();
+                    q.kind = props::choice(ui, ("wall-frame-piece", id.0, k), 92.0, p.kind, &all);
+                    for v in [&mut q.from.0, &mut q.from.1, &mut q.to.0, &mut q.to.1] {
+                        ui.add(
+                            egui::DragValue::new(v)
+                                .speed(0.01)
+                                .max_decimals(2)
+                                .range(0.0..=length.max(height)),
+                        );
+                    }
+                    if ui
+                        .small_button("✕")
+                        .on_hover_text("Quitar esta pieza")
+                        .clicked()
+                    {
+                        gone = Some(k);
+                    }
+                });
+                if q != *p {
+                    e.pieces[k] = q;
+                }
             }
-            if let Some(v) = field(ui, "Cortes de panel", "Juntas de panel en estos puntos; los paneles que sigan siendo más largos que el camión se cortan además solos", "cuts", &now.cuts) {
-                e.cuts = v;
-                changed = true;
+            if let Some(k) = gone {
+                e.pieces.remove(k);
             }
-            if let Some(v) = field(ui, "Filas de refuerzo", "Filas de travesaños a estas alturas sobre la base del muro, además de las del tipo (para colgar muebles, por ejemplo)", "rows", &now.rows) {
-                e.rows = v;
-                changed = true;
-            }
-            if changed && e != now {
+            props::row(ui, "", "", |ui, _| {
+                if ui
+                    .button("Añadir pieza")
+                    .on_hover_text("Una placa a 0,90 m, para colgar algo pesado; cámbiala de clase y de sitio en su fila")
+                    .clicked()
+                {
+                    let x = (length / 2.0).max(0.4);
+                    e.pieces.push(LoosePiece {
+                        kind: LooseKind::Plate,
+                        from: (x - 0.3, 0.9_f64.min(height)),
+                        to: (x + 0.3, 0.9_f64.min(height)),
+                    });
+                }
+            });
+            if e != now {
                 next = Some(e);
             }
             if !now.is_empty() {
@@ -737,11 +811,23 @@ impl super::ArchiSimApp {
                         )
                         .clicked()
                     {
-                        next = Some(archisim_core::FrameEdits::default());
+                        next = Some(FrameEdits::default());
                     }
                 });
             }
+            props::row(ui, "", "", |ui, _| {
+                if ui
+                    .button("Tabla de los muros…")
+                    .on_hover_text("Todos los muros con entramado en una tabla, para cambiar muchos de una vez")
+                    .clicked()
+                {
+                    table = true;
+                }
+            });
         });
+        if table {
+            self.frame_table = true;
+        }
         if bad {
             self.report(
                 Err("No se entiende alguna medida: sepáralas con «;» (la coma es la de los decimales).".into()),
@@ -765,6 +851,106 @@ impl super::ArchiSimApp {
                 m.copy_frame_edits(id, &like, reflected).map(|_| ())
             });
             self.report(r, "Entramado copiado a los muros iguales.");
+        }
+    }
+
+    /// «Entramado de los muros»: every framed wall in a row, with its
+    /// panels and studs, and its modifiers to type in.
+    pub(super) fn frame_table_dialog(&mut self, ctx: &egui::Context) {
+        if !self.frame_table {
+            return;
+        }
+        let mut open = true;
+        let mut change: Option<(archisim_core::WallId, archisim_core::FrameEdits)> = None;
+        let mut pick: Option<archisim_core::WallId> = None;
+        let mut bad = false;
+        super::widgets::side_sheet(ctx, "Entramado de los muros", 900.0)
+            .open(&mut open)
+            .show(ctx, |ui| {
+                let m = self.ed.model();
+                let rows: Vec<(archisim_core::WallId, String, f64, usize, usize, archisim_core::FrameEdits)> = m
+                    .walls()
+                    .filter(|w| m.type_framing(w.wall_type.0).is_some())
+                    .map(|w| {
+                        let members = archisim_geom::framing::wall_members(m, w.id);
+                        let panels: std::collections::BTreeSet<usize> =
+                            members.iter().filter_map(|x| x.panel).collect();
+                        let studs = members
+                            .iter()
+                            .filter(|x| x.role == archisim_geom::framing::Role::Stud)
+                            .count();
+                        let level = m.level(w.level).map_or(String::new(), |l| l.name.clone());
+                        let ty = m.wall_type(w.wall_type).map_or(String::new(), |t| t.name.clone());
+                        (
+                            w.id,
+                            format!("{ty} · {level}"),
+                            w.length(),
+                            panels.len(),
+                            studs,
+                            m.frame_edits(w.id).cloned().unwrap_or_default(),
+                        )
+                    })
+                    .collect();
+                if rows.is_empty() {
+                    ui.label("No hay muros con entramado: dale entramado a un tipo de muro en Tipos y materiales.");
+                    return;
+                }
+                ui.label(
+                    egui::RichText::new(
+                        "Las medidas, en metros desde el inicio de cada muro y separadas por «;»; las alturas, sobre su base.",
+                    )
+                    .size(11.0),
+                );
+                egui::ScrollArea::both().show(ui, |ui| {
+                    egui::Grid::new("frame-table").striped(true).spacing([8.0, 4.0]).show(ui, |ui| {
+                        for h in ["Muro", "Largo", "Paneles", "Montantes"] {
+                            ui.label(egui::RichText::new(h).strong());
+                        }
+                        for (name, ..) in LISTS {
+                            ui.label(egui::RichText::new(name).strong());
+                        }
+                        ui.label(egui::RichText::new("Piezas").strong());
+                        ui.end_row();
+                        for (wid, name, len, panels, studs, edits) in &rows {
+                            if ui.link(name).on_hover_text("Elegirlo").clicked() {
+                                pick = Some(*wid);
+                            }
+                            ui.label(crate::units::fmt_len(*len));
+                            ui.label(panels.to_string());
+                            ui.label(studs.to_string());
+                            let mut e = edits.clone();
+                            for (_, _, key, list) in LISTS {
+                                let mem = egui::Id::unique(("frame-table", key, wid.0));
+                                match list_field(ui, mem, list(&mut edits.clone()), 110.0) {
+                                    Ok(Some(v)) => *list(&mut e) = v,
+                                    Ok(None) => {}
+                                    Err(()) => bad = true,
+                                }
+                            }
+                            ui.label(edits.pieces.len().to_string());
+                            if &e != edits {
+                                change = Some((*wid, e));
+                            }
+                            ui.end_row();
+                        }
+                    });
+                });
+            });
+        self.frame_table = open;
+        if bad {
+            self.report(
+                Err("No se entiende alguna medida: sepáralas con «;» (la coma es la de los decimales).".into()),
+                "",
+            );
+        }
+        if let Some((w, e)) = change {
+            let r = self
+                .ed
+                .transact("Entramado del muro", |m| m.set_frame_edits(w, e));
+            self.report(r, "Entramado del muro cambiado.");
+        }
+        if let Some(w) = pick {
+            self.ed.selection = [crate::pick::Element::Wall(w)].into_iter().collect();
         }
     }
 }

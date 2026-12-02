@@ -6,6 +6,20 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-02 (211) · v0.124: steel frame, fase 4 (segunda parte)
+
+Rama `bloque/steelframe-4b`, sobre la primera parte (PR #252). Formato versión 129.
+
+- **Hecho**:
+  - **Cortes en horizontal** (`FrameEdits::splits`): en `wall_members`, cada pieza vertical que pasa por la altura se parte, los travesaños de ahí se quitan y cada panel lleva un canal arriba (el de abajo) y otro abajo (el de arriba, en paneles numerados desde `SPLIT_PANELS`), salvo sobre los huecos que pasan. `wall_panels` los numera seguidos (`M1-1…`) y con su base real.
+  - **Piezas sueltas** (`FrameEdits::pieces`, `LoosePiece`, `LooseKind`): perfil de montante (`Role::Stud`), de canal (`Role::Noggin`), fleje de 50 mm (`Role::Strap`) y placa de 200 mm (`Role::Gusset`) por la cara de fuera, de un punto a otro del alzado.
+  - **Siguen al muro**: `FrameEdits::transformed` (copiar, reflejar y escalar en `xform::transform`) y `part` (`split_wall` reparte).
+  - **App**: en «Entramado de este muro», la fila «Cortes en horizontal», las piezas sueltas con su clase y sus cuatro medidas, «Añadir pieza» y «Tabla de los muros…» (`frame_table_dialog`: tipo y planta, largo, paneles, montantes y las cinco listas, por muro).
+  - `archisim entramado` pone a un muro de la casa de acero un montante, una fila a 0,90 y una placa.
+  - Pruebas `a_wall_cut_across_and_with_pieces_by_hand` y `a_framed_wall_shows_its_own_frame_and_the_table`; ida y vuelta del fichero con las piezas.
+- **Pendiente**: «muro entre dos»; mover las piezas sueltas arrastrando en el alzado (hoy, por números); con el muro estirado sus medidas no se reparten (se quedan donde estaban); fases 3 (escaleras), 5 y 6. Extender, recortar y esquina: ya sirven LIMITE y ESQUINA, porque el entramado sale del muro.
+- **Qué debe probar Antonio**: en `out/entramado.archisim` (`cargo run -p archisim-cli -- entramado out/`), el primer muro de la casa de acero ya trae cambios: mira en 3D con «Entramado a la vista» la placa a 1,40 m y la fila a 0,90. En otro muro, escribe en «Cortes en horizontal» `1,3` y mira que los paneles se parten; pulsa «Añadir pieza» y cámbiala a «Fleje» en diagonal. Abre «Tabla de los muros…» y escribe en varios muros a la vez. Copia un muro con cambios y mira que la copia los lleva.
+
 ## 2026-12-02 (210) · v0.123: steel frame, fase 4 (primera parte: lo de cada muro)
 
 Rama `bloque/steelframe-4`. Formato versión 128 (`frame_edits`).
