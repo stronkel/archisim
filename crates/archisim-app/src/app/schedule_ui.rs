@@ -279,6 +279,48 @@ impl ArchiSimApp {
         }
     }
 
+    /// The shop drawings of the light frames (a sheet per panel, the
+    /// assembly per level and the purchase list) as PDF, and the purchase
+    /// list as CSV beside it.
+    pub(super) fn export_frame_shop(&mut self) {
+        let model = self.ed.shown();
+        let sheets = archisim_plan::frame_shop::shop_pages(&model);
+        if sheets.is_empty() {
+            self.complain("El proyecto no tiene muros con entramado.".to_string());
+            return;
+        }
+        let mut d = crate::file_dialog::FileDialog::new()
+            .set_title("Planos de taller del entramado (PDF)")
+            .add_filter("PDF", &["pdf"])
+            .set_file_name(format!("{}-taller-entramado.pdf", self.file_name_stem()));
+        if let Some(dir) = self.start_dir() {
+            d = d.set_directory(dir);
+        }
+        let Some(path) = d.save_file() else {
+            return;
+        };
+        let pages: Vec<(String, String)> = sheets.into_iter().map(|(c, s)| (s, c)).collect();
+        let csv = path.with_extension("csv");
+        let r = crate::documents::pdf_of(&pages, "Planos de taller del entramado")
+            .and_then(|bytes| crate::files::write(&path, bytes).map_err(|e| e.to_string()))
+            .and_then(|()| {
+                crate::files::write(
+                    &csv,
+                    archisim_plan::frame_shop::purchase_csv(&model).into_bytes(),
+                )
+                .map_err(|e| e.to_string())
+            });
+        match r {
+            Ok(()) => self.say(format!(
+                "Planos de taller: {} hojas A3 en {}; la lista de compra en {}.",
+                pages.len(),
+                path.display(),
+                csv.display()
+            )),
+            Err(e) => self.complain(format!("No se pudo exportar: {e}.")),
+        }
+    }
+
     /// The file for the roll former of every framed wall: one in the open
     /// format and one for each machine of the library folder «Formatos de
     /// máquina» (`.asmaq`).

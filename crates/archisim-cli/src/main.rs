@@ -246,6 +246,7 @@ Uso:
       (compra.csv): tableros en su formato comercial, perfiles en barras,
       aislamiento, láminas, junta, uniones, chasis y tornillería.
   archisim perfiladora <proyecto> [carpeta] [--formato fichero.asmaq]
+  archisim taller-entramado <proyecto> [carpeta]   # planos de taller por panel, montaje por planta y lista de compra
       El fichero de la perfiladora de todos los muros con entramado: cada
       pieza con sus tornillos, cortes de labio, muescas, embutidos,
       pasatubos y anclajes, en el formato abierto o en el de una máquina
@@ -936,6 +937,50 @@ fn main() -> ExitCode {
                 eprintln!(
                     "Uso: archisim perfiladora <proyecto> [carpeta] [--formato fichero.asmaq]"
                 );
+                std::process::exit(2);
+            }
+        },
+        Some("taller-entramado") => match args.get(1) {
+            Some(project) => {
+                let path = PathBuf::from(project);
+                let dir = PathBuf::from(args.get(2).map(String::as_str).unwrap_or("out"));
+                report((|| {
+                    let m = archisim_file::open(&path)?;
+                    std::fs::create_dir_all(&dir)?;
+                    let stem = path
+                        .file_stem()
+                        .map(|s| s.to_string_lossy().to_string())
+                        .unwrap_or_else(|| "proyecto".into());
+                    let sheets = archisim_plan::frame_shop::shop_pages(&m);
+                    if sheets.is_empty() {
+                        println!("El proyecto no tiene muros con entramado.");
+                        return Ok(());
+                    }
+                    for (code, svg) in &sheets {
+                        std::fs::write(dir.join(format!("{stem}-{code}.svg")), svg)?;
+                    }
+                    let pages: Vec<archisim_export::pdf::Page> = sheets
+                        .iter()
+                        .map(|(title, svg)| archisim_export::pdf::Page { svg, title })
+                        .collect();
+                    let pdf = dir.join(format!("{stem}-taller-entramado.pdf"));
+                    std::fs::write(
+                        &pdf,
+                        archisim_export::pdf::pdf(&pages, "Planos de taller del entramado")?,
+                    )?;
+                    let csv = dir.join(format!("{stem}-compra-entramado.csv"));
+                    std::fs::write(&csv, archisim_plan::frame_shop::purchase_csv(&m))?;
+                    println!(
+                        "Planos de taller: {} hojas A3 en {}; lista de compra en {}",
+                        sheets.len(),
+                        pdf.display(),
+                        csv.display()
+                    );
+                    Ok(())
+                })())
+            }
+            None => {
+                eprintln!("Uso: archisim taller-entramado <proyecto> [carpeta]");
                 std::process::exit(2);
             }
         },

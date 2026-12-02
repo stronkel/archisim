@@ -370,7 +370,7 @@ pub fn wall_pieces(model: &Model, format: &MachineFormat) -> Vec<FactoryPiece> {
 }
 
 /// The pieces of one panel with their operations.
-fn panel_pieces(
+pub fn panel_pieces(
     model: &Model,
     p: &Panel,
     box_mark: &str,

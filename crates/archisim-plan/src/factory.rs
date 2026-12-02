@@ -19,13 +19,13 @@ use crate::structure_sheets::{
 pub const PANEL_SCALE: f64 = 25.0;
 const STEEL: &str = "#cfd3d8";
 
-fn mm(v: f64) -> String {
+pub(crate) fn mm(v: f64) -> String {
     format!("{:.0}", v * 1000.0)
 }
 
 /// A dimension line along x at `y`, from `x0` to `x1` (paper mm), its text
 /// above.
-fn dim_x(s: &mut String, x0: f64, x1: f64, y: f64, label: &str) {
+pub(crate) fn dim_x(s: &mut String, x0: f64, x1: f64, y: f64, label: &str) {
     line(s, (x0, y), (x1, y), 0.18, INK);
     for x in [x0, x1] {
         line(s, (x - 0.8, y + 0.8), (x + 0.8, y - 0.8), 0.25, INK);
@@ -36,7 +36,7 @@ fn dim_x(s: &mut String, x0: f64, x1: f64, y: f64, label: &str) {
     }
 }
 
-fn dim_y(s: &mut String, x: f64, y0: f64, y1: f64, label: &str) {
+pub(crate) fn dim_y(s: &mut String, x: f64, y0: f64, y1: f64, label: &str) {
     line(s, (x, y0), (x, y1), 0.18, INK);
     for y in [y0, y1] {
         line(s, (x - 0.8, y + 0.8), (x + 0.8, y - 0.8), 0.25, INK);

@@ -57,7 +57,7 @@ fn line(s: &mut String, a: (f64, f64), b: (f64, f64), w: f64, colour: &str) {
 }
 
 /// The fill of each kind of member in the panels.
-fn fill(role: Role) -> &'static str {
+pub(crate) fn fill(role: Role) -> &'static str {
     match role {
         Role::BottomTrack | Role::TopTrack | Role::TopPlate => "#9aa7b4",
         Role::KingStud | Role::JackStud => "#d9a441",

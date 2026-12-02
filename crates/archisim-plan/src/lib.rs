@@ -39,6 +39,7 @@ pub mod drafting;
 pub mod drafting_views;
 pub mod elevators;
 pub mod factory;
+pub mod frame_shop;
 pub mod framing;
 pub mod grids;
 pub mod layout;
