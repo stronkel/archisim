@@ -292,6 +292,13 @@ impl ArchiSimApp {
                     self.export_framing_dxf();
                 }
                 if ui
+                    .add(shortcut_button("Fichero de la perfiladora…", "CSV"))
+                    .on_hover_text("Cada pieza de los muros con entramado y lo que le hace la máquina: tornillos, cortes de labio, muescas, embutidos, pasatubos y anclajes. Uno en el formato abierto y otro por cada máquina de la carpeta «Formatos de máquina» de la biblioteca")
+                    .clicked()
+                {
+                    self.export_machine_files();
+                }
+                if ui
                     .add(shortcut_button("Anejo de cálculo de la estructura…", "PDF"))
                     .clicked()
                 {

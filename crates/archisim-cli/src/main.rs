@@ -245,6 +245,11 @@ Uso:
       material, formato y corte) y la lista de compra por caja y total
       (compra.csv): tableros en su formato comercial, perfiles en barras,
       aislamiento, láminas, junta, uniones, chasis y tornillería.
+  archisim perfiladora <proyecto> [carpeta] [--formato fichero.asmaq]
+      El fichero de la perfiladora de todos los muros con entramado: cada
+      pieza con sus tornillos, cortes de labio, muescas, embutidos,
+      pasatubos y anclajes, en el formato abierto o en el de una máquina
+      (docs/ejemplos/perfiladora-ejemplo.asmaq).
   archisim fabrica <proyecto> [carpeta]
       Lo que necesita la fábrica: los paneles de cada caja acotados (A3),
       las etiquetas de todas las piezas con su código QR (A4), un pedido
@@ -884,6 +889,53 @@ fn main() -> ExitCode {
             }
             None => {
                 eprintln!("Uso: archisim compra <proyecto> [carpeta]");
+                std::process::exit(2);
+            }
+        },
+        Some("perfiladora") => match args.get(1) {
+            Some(project) => {
+                let path = PathBuf::from(project);
+                let dir = PathBuf::from(
+                    args.get(2)
+                        .filter(|a| !a.starts_with("--"))
+                        .map(String::as_str)
+                        .unwrap_or("out"),
+                );
+                let format = args
+                    .iter()
+                    .position(|a| a == "--formato")
+                    .and_then(|i| args.get(i + 1));
+                report((|| {
+                    let m = archisim_file::open(&path)?;
+                    let f = match format {
+                        Some(file) => archisim_geom::factory::MachineFormat::parse(
+                            &std::fs::read_to_string(file)?,
+                        )?,
+                        None => archisim_geom::factory::MachineFormat::open(),
+                    };
+                    let pieces = archisim_geom::factory::wall_pieces(&m, &f);
+                    if pieces.is_empty() {
+                        println!("El proyecto no tiene muros con entramado.");
+                        return Ok(());
+                    }
+                    std::fs::create_dir_all(&dir)?;
+                    let stem = path
+                        .file_stem()
+                        .map(|s| s.to_string_lossy().to_string())
+                        .unwrap_or_else(|| "proyecto".into());
+                    let out = dir.join(format!("{stem}-perfiladora.csv"));
+                    std::fs::write(&out, f.write(&pieces))?;
+                    println!("{}: {} piezas en {}", f.name, pieces.len(), out.display());
+                    for (d, n) in f.missing_tools(&pieces) {
+                        println!("  Sin punzón para {n} agujeros de Ø{:.0} mm", d * 1000.0);
+                    }
+                    Ok(())
+                })())
+            }
+            None => {
+                eprintln!(
+                    "Uso: archisim perfiladora <proyecto> [carpeta] [--formato fichero.asmaq]"
+                );
                 std::process::exit(2);
             }
         },

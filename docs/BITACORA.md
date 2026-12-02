@@ -6,6 +6,18 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-02 (212) · v0.125: steel frame, fase 5 (operaciones de máquina)
+
+Rama `bloque/steelframe-5`, sobre la fase 4 (PR #253). Sin cambios de formato.
+
+- **Hecho**:
+  - `archisim_geom::factory`: operaciones nuevas (muesca, embutido, pasatubos, anclaje) junto a las que había (tornillo, agujero, corte de pestaña); `wall_pieces` las calcula en cada pieza de los muros de acero, panel a panel.
+  - `MachineFormat`: un fichero `.asmaq` (`clave = valor`) dice separador, cabecera, cómo es cada línea y cada operación, unidades, el código de cada operación, alturas y diámetro de los pasatubos, anclajes, si hace muescas y embutidos, y sus punzones (un agujero se hace con el menor que no sea más pequeño; los que faltan se avisan). Sin ninguno, el formato abierto de siempre.
+  - App: Archivo → Exportar → «Fichero de la perfiladora…» escribe el formato abierto y uno por cada `.asmaq` de «Formatos de máquina». CLI: `archisim perfiladora`.
+  - Ejemplo inventado en `docs/ejemplos/perfiladora-ejemplo.asmaq`. Prueba `a_machine_format_reads_and_writes_its_file`.
+- **Pendiente**: el `.asmaq` de la Pinnacle (hace falta un fichero suyo de muestra y su lista de punzones); fase 6, escaleras y lo que quedó de la fase 4.
+- **Qué debe probar Antonio**: `cargo run -p archisim-cli -- entramado out/` y luego `cargo run -p archisim-cli -- perfiladora out/entramado.archisim out/perf --formato docs/ejemplos/perfiladora-ejemplo.asmaq`. Abre `out/perf/entramado-perfiladora.csv` con Excel: una fila por perfil con su largo y operaciones (DIMPLE, NOTCH, SERVICE35, BOLT12…). Si me pasas un fichero que haya hecho la Pinnacle, escribo su `.asmaq`.
+
 ## 2026-12-02 (211) · v0.124: steel frame, fase 4 (segunda parte)
 
 Rama `bloque/steelframe-4b`, sobre la primera parte (PR #252). Formato versión 129.
