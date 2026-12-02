@@ -2751,11 +2751,11 @@ pub fn member_cut(m: &Member, origin: P3, normal: P3) -> Vec<[P3; 4]> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use archisim_core::*;
 
-    fn framed_house(material: FrameMaterial) -> Model {
+    pub(crate) fn framed_house(material: FrameMaterial) -> Model {
         let mut m = Model::new("Entramado");
         let level = m.add_level("Planta baja", 0.0);
         let mat = m.add_material(

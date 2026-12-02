@@ -1,0 +1,28 @@
+# Formato de máquina de ejemplo para ArchiSim (inventado: no es de ningún
+# fabricante). Cópialo a la carpeta «Formatos de máquina» de tu biblioteca
+# y cambia lo que diga el manual de tu perfiladora.
+nombre = Perfiladora de ejemplo
+separador = ,
+cabecera = PIEZA,PERFIL,LARGO,OPERACIONES
+linea = {pieza},{perfil},{largo},{operaciones}
+operacion = {codigo}@{posicion}
+union = ;
+unidad = mm
+# El código de cada operación ({d}: el diámetro en mm).
+codigo.tornillo = DIMPLE
+codigo.agujero = HOLE{d}
+codigo.labio = LIPCUT
+codigo.muesca = NOTCH
+codigo.embutido = SWAGE
+codigo.pasatubos = SERVICE{d}
+codigo.anclaje = BOLT{d}
+# Pasatubos en todos los montantes a estas alturas sobre la planta (mm).
+alturas_pasatubos = 300; 1100
+diametro_pasatubos = 32
+# Taladros de anclaje en los canales de abajo.
+diametro_anclaje = 12
+anclaje_cada = 1200
+muescas = sí
+embutidos = sí
+# Los punzones que tiene la máquina (mm).
+herramientas = 12; 35; 50

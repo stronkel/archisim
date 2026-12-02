@@ -4,6 +4,12 @@ Lo que cambia en cada versión, en pocas líneas. ArchiSim enseña la parte de s
 
 Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): es la que busca la publicación.
 
+
+## 0.125.0
+
+- **Fichero para la perfiladora del steel frame**: Archivo → Exportar → «Fichero de la perfiladora…» escribe, panel a panel, cada perfil de los muros de acero con su largo y sus operaciones: tornillos donde se cruzan, cortes de pestaña, muescas en los travesaños, embutidos (C en canal C), pasatubos a alturas fijas y taladros de anclaje en los canales de abajo.
+- Cada máquina es un fichero de texto de la carpeta «Formatos de máquina» de la biblioteca: cómo se llama cada operación, qué punzones tiene y cómo es cada línea. ArchiSim no lleva marcas; con la muestra de una máquina se escribe su fichero.
+- Avisa de los agujeros para los que la máquina no tiene punzón.
 ## 0.124.0
 
 - **Steel frame, lo de cada muro (segunda parte)**: los paneles de un muro se pueden cortar en horizontal (muros altos, paneles que suben en dos); se ponen a mano perfiles, canales, flejes y placas sobre el alzado del muro; una tabla junta todos los muros con entramado para cambiar muchos de una vez; y lo de cada muro le sigue al dividirlo, copiarlo o reflejarlo.

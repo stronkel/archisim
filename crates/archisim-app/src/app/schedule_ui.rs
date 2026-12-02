@@ -279,6 +279,94 @@ impl ArchiSimApp {
         }
     }
 
+    /// The file for the roll former of every framed wall: one in the open
+    /// format and one for each machine of the library folder «Formatos de
+    /// máquina» (`.asmaq`).
+    pub(super) fn export_machine_files(&mut self) {
+        let model = self.ed.shown();
+        let mut formats = vec![archisim_geom::factory::MachineFormat::open()];
+        let mut bad = Vec::new();
+        let folder = crate::editor::library::library_dir().join(MACHINE_FOLDER);
+        let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(&folder)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| {
+                p.extension()
+                    .is_some_and(|x| x.eq_ignore_ascii_case("asmaq"))
+            })
+            .collect();
+        files.sort();
+        for f in files {
+            match std::fs::read_to_string(&f)
+                .map_err(|e| e.to_string())
+                .and_then(|t| archisim_geom::factory::MachineFormat::parse(&t))
+            {
+                Ok(m) => formats.push(m),
+                Err(e) => bad.push(format!(
+                    "{}: {e}",
+                    f.file_name()
+                        .map_or(String::new(), |n| n.to_string_lossy().to_string())
+                )),
+            }
+        }
+        let first = archisim_geom::factory::wall_pieces(&model, &formats[0]);
+        if first.is_empty() {
+            self.complain("El proyecto no tiene muros con entramado: actívalo en Tipos y materiales → Entramado ligero.".to_string());
+            return;
+        }
+        let mut d = crate::file_dialog::FileDialog::new()
+            .set_title("Carpeta para los ficheros de la perfiladora");
+        if let Some(dir) = self.start_dir() {
+            d = d.set_directory(dir);
+        }
+        let Some(dir) = crate::file_dialog::pick_export_folder(d) else {
+            return;
+        };
+        let stem = self.file_name_stem();
+        let mut said = Vec::new();
+        for f in &formats {
+            let pieces = archisim_geom::factory::wall_pieces(&model, f);
+            let slug: String = f
+                .name
+                .to_lowercase()
+                .chars()
+                .map(|c| if c.is_alphanumeric() { c } else { '-' })
+                .collect();
+            let ext = if f.separator == "," || f.separator == ";" {
+                "csv"
+            } else {
+                "txt"
+            };
+            let path = dir.join(format!("{stem}-{slug}.{ext}"));
+            if let Err(e) = crate::files::write(&path, f.write(&pieces)) {
+                self.complain(format!("No se pudo exportar: {e}."));
+                return;
+            }
+            let missing = f.missing_tools(&pieces);
+            if missing.is_empty() {
+                said.push(format!("{} ({} piezas)", f.name, pieces.len()));
+            } else {
+                let what: Vec<String> = missing
+                    .iter()
+                    .map(|(d, n)| format!("{n} de Ø{:.0}", d * 1000.0))
+                    .collect();
+                said.push(format!(
+                    "{} ({} piezas; sin punzón para {})",
+                    f.name,
+                    pieces.len(),
+                    what.join(", ")
+                ));
+            }
+        }
+        let mut text = format!("Perfiladora: {} en {}.", said.join("; "), dir.display());
+        if !bad.is_empty() {
+            text.push_str(&format!(" No se pudo leer: {}.", bad.join("; ")));
+        }
+        self.say(text);
+    }
+
     /// The axes of every framing member as 3D lines in a DXF, one layer by
     /// section and role, for a structural program to read.
     pub(super) fn export_framing_dxf(&mut self) {
@@ -366,3 +454,6 @@ fn table_grid(ui: &mut Ui, kind: ScheduleKind, table: &archisim_plan::schedules:
             }
         });
 }
+
+/// The library folder with the machine formats (`.asmaq`).
+pub const MACHINE_FOLDER: &str = "Formatos de máquina";
