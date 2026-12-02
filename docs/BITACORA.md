@@ -6,6 +6,14 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-02 (215) · v0.128: piezas sueltas del entramado en el alzado
+
+Rama `bloque/steelframe-8`, sobre la 0.127 (PR #256). Sin cambios de formato.
+
+- **Hecho**: `SketchTarget::FramePieces` en el modo boceto en alzado (como el despiece a mano): las piezas sueltas del muro son líneas en una vista de dibujo propia, vista desde fuera, con el contorno, los huecos y la línea media de cada pieza del entramado en gris (`frame_references`). Al aceptar, cada línea toma la clase de la pieza que tenía más cerca (`sketch::loose_pieces`) y las nuevas son montantes; un paso de Deshacer. Botón «Mover en el alzado…» en «Entramado de este muro». Prueba `loose_frame_pieces_move_on_the_elevation` (dibujo con `ARCHISIM_PIEZAS_ALZADO_OUT`).
+- **Pendiente**: el formato de la Pinnacle, cuando Antonio tenga un fichero de muestra. Con esto queda cerrado el plan de seis fases del steel frame.
+- **Qué debe probar Antonio**: abre `out/entramado.archisim` (`cargo run -p archisim-cli -- entramado out/`), elige el primer muro de la casa de acero, pulsa «Mover en el alzado…», arrastra la placa a otra altura y dibuja una línea vertical nueva; Aceptar, y mira en 3D con «Entramado a la vista». Ctrl+Z lo deshace todo de una vez.
+
 ## 2026-12-02 (214) · v0.127: escaleras de steel frame, muro entre dos y cambios al estirar
 
 Rama `bloque/steelframe-7`, sobre la fase 6 (PR #255). Formato versión 130.

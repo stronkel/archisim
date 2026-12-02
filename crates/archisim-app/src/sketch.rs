@@ -44,6 +44,10 @@ pub enum SketchTarget {
     /// The joints of a slab's or a ceiling's layer of boards, drawn by
     /// hand in plan: as `BoardFace`, in the plan's own coordinates.
     BoardPlan(archisim_core::PlanHost, usize),
+    /// The loose pieces of a wall's light frame (studs, tracks, straps
+    /// and plates put by hand), drawn on its elevation seen from outside:
+    /// one line each, moved and stretched with the drawing orders.
+    FramePieces(archisim_core::WallId),
 }
 
 /// A contour being edited.
@@ -68,6 +72,11 @@ pub struct Sketch {
     pub marks: Vec<archisim_core::PieceMark>,
     /// Its open joint, m, if not its material's.
     pub joint: Option<f64>,
+    /// A wall's loose frame pieces as they were: each line drawn again
+    /// takes the kind of the one it is nearest to.
+    pub pieces: Vec<archisim_core::LoosePiece>,
+    /// The kind of the lines drawn new.
+    pub new_kind: archisim_core::LooseKind,
 }
 
 /// Why a sketch cannot be finished or an operation done.
@@ -146,6 +155,8 @@ impl Sketch {
                         elevated: false,
                         marks: Vec::new(),
                         joint: None,
+                        pieces: Vec::new(),
+                        new_kind: archisim_core::LooseKind::Stud,
                     });
                 }
                 let ring = t.boundary();
@@ -172,6 +183,30 @@ impl Sketch {
                     elevated: true,
                     marks,
                     joint,
+                    pieces: Vec::new(),
+                    new_kind: archisim_core::LooseKind::Stud,
+                });
+            }
+            SketchTarget::FramePieces(w) => {
+                model.type_framing(model.wall(w)?.wall_type.0)?;
+                let pieces = model
+                    .frame_edits(w)
+                    .map(|e| e.pieces.clone())
+                    .unwrap_or_default();
+                return Some(Sketch {
+                    target,
+                    loops: pieces
+                        .iter()
+                        .map(|p| vec![Point2::new(p.from.0, p.from.1), Point2::new(p.to.0, p.to.1)])
+                        .collect(),
+                    slopes: Vec::new(),
+                    terrain: Vec::new(),
+                    zones: Vec::new(),
+                    elevated: true,
+                    marks: Vec::new(),
+                    joint: None,
+                    pieces,
+                    new_kind: archisim_core::LooseKind::Stud,
                 });
             }
             SketchTarget::BoardPlan(host, layer) => {
@@ -194,6 +229,8 @@ impl Sketch {
                     elevated: false,
                     marks,
                     joint,
+                    pieces: Vec::new(),
+                    new_kind: archisim_core::LooseKind::Stud,
                 });
             }
             SketchTarget::WallFace(w, side) => {
@@ -212,6 +249,8 @@ impl Sketch {
                     elevated: true,
                     marks: Vec::new(),
                     joint: None,
+                    pieces: Vec::new(),
+                    new_kind: archisim_core::LooseKind::Stud,
                 });
             }
             SketchTarget::Road(id) => {
@@ -254,6 +293,8 @@ impl Sketch {
                     elevated: !model.zone_in_plan(id, face),
                     marks: Vec::new(),
                     joint: None,
+                    pieces: Vec::new(),
+                    new_kind: archisim_core::LooseKind::Stud,
                 });
             }
         };
@@ -267,6 +308,8 @@ impl Sketch {
             elevated,
             marks: Vec::new(),
             joint: None,
+            pieces: Vec::new(),
+            new_kind: archisim_core::LooseKind::Stud,
         })
     }
 
@@ -296,7 +339,13 @@ impl Sketch {
                 | SketchTarget::RoadEdges(_)
                 | SketchTarget::BoardFace(..)
                 | SketchTarget::BoardPlan(..)
+                | SketchTarget::FramePieces(_)
         )
+    }
+
+    /// Whether it is a wall's loose frame pieces, one line each.
+    pub fn is_loose(&self) -> bool {
+        matches!(self.target, SketchTarget::FramePieces(_))
     }
 
     /// Whether it is loose joint lines, any number of them (a face
@@ -319,6 +368,17 @@ impl Sketch {
     /// Puts the sketch into the model: the element's contour as sketched.
     /// The model checks it (a crossing outline, a hole outside the slab).
     pub fn apply(&self, m: &mut Model) -> Result<(), SketchError> {
+        if let SketchTarget::FramePieces(w) = self.target {
+            let lines: Vec<(Point2, Point2)> = self
+                .loops
+                .iter()
+                .flat_map(|l| l.windows(2).map(|p| (p[0], p[1])).collect::<Vec<_>>())
+                .filter(|(a, b)| a.distance(*b) > 0.02)
+                .collect();
+            let mut edits = m.frame_edits(w).cloned().unwrap_or_default();
+            edits.pieces = loose_pieces(&lines, &self.pieces, self.new_kind);
+            return m.set_frame_edits(w, edits).map_err(SketchError::Model);
+        }
         if let SketchTarget::BoardFace(w, layer) = self.target {
             let joints: Vec<(Point2, Point2)> = self
                 .loops
@@ -478,6 +538,7 @@ impl Sketch {
             | SketchTarget::WallProfile(_)
             | SketchTarget::BoardFace(..)
             | SketchTarget::BoardPlan(..)
+            | SketchTarget::FramePieces(_)
             | SketchTarget::Road(_)
             | SketchTarget::RoadEdges(_) => {}
             SketchTarget::TerrainPad(id, i) => {
@@ -693,7 +754,7 @@ impl Sketch {
     /// take the nearest's); a terrain keeps the points it had where a
     /// vertex still is, and the new ones take the height of the nearest.
     pub fn with_loops(&self, mut loops: Vec<Vec<Point2>>) -> Result<Sketch, SketchError> {
-        if self.is_joints() {
+        if self.is_joints() || self.is_loose() {
             let mut out = self.clone();
             out.loops = loops;
             return Ok(out);
@@ -776,7 +837,8 @@ impl Sketch {
             SketchTarget::Zones(e, _) => e,
             SketchTarget::WallFace(w, _)
             | SketchTarget::WallProfile(w)
-            | SketchTarget::BoardFace(w, _) => crate::pick::Element::Wall(w),
+            | SketchTarget::BoardFace(w, _)
+            | SketchTarget::FramePieces(w) => crate::pick::Element::Wall(w),
             SketchTarget::Road(id) | SketchTarget::RoadEdges(id) => crate::pick::Element::Road(id),
             SketchTarget::BoardPlan(archisim_core::PlanHost::Slab(id), _) => {
                 crate::pick::Element::Slab(id)
@@ -824,6 +886,44 @@ fn segment_distance(p: Point2, a: Point2, b: Point2) -> f64 {
     }
     let t = ((p - a).dot(ab) / len2).clamp(0.0, 1.0);
     p.distance(a + ab * t)
+}
+
+/// The loose frame pieces of the lines of a sketch: each line takes the
+/// kind of the piece it was (the nearest by its ends, either way round,
+/// each piece once), and the lines left over, `new_kind`.
+pub fn loose_pieces(
+    lines: &[(Point2, Point2)],
+    was: &[archisim_core::LoosePiece],
+    new_kind: archisim_core::LooseKind,
+) -> Vec<archisim_core::LoosePiece> {
+    let cost = |l: &(Point2, Point2), p: &archisim_core::LoosePiece| {
+        let (a, b) = (Point2::new(p.from.0, p.from.1), Point2::new(p.to.0, p.to.1));
+        (l.0.distance(a) + l.1.distance(b)).min(l.0.distance(b) + l.1.distance(a))
+    };
+    let mut pairs: Vec<(f64, usize, usize)> = Vec::new();
+    for (i, l) in lines.iter().enumerate() {
+        for (j, p) in was.iter().enumerate() {
+            pairs.push((cost(l, p), i, j));
+        }
+    }
+    pairs.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut kind: Vec<Option<archisim_core::LooseKind>> = vec![None; lines.len()];
+    let mut used = vec![false; was.len()];
+    for (_, i, j) in pairs {
+        if kind[i].is_none() && !used[j] {
+            kind[i] = Some(was[j].kind);
+            used[j] = true;
+        }
+    }
+    lines
+        .iter()
+        .zip(kind)
+        .map(|((a, b), k)| archisim_core::LoosePiece {
+            kind: k.unwrap_or(new_kind),
+            from: (a.x, a.y),
+            to: (b.x, b.y),
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -994,6 +1094,8 @@ mod tests {
             elevated: false,
             marks: Vec::new(),
             joint: None,
+            pieces: Vec::new(),
+            new_kind: archisim_core::LooseKind::Stud,
         };
         // The east edge split in two.
         let r = s

@@ -714,6 +714,7 @@ impl super::ArchiSimApp {
         let mut bad = false;
         let mut table = false;
         let mut between = false;
+        let mut elevation = false;
         let title = if walls.len() > 1 {
             format!("Entramado de estos {} muros", walls.len())
         } else {
@@ -777,6 +778,13 @@ impl super::ArchiSimApp {
                         to: (x + 0.3, 0.9_f64.min(height)),
                     });
                 }
+                if ui
+                    .button("Mover en el alzado…")
+                    .on_hover_text("Las piezas sueltas como líneas sobre el alzado del muro visto desde fuera, con su entramado en gris: muévelas, estíralas, cópialas o dibuja nuevas con las órdenes de siempre y pulsa Aceptar")
+                    .clicked()
+                {
+                    elevation = true;
+                }
             });
             if e != now {
                 next = Some(e);
@@ -839,6 +847,10 @@ impl super::ArchiSimApp {
         });
         if table {
             self.frame_table = true;
+        }
+        if elevation {
+            self.start_sketch(crate::sketch::SketchTarget::FramePieces(id));
+            return;
         }
         if between {
             let mut made = None;

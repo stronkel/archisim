@@ -7,6 +7,10 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+
+## 0.128.0
+
+- **Piezas sueltas del entramado en el alzado**: en las propiedades del muro, «Mover en el alzado…» abre el muro visto desde fuera con su entramado y sus huecos en gris y cada pieza suelta como una línea. Se mueven, estiran, copian y dibujan con las órdenes de dibujo de siempre; Aceptar las guarda en un solo paso de Deshacer. Cada línea conserva su clase (montante, canal, fleje o placa); las nuevas son montantes.
 ## 0.127.0
 
 - **Escaleras de steel frame**: nueva estructura «Steel frame (zancas en C)» en la herramienta Escalera, con una zanca en C bajo cada lado, un canal bajo cada peldaño y canales en las mesetas. Entran en la lista de corte, la compra y los planos de taller.
