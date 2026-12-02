@@ -177,6 +177,7 @@ impl Model {
             georeference,
             orthophoto,
             framings,
+            frame_edits,
             floor_systems,
             slab_joists,
             modular_site,
@@ -206,6 +207,7 @@ impl Model {
             || *georeference != b.georeference
             || *orthophoto != b.orthophoto
             || *framings != b.framings
+            || *frame_edits != b.frame_edits
             || *floor_systems != b.floor_systems
             || *slab_joists != b.slab_joists
             || *modular_site != b.modular_site

@@ -552,6 +552,7 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
         return Vec::new();
     };
     let trims = wall_end_trims(model, id, &line);
+    let edits = model.frame_edits(id).cloned().unwrap_or_default();
     let level_z = model.level(w.level).map_or(0.0, |l| l.elevation);
     let base = line.base;
     let (u0, u1) = (-trims[0], line.length + trims[1]);
@@ -623,6 +624,8 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
             u += f.spacing;
         }
     }
+    // The studs this wall takes away from its type's set-out.
+    regular.retain(|s| edits.removed.iter().all(|r| (r - s).abs() > 0.05));
     // Where other walls butt into this one (T-junctions): the middle of
     // each, along this wall, and half its frame's width.
     let tees: Vec<(f64, f64)> = if lay_out.tees == PostKind::None {
@@ -632,26 +635,38 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
     };
     // The panels: as many as the lorry needs, as even as the studs let
     // them be, cut at a regular stud clear of the holes.
+    // The wall's own joints first; then each stretch as the lorry needs.
     let mut cuts = vec![u0];
-    loop {
-        let from = *cuts.last().unwrap();
-        let left = u1 - from;
-        if left <= PANEL_MAX {
-            break;
+    let mut fixed: Vec<f64> = edits
+        .cuts
+        .iter()
+        .copied()
+        .filter(|&c| c > u0 + 0.3 && c < u1 - 0.3 && !in_hole(c))
+        .collect();
+    fixed.push(u1);
+    for stop in fixed {
+        loop {
+            let from = *cuts.last().unwrap();
+            let left = stop - from;
+            if left <= PANEL_MAX {
+                break;
+            }
+            let parts = (left / PANEL_MAX).ceil();
+            let aim = from + left / parts;
+            let cut = regular
+                .iter()
+                .copied()
+                .filter(|&s| {
+                    s > from + 0.6 && s <= from + PANEL_MAX && stop - s > 0.6 && !in_hole(s)
+                })
+                .min_by(|a, b| (a - aim).abs().total_cmp(&(b - aim).abs()));
+            match cut {
+                Some(c) => cuts.push(c),
+                None => break,
+            }
         }
-        let parts = (left / PANEL_MAX).ceil();
-        let aim = from + left / parts;
-        let cut = regular
-            .iter()
-            .copied()
-            .filter(|&s| s > from + 0.6 && s <= from + PANEL_MAX && u1 - s > 0.6 && !in_hole(s))
-            .min_by(|a, b| (a - aim).abs().total_cmp(&(b - aim).abs()));
-        match cut {
-            Some(c) => cuts.push(c),
-            None => break,
-        }
+        cuts.push(stop);
     }
-    cuts.push(u1);
     let owner = SolidOwner::Wall(id);
     let at = |u: f64, z: f64| p3(line.point(u, 0.0), z);
     let at_off = |u: f64, z: f64, o: f64| p3(line.point(u, o), z);
@@ -776,6 +791,12 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
                         studs.push(full(s + sw / 2.0, 1.0));
                     }
                 }
+            }
+        }
+        // The studs this wall adds, full height, clear of the holes.
+        for &a in &edits.added {
+            if a > pa + sw && a < pb - sw && !in_hole(a) {
+                studs.push(full(a, open_k));
             }
         }
         let stations: Vec<f64> = studs.iter().map(|s| s.0).collect();
@@ -961,7 +982,7 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
         let strap = FrameSection::plate(50.0, strap_t);
         // Off a face of the frame, `k` = 1 left, -1 right.
         let face = |k: f64, t: f64| k * (line.depth / 2.0 + t / 2.0);
-        if rows > 0 {
+        if rows > 0 || !edits.rows.is_empty() {
             let low = (0..=40)
                 .map(|i| stud_hi(u0 + (u1 - u0) * i as f64 / 40.0))
                 .fold(f64::INFINITY, f64::min);
@@ -976,8 +997,18 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
                     .iter()
                     .any(|h| s1 > h.0 && s0 < h.1 && z > h.2 - tw && z < h.3 + tw)
             };
-            for r in 1..=rows {
-                let zm = stud_lo + span * r as f64 / (rows as f64 + 1.0);
+            // The type's rows, evenly up the wall, and the wall's own.
+            let mut heights: Vec<f64> = (1..=rows)
+                .map(|r| stud_lo + span * r as f64 / (rows as f64 + 1.0))
+                .collect();
+            heights.extend(
+                edits
+                    .rows
+                    .iter()
+                    .map(|z| base + z)
+                    .filter(|z| *z > stud_lo + 0.1 && *z < low - 0.1),
+            );
+            for zm in heights {
                 if lay_out.blocking.noggins() {
                     for (i, pair) in full.windows(2).enumerate() {
                         let (s0, s1) = (pair[0] + sw / 2.0, pair[1] - sw / 2.0);
@@ -2734,6 +2765,73 @@ mod tests {
         let mut fr = m.type_framing(wt.0).unwrap().clone();
         f(&mut fr.layout);
         m.set_type_framing(wt.0, Some(fr)).unwrap();
+    }
+
+    #[test]
+    fn a_wall_takes_its_own_modifiers() {
+        let mut m = framed_house(FrameMaterial::Steel);
+        let w = m.walls().next().unwrap().id;
+        let studs = |m: &Model| -> Vec<f64> {
+            let mut v: Vec<f64> = wall_members(m, w)
+                .iter()
+                .filter(|x| x.role == Role::Stud)
+                .map(|x| x.along[0])
+                .collect();
+            v.sort_by(|a, b| a.total_cmp(b));
+            v
+        };
+        let before = studs(&m);
+        let panels_before = wall_members(&m, w)
+            .iter()
+            .filter_map(|x| x.panel)
+            .max()
+            .unwrap();
+        // Take away the regular stud nearest 6 m, add one at 7,1 m.
+        let gone = *before
+            .iter()
+            .min_by(|a, b| (*a - 6.0).abs().total_cmp(&(*b - 6.0).abs()))
+            .unwrap();
+        m.set_frame_edits(
+            w,
+            archisim_core::FrameEdits {
+                added: vec![7.1],
+                removed: vec![gone + 0.02],
+                cuts: vec![7.8],
+                rows: vec![1.0, 2.2],
+            },
+        )
+        .unwrap();
+        let after = studs(&m);
+        assert!(
+            after.iter().all(|s| (s - gone).abs() > 0.03),
+            "{gone} {after:?}"
+        );
+        assert!(after.iter().any(|s| (s - 7.1).abs() < 1e-9));
+        // A joint more: one panel more, with its end studs there.
+        let parts = wall_members(&m, w);
+        let panels = parts.iter().filter_map(|x| x.panel).max().unwrap();
+        assert_eq!(panels, panels_before + 1);
+        assert!(parts
+            .iter()
+            .any(|x| x.role == Role::BottomTrack && (x.along[1] - 7.8).abs() < 1e-9));
+        // Two rows of noggins of its own, at their heights.
+        let noggin_z: std::collections::BTreeSet<i64> = parts
+            .iter()
+            .filter(|x| x.role == Role::Noggin)
+            .map(|x| (x.start[2] * 100.0).round() as i64)
+            .collect();
+        let base = m.levels()[0].elevation;
+        for z in [1.0, 2.2] {
+            assert!(
+                noggin_z.contains(&(((base + z) * 100.0).round() as i64)),
+                "{noggin_z:?}"
+            );
+        }
+        // Empty modifiers go away; and they are kept with the project.
+        m.set_frame_edits(w, archisim_core::FrameEdits::default())
+            .unwrap();
+        assert!(m.frame_edits(w).is_none());
+        assert_eq!(studs(&m), before);
     }
 
     #[test]

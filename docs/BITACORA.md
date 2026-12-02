@@ -6,6 +6,17 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-02 (210) · v0.123: steel frame, fase 4 (primera parte: lo de cada muro)
+
+Rama `bloque/steelframe-4`. Formato versión 128 (`frame_edits`).
+
+- **Hecho**:
+  - `FrameEdits` por muro (`Model::frame_edits`, `set_frame_edits` —ordena, quita repetidos y lo que cae fuera del muro, y vacío lo borra—, `all_frame_edits`, `copy_frame_edits` con simetría): montantes añadidos, montantes del tipo quitados (el más cercano a menos de 5 cm), cortes de panel (no dentro de un hueco; lo que siga siendo más largo que `PANEL_MAX` se corta solo) y filas de travesaños a alturas propias. Se aplican en `wall_members`, así que valen para el 3D, el despiece, la lista de corte, el IFC y el predimensionado.
+  - Propiedades del muro → «Entramado de este muro» (`framing_ui::wall_frame_group`): cuatro listas de medidas separadas por «;», «Copiar a iguales», «… en simetría» y «Como el tipo»; con varios muros elegidos, a todos.
+  - Pruebas `a_wall_takes_its_own_modifiers`, `lists_read_with_decimal_commas` y la ida y vuelta del fichero.
+- **Pendiente**: al dividir, reflejar o copiar un muro, sus cambios no se mueven con él (se quedan en el original, y lo que cae fuera se ignora); modificadores de perfil, refuerzo y placa sueltos; cortar paneles en horizontal; extender, recortar y esquina de entramados; muro entre dos; tabla de edición de muchos elementos; escaleras de steel frame (fase 3); fases 5 y 6.
+- **Qué debe probar Antonio**: `cargo run -p archisim-cli -- entramado out/` y abre `out/entramado.archisim`. Elige un muro de fachada de la casa de acero; en Propiedades, «Entramado de este muro», escribe en Montantes añadidos `1,5; 3,2`, en Cortes de panel `4` y en Filas de refuerzo `0,9; 1,5`. Con «Entramado a la vista» en el 3D, mira los montantes nuevos, la junta de panel y las dos filas; en el despiece, que el muro tiene un panel más. Prueba «Copiar a iguales» y «Como el tipo».
+
 ## 2026-12-01 (209) · v0.122: steel frame, fase 3 (segunda parte: pilares, vigas y pórticos)
 
 Sobre la primera parte (PR #250). Rama `bloque/steelframe-3b`. Formato versión 127 (sin publicar: `LayoutOf::knees`; los tipos de pilar y viga ya pueden guardarse en `framings`).

@@ -592,8 +592,193 @@ fn layout_rows(ui: &mut Ui, id: u64, f: &Framing, next: &mut Framing) {
     );
 }
 
+/// Lengths written for a list row: in the unit in use, apart by «; ».
+fn list_text(v: &[f64]) -> String {
+    v.iter()
+        .map(|x| crate::units::fmt_len(*x))
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
+/// A list of lengths typed by the user: apart by «;» or spaces (a comma is
+/// the decimal sign). `None` if any of them does not read.
+fn read_list(text: &str) -> Option<Vec<f64>> {
+    text.split(|c: char| c == ';' || c.is_whitespace())
+        .filter(|s| !s.is_empty())
+        .map(crate::units::parse_length)
+        .collect()
+}
+
+impl super::ArchiSimApp {
+    /// «Entramado de este muro»: what a framed wall does differently from
+    /// its type (the modifiers of one element). With several walls
+    /// selected, what is typed goes to all of them.
+    pub(super) fn wall_frame_group(&mut self, ui: &mut Ui, id: archisim_core::WallId) {
+        let m = self.ed.model();
+        let Some(w) = m.wall(id) else {
+            return;
+        };
+        if m.type_framing(w.wall_type.0).is_none() {
+            return;
+        }
+        let walls: Vec<archisim_core::WallId> = {
+            let picked: Vec<archisim_core::WallId> = self
+                .ed
+                .selection
+                .iter()
+                .filter_map(|e| match e {
+                    crate::pick::Element::Wall(w) => Some(*w),
+                    _ => None,
+                })
+                .filter(|w| {
+                    m.wall(*w)
+                        .is_some_and(|w| m.type_framing(w.wall_type.0).is_some())
+                })
+                .collect();
+            if picked.contains(&id) {
+                picked
+            } else {
+                vec![id]
+            }
+        };
+        let now = m.frame_edits(id).cloned().unwrap_or_default();
+        let like = m.walls_like(id);
+        let mut next: Option<archisim_core::FrameEdits> = None;
+        let mut copy: Option<bool> = None;
+        let mut bad = false;
+        let title = if walls.len() > 1 {
+            format!("Entramado de estos {} muros", walls.len())
+        } else {
+            "Entramado de este muro".to_string()
+        };
+        props::group(ui, "wall-frame-edits", &title, |ui| {
+            let mut field = |ui: &mut Ui, name: &str, hint: &str, key: &str, value: &[f64]| {
+                let mut out = None;
+                props::row(ui, name, hint, |ui, w| {
+                    let mem = egui::Id::unique(("wall-frame-edit", key, id.0));
+                    let mut text: String = ui
+                        .data_mut(|d| d.get_temp::<String>(mem))
+                        .unwrap_or_else(|| list_text(value));
+                    let r = ui.add(
+                        egui::TextEdit::singleline(&mut text)
+                            .desired_width(w)
+                            .hint_text("—"),
+                    );
+                    if r.changed() {
+                        ui.data_mut(|d| d.insert_temp(mem, text.clone()));
+                    }
+                    if r.lost_focus() {
+                        ui.data_mut(|d| d.remove::<String>(mem));
+                        match read_list(&text) {
+                            Some(v) => out = Some(v),
+                            None => bad = true,
+                        }
+                    } else if !r.has_focus() {
+                        ui.data_mut(|d| d.remove::<String>(mem));
+                    }
+                });
+                out
+            };
+            let mut e = now.clone();
+            let mut changed = false;
+            if let Some(v) = field(ui, "Montantes añadidos", "Montantes de altura completa en estos puntos, medidos desde el inicio del muro (separados por «;»)", "added", &now.added) {
+                e.added = v;
+                changed = true;
+            }
+            if let Some(v) = field(
+                ui,
+                "Montantes quitados",
+                "Quita el montante del tipo más cercano a cada punto (a menos de 5 cm)",
+                "removed",
+                &now.removed,
+            ) {
+                e.removed = v;
+                changed = true;
+            }
+            if let Some(v) = field(ui, "Cortes de panel", "Juntas de panel en estos puntos; los paneles que sigan siendo más largos que el camión se cortan además solos", "cuts", &now.cuts) {
+                e.cuts = v;
+                changed = true;
+            }
+            if let Some(v) = field(ui, "Filas de refuerzo", "Filas de travesaños a estas alturas sobre la base del muro, además de las del tipo (para colgar muebles, por ejemplo)", "rows", &now.rows) {
+                e.rows = v;
+                changed = true;
+            }
+            if changed && e != now {
+                next = Some(e);
+            }
+            if !now.is_empty() {
+                props::row(ui, "", "", |ui, _| {
+                    if ui
+                        .add_enabled(
+                            !like.is_empty(),
+                            egui::Button::new(format!("Copiar a iguales ({})", like.len())),
+                        )
+                        .on_hover_text("A los muros del mismo tipo, largo y alto")
+                        .on_disabled_hover_text("No hay otro muro del mismo tipo, largo y alto")
+                        .clicked()
+                    {
+                        copy = Some(false);
+                    }
+                    if ui
+                        .add_enabled(!like.is_empty(), egui::Button::new("… en simetría"))
+                        .on_hover_text(
+                            "Lo mismo, reflejado: el inicio de este muro en el final del otro",
+                        )
+                        .clicked()
+                    {
+                        copy = Some(true);
+                    }
+                });
+                props::row(ui, "", "", |ui, _| {
+                    if ui
+                        .button("Como el tipo")
+                        .on_hover_text(
+                            "Quita los cambios de este muro: vuelve el entramado de su tipo",
+                        )
+                        .clicked()
+                    {
+                        next = Some(archisim_core::FrameEdits::default());
+                    }
+                });
+            }
+        });
+        if bad {
+            self.report(
+                Err("No se entiende alguna medida: sepáralas con «;» (la coma es la de los decimales).".into()),
+                "",
+            );
+        }
+        if let Some(e) = next {
+            let r = self.ed.transact("Entramado del muro", |m| {
+                for w in &walls {
+                    m.set_frame_edits(*w, e.clone())?;
+                }
+                Ok(())
+            });
+            self.report(
+                r,
+                "Entramado del muro cambiado: míralo en 3D con «Entramado a la vista».",
+            );
+        }
+        if let Some(reflected) = copy {
+            let r = self.ed.transact("Copiar el entramado del muro", |m| {
+                m.copy_frame_edits(id, &like, reflected).map(|_| ())
+            });
+            self.report(r, "Entramado copiado a los muros iguales.");
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn lists_read_with_decimal_commas() {
+        let v = super::read_list("0,6; 1,25m  2").unwrap();
+        assert_eq!(v.len(), 3);
+        assert!(super::read_list("abc").is_none());
+        assert_eq!(super::read_list("").unwrap().len(), 0);
+    }
+
     use super::*;
 
     #[test]

@@ -241,6 +241,9 @@ pub(crate) struct ProjectFile {
     /// 80).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub framings: Vec<FramingOf>,
+    /// The framing modifiers of single walls (version 128).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub frame_edits: Vec<FrameEditsOf>,
     /// One-way and waffle floors, by slab type (version 84).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub floor_systems: Vec<FloorSystemOf>,
@@ -4713,6 +4716,17 @@ impl ProjectFile {
                 .iter()
                 .map(|(id, f)| FramingOf::out(*id, f))
                 .collect(),
+            frame_edits: p
+                .frame_edits
+                .iter()
+                .map(|(id, e)| FrameEditsOf {
+                    wall: id.0,
+                    added: e.added.clone(),
+                    removed: e.removed.clone(),
+                    cuts: e.cuts.clone(),
+                    rows: e.rows.clone(),
+                })
+                .collect(),
             floor_systems: p
                 .floor_systems
                 .iter()
@@ -5340,6 +5354,21 @@ impl ProjectFile {
                 .into_iter()
                 .map(FramingOf::into_core)
                 .collect::<Result<_, _>>()?,
+            frame_edits: self
+                .frame_edits
+                .into_iter()
+                .map(|e| {
+                    (
+                        core::WallId(e.wall),
+                        core::FrameEdits {
+                            added: e.added,
+                            removed: e.removed,
+                            cuts: e.cuts,
+                            rows: e.rows,
+                        },
+                    )
+                })
+                .collect(),
             floor_systems: self
                 .floor_systems
                 .into_iter()
@@ -6622,6 +6651,20 @@ impl FloorSystemOf {
 }
 
 /// The framing of a wall type or slab type (version 80).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FrameEditsOf {
+    pub wall: u64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub added: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub removed: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cuts: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rows: Vec<f64>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct FramingOf {
