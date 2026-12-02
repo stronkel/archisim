@@ -28,13 +28,29 @@ impl ArchiSimApp {
         ui.horizontal(|ui| {
             ui.set_min_height(36.0);
             // The mark of the application.
-            let (r, _) = ui.allocate_exact_size(Vec2::new(26.0, 26.0), Sense::hover());
+            // It opens the start screen: the projects open, the recent
+            // ones, new ones.
+            let (r, logo) = ui.allocate_exact_size(Vec2::new(26.0, 26.0), Sense::click());
             super::logo::paint(ui.painter(), r);
-            ui.label(
-                egui::RichText::new("ArchiSim")
-                    .font(strong_font(14.0))
-                    .color(p.text),
+            let name = ui.add(
+                egui::Label::new(
+                    egui::RichText::new("ArchiSim")
+                        .font(strong_font(14.0))
+                        .color(p.text),
+                )
+                .sense(Sense::click()),
             );
+            let home = logo | name;
+            if home.hovered() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+            if home
+                .on_hover_text("Inicio: los proyectos abiertos, los últimos y uno nuevo")
+                .clicked()
+            {
+                self.start.open = true;
+                self.start.section = super::start_ui::StartSection::Home;
+            }
             ui.add_space(6.0);
             ui.scope(|ui| {
                 // Menus as plain words, as in any desktop program.

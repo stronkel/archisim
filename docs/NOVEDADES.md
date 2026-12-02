@@ -8,6 +8,12 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+## 0.129.0
+
+- **Abrir un proyecto reciente desde Inicio con otro abierto ya no lo deja en blanco**: los dos proyectos compartían la numeración interna de sus cambios y el dibujo de la planta podía tomar el modelo del otro. Ahora cada proyecto abierto tiene la suya.
+- **El logo de ArchiSim (o su nombre) abre la pantalla de Inicio** sin cerrar nada.
+- **Inicio enseña los proyectos abiertos** («Abiertos», el de la ventana marcado): un clic vuelve a cada uno. Abrir un reciente que ya está abierto lo enseña, no lo abre dos veces. Abajo, «Volver al proyecto (Esc)».
+
 ## 0.128.0
 
 - **Piezas sueltas del entramado en el alzado**: en las propiedades del muro, «Mover en el alzado…» abre el muro visto desde fuera con su entramado y sus huecos en gris y cada pieza suelta como una línea. Se mueven, estiran, copian y dibujan con las órdenes de dibujo de siempre; Aceptar las guarda en un solo paso de Deshacer. Cada línea conserva su clase (montante, canal, fleje o placa); las nuevas son montantes.
