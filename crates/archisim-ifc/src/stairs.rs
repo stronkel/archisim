@@ -80,6 +80,7 @@ impl Exporter<'_> {
                         }
                         K::Spine => ("spine".to_string(), "zanca central".to_string()),
                         K::Newel => ("newel".to_string(), "mástil".to_string()),
+                        K::Frame => ("frame".to_string(), "soportes de peldaño".to_string()),
                     };
                     let guid = derived_guid(&stair.guid, &key);
                     let shape = self.triangulated_shape(&part.triangles, storey_z);
@@ -351,6 +352,7 @@ impl Exporter<'_> {
                         StairStructure::Spine => "spine",
                         StairStructure::Cantilever => "cantilever",
                         StairStructure::Newel => "newel",
+                        StairStructure::LightFrame => "light_frame",
                     }
                     .to_string(),
                 ),

@@ -1024,6 +1024,74 @@ impl Model {
         Ok(n)
     }
 
+    /// A wall from one wall to another, square to the first, through
+    /// `at` (or through the middle of where they face each other): the
+    /// «muro entre dos» of the framers. Both walls straight, on the same
+    /// level and facing each other; the new one is of `wall_type` (the
+    /// first's if `None`), as high as the first, its ends on their middle
+    /// lines so it meets them in a T.
+    pub fn wall_between(
+        &mut self,
+        a: crate::WallId,
+        b: crate::WallId,
+        at: Option<crate::Point2>,
+        wall_type: Option<WallTypeId>,
+    ) -> Result<crate::WallId, ModelError> {
+        let (wa, wb) = match (self.wall(a), self.wall(b)) {
+            (Some(x), Some(y)) => (x.clone(), y.clone()),
+            (None, _) => return Err(ModelError::UnknownElement(a.0)),
+            (_, None) => return Err(ModelError::UnknownElement(b.0)),
+        };
+        let bad = |why: &str| ModelError::InvalidParameter(format!("wall between: {why}"));
+        if wa.is_curved() || wb.is_curved() || wa.level != wb.level {
+            return Err(bad("two straight walls on the same level"));
+        }
+        let middle = |w: &crate::Wall| -> Option<(crate::Point2, crate::Point2)> {
+            let t = self.wall_type(w.wall_type)?.thickness();
+            let (ext, int) = w.face_offsets(t);
+            let n = (w.end - w.start).normalized()?.perp_left() * ((ext + int) / 2.0);
+            Some((w.start + n, w.end + n))
+        };
+        let ((a0, a1), (b0, b1)) = match (middle(&wa), middle(&wb)) {
+            (Some(x), Some(y)) => (x, y),
+            _ => return Err(bad("walls without a type")),
+        };
+        let u = (a1 - a0).normalized().ok_or(bad("a wall without length"))?;
+        let n = u.perp_left();
+        let v = (b1 - b0).normalized().ok_or(bad("a wall without length"))?;
+        if u.cross(v).abs() > 0.02 {
+            return Err(bad("the walls are not parallel"));
+        }
+        // Where they face each other, along the first.
+        let la = (a1 - a0).length();
+        let (p, q) = ((b0 - a0).dot(u), (b1 - a0).dot(u));
+        let (lo, hi) = (p.min(q).max(0.0), p.max(q).min(la));
+        if hi - lo < 0.05 {
+            return Err(bad("the walls do not face each other"));
+        }
+        let s = match at {
+            Some(pt) => (pt - a0).dot(u).clamp(lo, hi),
+            None => (lo + hi) / 2.0,
+        };
+        let start = a0 + u * s;
+        let gap = (b0 - a0).dot(n);
+        if gap.abs() < 0.05 {
+            return Err(bad("the walls are in line"));
+        }
+        let end = start + n * gap;
+        self.add_wall(crate::NewWall {
+            wall_type: wall_type.unwrap_or(wa.wall_type),
+            level: wa.level,
+            start,
+            end,
+            bulge: 0.0,
+            reference: crate::ReferenceLine::Center,
+            height: wa.height,
+            base_offset: wa.base_offset,
+            top: wa.top,
+        })
+    }
+
     pub fn type_framing(&self, id: u64) -> Option<&Framing> {
         self.framings.get(&id).filter(|_| self.framable(id))
     }
@@ -1294,6 +1362,110 @@ mod tests {
         assert_eq!(list[1].1.lip, 0.0);
         assert_eq!(list[2].0, FrameMaterial::Timber);
         assert!((list[2].1.depth - 0.145).abs() < 1e-9 && (list[2].1.width - 0.045).abs() < 1e-9);
+    }
+
+    #[test]
+    fn own_framing_stays_in_place_when_the_wall_is_stretched() {
+        let mut m = Model::new("T");
+        let level = m.add_level("Planta baja", 0.0);
+        let mat = m.add_material("Lana", "insulation", [180, 180, 180], CutPattern::Solid);
+        let wt = m
+            .add_wall_type(
+                "Muro",
+                WallFunction::Exterior,
+                vec![Layer {
+                    material: mat,
+                    thickness: 0.15,
+                    function: LayerFunction::Structure,
+                }],
+            )
+            .unwrap();
+        let w = m
+            .add_wall(NewWall {
+                wall_type: wt,
+                level,
+                start: Point2::new(0.0, 0.0),
+                end: Point2::new(6.0, 0.0),
+                bulge: 0.0,
+                reference: ReferenceLine::Center,
+                height: 2.7,
+                base_offset: 0.0,
+                top: WallTop::Unconnected,
+            })
+            .unwrap();
+        let edits = FrameEdits {
+            added: vec![1.0, 5.0],
+            pieces: vec![LoosePiece {
+                kind: LooseKind::Plate,
+                from: (4.5, 1.0),
+                to: (5.5, 1.0),
+            }],
+            ..Default::default()
+        };
+        m.set_frame_edits(w, edits).unwrap();
+        // Longer at the start: everything stays where it was in the plan.
+        m.stretch_wall(w, Point2::new(-1.0, 0.0), Point2::new(6.0, 0.0))
+            .unwrap();
+        let e = m.frame_edits(w).unwrap();
+        assert_eq!(e.added, vec![2.0, 6.0]);
+        assert!((e.pieces[0].from.0 - 5.5).abs() < 1e-9);
+        // Shorter at the end: what falls off goes.
+        m.stretch_wall(w, Point2::new(-1.0, 0.0), Point2::new(4.0, 0.0))
+            .unwrap();
+        let e = m.frame_edits(w).unwrap();
+        assert_eq!(e.added, vec![2.0]);
+        assert!(e.pieces.is_empty());
+    }
+
+    #[test]
+    fn a_wall_goes_between_two() {
+        let mut m = Model::new("T");
+        let level = m.add_level("Planta baja", 0.0);
+        let mat = m.add_material("Lana", "insulation", [180, 180, 180], CutPattern::Solid);
+        let wt = m
+            .add_wall_type(
+                "Muro",
+                WallFunction::Exterior,
+                vec![Layer {
+                    material: mat,
+                    thickness: 0.15,
+                    function: LayerFunction::Structure,
+                }],
+            )
+            .unwrap();
+        let wall = |m: &mut Model, a: Point2, b: Point2| {
+            m.add_wall(NewWall {
+                wall_type: wt,
+                level,
+                start: a,
+                end: b,
+                bulge: 0.0,
+                reference: ReferenceLine::ExteriorFace,
+                height: 2.7,
+                base_offset: 0.0,
+                top: WallTop::Unconnected,
+            })
+            .unwrap()
+        };
+        let a = wall(&mut m, Point2::new(0.0, 0.0), Point2::new(6.0, 0.0));
+        let b = wall(&mut m, Point2::new(8.0, 4.0), Point2::new(2.0, 4.0));
+        // In the middle of where they face each other, between their
+        // middle lines (each one's body lies to the right of its line).
+        let c = m.wall_between(a, b, None, None).unwrap();
+        let w = m.wall(c).unwrap();
+        assert!(
+            (w.start.x - 4.0).abs() < 1e-9 && (w.start.y + 0.075).abs() < 1e-9,
+            "{w:?}"
+        );
+        assert!((w.end.y - 4.075).abs() < 1e-9, "{w:?}");
+        // Through a point, kept to where they face.
+        let d = m
+            .wall_between(a, b, Some(Point2::new(0.5, 2.0)), None)
+            .unwrap();
+        assert!((m.wall(d).unwrap().start.x - 2.0).abs() < 1e-9);
+        // Not parallel: no.
+        let e = wall(&mut m, Point2::new(7.0, 0.0), Point2::new(7.0, 3.0));
+        assert!(m.wall_between(a, e, None, None).is_err());
     }
 
     #[test]

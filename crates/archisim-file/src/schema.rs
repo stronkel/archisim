@@ -894,6 +894,7 @@ pub(crate) enum StairStructure {
     Spine,
     Cantilever,
     Newel,
+    LightFrame,
 }
 
 /// The form and build of a stair (version 33).
@@ -939,6 +940,7 @@ impl StairDesign {
                 core::StairStructure::Slab => StairStructure::Slab,
                 core::StairStructure::Stringers => StairStructure::Stringers,
                 core::StairStructure::Spine => StairStructure::Spine,
+                core::StairStructure::LightFrame => StairStructure::LightFrame,
                 core::StairStructure::Cantilever => StairStructure::Cantilever,
                 core::StairStructure::Newel => StairStructure::Newel,
             },
@@ -967,6 +969,7 @@ impl StairDesign {
                 StairStructure::Slab => core::StairStructure::Slab,
                 StairStructure::Stringers => core::StairStructure::Stringers,
                 StairStructure::Spine => core::StairStructure::Spine,
+                StairStructure::LightFrame => core::StairStructure::LightFrame,
                 StairStructure::Cantilever => core::StairStructure::Cantilever,
                 StairStructure::Newel => core::StairStructure::Newel,
             },
