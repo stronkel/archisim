@@ -31,6 +31,15 @@ pub struct Parked {
     pub view: View,
 }
 
+/// A project open, as the start screen lists it.
+pub struct OpenProject {
+    pub name: String,
+    pub path: Option<std::path::PathBuf>,
+    pub modified: bool,
+    /// The one in the window.
+    pub here: bool,
+}
+
 /// The element ids a copy to another project can take.
 pub fn raw_id(e: &Element) -> Option<u64> {
     Some(match *e {
@@ -125,6 +134,32 @@ impl ArchiSimApp {
         }
         self.next_serial += 1;
         self.project_serial = self.next_serial;
+    }
+
+    /// The projects open, in the order of their tabs: the name, the file
+    /// and whether it has changes, with the one shown among them. Nothing
+    /// when only an empty project is in the window.
+    pub(super) fn open_projects(&self) -> Vec<OpenProject> {
+        let one = |ed: &Editor, here: bool| OpenProject {
+            name: ed.model().project_name.clone(),
+            path: ed.path.clone().or_else(|| ed.imported_from.clone()),
+            modified: ed.is_modified(),
+            here,
+        };
+        if self.projects.len() <= 1 {
+            return if self.project_worth_keeping() {
+                vec![one(&self.ed, true)]
+            } else {
+                Vec::new()
+            };
+        }
+        self.projects
+            .iter()
+            .map(|slot| match slot {
+                Some(q) => one(&q.ed, false),
+                None => one(&self.ed, true),
+            })
+            .collect()
     }
 
     /// Where the project shown is among the open ones.

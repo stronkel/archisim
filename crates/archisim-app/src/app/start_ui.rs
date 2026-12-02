@@ -233,12 +233,27 @@ enum Choice {
     Recent(PathBuf),
     Forget(String),
     Missions,
+    /// One of the projects open (its tab).
+    Project(usize),
     Close,
 }
 
 impl ArchiSimApp {
     /// Opens a file of the recent list, by its kind.
     pub(super) fn open_recent(&mut self, path: &Path) {
+        // Already open: it is shown, not opened twice.
+        let same = |q: &Path| {
+            q == path || matches!((q.canonicalize(), path.canonicalize()), (Ok(a), Ok(b)) if a == b)
+        };
+        if let Some(i) = self
+            .open_projects()
+            .iter()
+            .position(|o| o.path.as_deref().is_some_and(same))
+        {
+            self.start.open = false;
+            self.switch_project(i);
+            return;
+        }
         if !path.exists() {
             self.complain(format!("No se encuentra {}.", path.display()));
             return;
@@ -366,6 +381,10 @@ impl ArchiSimApp {
             }
             Some(Choice::Updates) => self.check_for_updates(false),
             Some(Choice::UpdateWindow) => self.update.open = true,
+            Some(Choice::Project(i)) => {
+                self.start.open = false;
+                self.switch_project(i);
+            }
             Some(Choice::Close) => self.start.open = false,
             None => {}
         }
@@ -425,7 +444,12 @@ impl ArchiSimApp {
             .filter(|r| crate::updates::is_newer(&r.version, crate::updates::CURRENT))
             .map(|r| r.version.clone());
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
-            if ui.link("Seguir sin abrir nada (Esc)").clicked() {
+            let back = if self.open_projects().is_empty() {
+                "Seguir sin abrir nada (Esc)"
+            } else {
+                "Volver al proyecto (Esc)"
+            };
+            if ui.link(back).clicked() {
                 *choice = Some(Choice::Close);
             }
             ui.add_space(10.0);
@@ -499,10 +523,86 @@ impl ArchiSimApp {
             }
         });
         ui.add_space(26.0);
+        if let Some(c) = self.start_open_projects(ui, p) {
+            *choice = Some(c);
+        }
         let size = Vec2::new(ui.available_width(), 10_000.0);
         if let Some(c) = self.start_recent(ui, p, size) {
             *choice = Some(c);
         }
+    }
+
+    /// The projects open now, to go back to one of them.
+    fn start_open_projects(&self, ui: &mut egui::Ui, p: &Palette) -> Option<Choice> {
+        let open = self.open_projects();
+        if open.is_empty() {
+            return None;
+        }
+        ui.label(
+            egui::RichText::new("Abiertos")
+                .font(strong_font(13.0))
+                .color(p.text),
+        );
+        ui.add_space(6.0);
+        let mut chosen = None;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(10.0, 10.0);
+            for (i, o) in open.iter().enumerate() {
+                let (r, resp) = ui.allocate_exact_size(Vec2::new(240.0, 54.0), Sense::click());
+                let fill = if resp.hovered() {
+                    p.accent_soft
+                } else {
+                    p.panel
+                };
+                ui.painter().rect_filled(r, CornerRadius::same(10), fill);
+                ui.painter().rect_stroke(
+                    r,
+                    CornerRadius::same(10),
+                    Stroke::new(1.0, if o.here { p.accent } else { p.line }),
+                    egui::StrokeKind::Inside,
+                );
+                let name = format!("{}{}", if o.modified { "● " } else { "" }, o.name);
+                let clip = r.shrink(8.0);
+                ui.painter().with_clip_rect(clip).text(
+                    r.left_top() + Vec2::new(12.0, 10.0),
+                    Align2::LEFT_TOP,
+                    name,
+                    strong_font(13.0),
+                    p.text,
+                );
+                let below = match (&o.path, o.here) {
+                    (_, true) => "En la ventana".to_string(),
+                    (Some(path), false) => path
+                        .file_name()
+                        .map(|f| f.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
+                    (None, false) => "Sin guardar".to_string(),
+                };
+                ui.painter().with_clip_rect(clip).text(
+                    r.left_bottom() + Vec2::new(12.0, -10.0),
+                    Align2::LEFT_BOTTOM,
+                    below,
+                    egui::FontId::proportional(11.5),
+                    p.muted,
+                );
+                if resp
+                    .on_hover_text(
+                        o.path
+                            .as_ref()
+                            .map_or(String::new(), |q| q.display().to_string()),
+                    )
+                    .clicked()
+                {
+                    chosen = Some(if o.here {
+                        Choice::Close
+                    } else {
+                        Choice::Project(i)
+                    });
+                }
+            }
+        });
+        ui.add_space(22.0);
+        chosen
     }
 
     /// Templates: ArchiSim's, those of the library's «Plantillas» folder

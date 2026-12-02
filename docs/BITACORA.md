@@ -6,6 +6,14 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-02 (216) · v0.129: Inicio con los proyectos abiertos y planta en blanco al abrir un reciente
+
+Rama `bloque/inicio-proyectos`, sobre `main` (con #256 y #257 ya unidos). Sin cambios de formato.
+
+- **Hecho**: la causa de la planta en blanco: cada `Editor` empezaba en la revisión 0, así que al abrir un reciente con otro proyecto abierto, lo guardado por revisión (`shared_model`, que reciben los hilos que dibujan la planta, las secciones y las tablas) era el del otro. Ahora cada editor tiene su bloque de revisiones (`first_revision`, `<< 32`). El logo y el nombre de la barra superior abren Inicio; Inicio enseña «Abiertos» (`ArchiSimApp::open_projects`, `OpenProject`, `start_open_projects`, `Choice::Project`), `open_recent` cambia al proyecto si ya está abierto, y el enlace de abajo dice «Volver al proyecto (Esc)». Pruebas `a_recent_project_opened_from_the_start_screen_is_drawn` (falla sin el arreglo) y `an_empty_new_project_is_not_listed_as_open`. Probado en la app real con la demo y el edificio de Florence Street.
+- **Pendiente**: el formato de la Pinnacle.
+- **Qué debe probar Antonio**: abre un proyecto, pulsa el logo, abre otro de los recientes: debe verse entero. Vuelve a pulsar el logo: en «Abiertos» están los dos; un clic en cada uno cambia de proyecto.
+
 ## 2026-12-02 (215) · v0.128: piezas sueltas del entramado en el alzado
 
 Rama `bloque/steelframe-8`, sobre la 0.127 (PR #256). Sin cambios de formato.

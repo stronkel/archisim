@@ -14606,3 +14606,80 @@ fn loose_frame_pieces_move_on_the_elevation() {
     assert_eq!(e.pieces.len(), 1);
     assert!((e.pieces[0].from.0 - 2.0).abs() < 1e-9);
 }
+
+#[test]
+fn a_recent_project_opened_from_the_start_screen_is_drawn() {
+    let dir = std::env::temp_dir().join(format!("archisim-recent-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    // One project by the origin, another far from it.
+    let mut first = Harness::new(Editor::new_project());
+    draw_outline(&mut first);
+    let near = dir.join("cerca.archisim");
+    first.app.ed.save(Some(&near)).unwrap();
+    let mut ed = Editor::new_project();
+    let level = ed.level;
+    let wall_type = ed.model().wall_types().next().unwrap().id;
+    ed.transact("Muro", |m| {
+        m.add_wall(archisim_core::NewWall {
+            wall_type,
+            level,
+            start: Point2::new(200.0, 300.0),
+            end: Point2::new(212.0, 300.0),
+            reference: archisim_core::ReferenceLine::Center,
+            height: 2.7,
+            base_offset: 0.0,
+            bulge: 0.0,
+            top: archisim_core::WallTop::Unconnected,
+        })
+    })
+    .unwrap();
+    let far = dir.join("lejos.archisim");
+    ed.save(Some(&far)).unwrap();
+    // The first open, then the start screen, and the second from there.
+    let mut h = Harness::new(Editor::open(&near).unwrap());
+    for _ in 0..3 {
+        h.frame();
+    }
+    // What the threads that draw are given (the model by revision).
+    let before = h.app.shared_model();
+    assert_eq!(before.walls().count(), 4);
+    h.app.start.open = true;
+    h.frame();
+    h.app.open_recent(&far);
+    for _ in 0..3 {
+        h.frame();
+    }
+    assert!(!h.app.start.open);
+    // Not the other project's drawing: they never share a revision.
+    assert_eq!(
+        h.app.shared_model().walls().count(),
+        1,
+        "the project opened"
+    );
+    let c = h.app.view.center;
+    assert!(
+        (c.x - 206.0).abs() < 5.0 && (c.y - 300.0).abs() < 5.0,
+        "the view is on the project opened: {:?}",
+        h.app.view
+    );
+    // Both are open, and the start screen lists them.
+    let open = h.app.open_projects();
+    assert_eq!(open.len(), 2);
+    assert!(open[1].here);
+    // Opening one that is open shows it, not a second copy.
+    h.app.start.open = true;
+    h.app.open_recent(&near);
+    h.frame();
+    assert!(!h.app.start.open);
+    assert_eq!(h.app.open_projects().len(), 2);
+    assert_eq!(h.app.ed.model().walls().count(), 4);
+    assert_eq!(h.app.shared_model().walls().count(), 4);
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn an_empty_new_project_is_not_listed_as_open() {
+    let mut h = Harness::new(Editor::new_project());
+    h.frame();
+    assert!(h.app.open_projects().is_empty());
+}

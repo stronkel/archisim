@@ -153,6 +153,13 @@ pub struct Editor {
 /// Result of an edit: `Err` carries a Spanish explanation.
 pub type EditResult<T = ()> = Result<T, String>;
 
+/// The first revision of a project opened or made now: its own block of
+/// numbers, apart from every other project's in this program.
+fn first_revision() -> u64 {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed) << 32
+}
+
 impl Editor {
     /// A new project from the starter library.
     pub fn new_project() -> Self {
@@ -172,7 +179,7 @@ impl Editor {
             doc: Document::new(model),
             path,
             imported_from: None,
-            revision: 0,
+            revision: first_revision(),
             geo: Default::default(),
             flat: Default::default(),
             hidden: BTreeSet::new(),
@@ -246,6 +253,10 @@ impl Editor {
         self.doc.model()
     }
 
+    /// Its revision: it changes with every change of the model, and no two
+    /// projects open in this program share one, so whatever is kept by
+    /// revision (pictures, the model shared with the threads that draw,
+    /// tables) is never taken for another project's.
     pub fn revision(&self) -> u64 {
         self.revision
     }
