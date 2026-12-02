@@ -612,8 +612,9 @@ impl JoistKind {
 
 /// What a single wall's frame does differently from its type's (the
 /// «modifiers» of one element): studs added or taken away, the panels cut
-/// where the studio says, and rows of blocking at heights of its own. All
-/// along the wall from its start, in metres; heights over its base.
+/// where the studio says, rows of blocking at heights of its own, panels
+/// cut across at some heights and loose pieces. All along the wall from
+/// its start, in metres; heights over its base.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct FrameEdits {
     /// Full-height studs added at these points.
@@ -625,6 +626,66 @@ pub struct FrameEdits {
     pub cuts: Vec<f64>,
     /// Rows of noggins at these heights, besides the type's.
     pub rows: Vec<f64>,
+    /// The panels cut across at these heights: the studs broken, with a
+    /// top track under and a bottom track over (tall walls, panels that go
+    /// up in two).
+    pub splits: Vec<f64>,
+    /// Pieces put by hand on the wall, in its elevation.
+    pub pieces: Vec<LoosePiece>,
+}
+
+/// What a piece put by hand on a framed wall is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LooseKind {
+    /// A profile like the studs (a reinforcement, a post, a diagonal).
+    Stud,
+    /// A profile like the tracks (a blocking line, a plate of a niche).
+    Track,
+    /// A flat strap of 50 mm on the outer face.
+    Strap,
+    /// A plate of 200 mm on the outer face (to fix a heavy thing to).
+    Plate,
+}
+
+impl LooseKind {
+    pub const ALL: [LooseKind; 4] = [
+        LooseKind::Stud,
+        LooseKind::Track,
+        LooseKind::Strap,
+        LooseKind::Plate,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            LooseKind::Stud => "Perfil (montante)",
+            LooseKind::Track => "Perfil (canal)",
+            LooseKind::Strap => "Fleje",
+            LooseKind::Plate => "Placa",
+        }
+    }
+
+    pub fn code(self) -> &'static str {
+        match self {
+            LooseKind::Stud => "stud",
+            LooseKind::Track => "track",
+            LooseKind::Strap => "strap",
+            LooseKind::Plate => "plate",
+        }
+    }
+
+    pub fn from_code(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|k| k.code() == s)
+    }
+}
+
+/// A piece put by hand on a framed wall: from one point to another of its
+/// elevation, each as (along the wall from its start, height over its
+/// base).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LoosePiece {
+    pub kind: LooseKind,
+    pub from: (f64, f64),
+    pub to: (f64, f64),
 }
 
 impl FrameEdits {
@@ -633,6 +694,57 @@ impl FrameEdits {
             && self.removed.is_empty()
             && self.cuts.is_empty()
             && self.rows.is_empty()
+            && self.splits.is_empty()
+            && self.pieces.is_empty()
+    }
+
+    /// The same modifiers on a wall `length` long that has been scaled by
+    /// `factor` along its length (its height stays) and, if `mirrored`,
+    /// turned end for end.
+    pub fn transformed(&self, length: f64, factor: f64, mirrored: bool) -> FrameEdits {
+        let along = |x: f64| {
+            let x = if mirrored { length - x } else { x };
+            x * factor
+        };
+        let mut e = self.clone();
+        for v in [&mut e.added, &mut e.removed, &mut e.cuts] {
+            for x in v.iter_mut() {
+                *x = along(*x);
+            }
+        }
+        for p in &mut e.pieces {
+            p.from = (along(p.from.0), p.from.1);
+            p.to = (along(p.to.0), p.to.1);
+        }
+        e
+    }
+
+    /// The modifiers of the part of the wall from `from` to `to` (along
+    /// it), measured from `from`: what falls outside is left out.
+    pub fn part(&self, from: f64, to: f64) -> FrameEdits {
+        let keep = |v: &[f64]| -> Vec<f64> {
+            v.iter()
+                .filter(|x| **x > from && **x < to)
+                .map(|x| x - from)
+                .collect()
+        };
+        FrameEdits {
+            added: keep(&self.added),
+            removed: keep(&self.removed),
+            cuts: keep(&self.cuts),
+            rows: self.rows.clone(),
+            splits: self.splits.clone(),
+            pieces: self
+                .pieces
+                .iter()
+                .filter(|p| p.from.0.min(p.to.0) >= from && p.from.0.max(p.to.0) <= to)
+                .map(|p| LoosePiece {
+                    from: (p.from.0 - from, p.from.1),
+                    to: (p.to.0 - from, p.to.1),
+                    ..*p
+                })
+                .collect(),
+        }
     }
 }
 
@@ -866,6 +978,19 @@ impl Model {
         tidy(&mut e.removed, length);
         tidy(&mut e.cuts, length);
         tidy(&mut e.rows, w.height);
+        tidy(&mut e.splits, w.height);
+        let height = w.height;
+        e.pieces.retain(|p| {
+            let ok = |q: (f64, f64)| {
+                q.0.is_finite()
+                    && q.1.is_finite()
+                    && q.0 >= -0.01
+                    && q.0 <= length + 0.01
+                    && q.1 >= -0.01
+                    && q.1 <= height + 0.01
+            };
+            ok(p.from) && ok(p.to) && (p.from.0 - p.to.0).hypot(p.from.1 - p.to.1) > 0.02
+        });
         if e.is_empty() {
             self.frame_edits.remove(&wall.0);
         } else {
@@ -888,14 +1013,11 @@ impl Model {
             let Some(length) = self.wall(w).map(|w| w.length()) else {
                 continue;
             };
-            let mut c = e.clone();
-            if reflected {
-                for v in [&mut c.added, &mut c.removed, &mut c.cuts] {
-                    for x in v.iter_mut() {
-                        *x = length - *x;
-                    }
-                }
-            }
+            let c = if reflected {
+                e.transformed(length, 1.0, true)
+            } else {
+                e.clone()
+            };
             self.set_frame_edits(w, c)?;
             n += 1;
         }

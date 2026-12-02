@@ -488,6 +488,17 @@ impl Model {
                 o.along -= t;
             }
         }
+        // The framing modifiers, each to its part.
+        if let Some(e) = self.frame_edits.get(&id.0).cloned() {
+            self.frame_edits.remove(&id.0);
+            let (a, b) = (e.part(0.0, t), e.part(t, len));
+            if !a.is_empty() {
+                self.frame_edits.insert(id.0, a);
+            }
+            if !b.is_empty() {
+                self.frame_edits.insert(new_id.0, b);
+            }
+        }
         // Paint: the faces as they were; the zones cut at `t`.
         for side in [FaceSide::Exterior, FaceSide::Interior] {
             if let Some(m) = self.face_paint(id.0, FaceRef::Wall(side)) {

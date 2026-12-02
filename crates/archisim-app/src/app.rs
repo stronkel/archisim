@@ -530,6 +530,8 @@ pub struct ArchiSimApp {
     pub replace: replace_ui::ReplaceState,
     /// The panel «Manzanas» (N7).
     pub blocks: blocks_ui::BlocksState,
+    /// The table of the framed walls is open.
+    pub frame_table: bool,
     /// The panel «Encajar el entorno».
     pub context_fit: context_fit_ui::ContextFitState,
     /// The map view (N8).
@@ -1052,6 +1054,7 @@ impl ArchiSimApp {
             road_grade_pick: None,
             replace: Default::default(),
             blocks: Default::default(),
+            frame_table: false,
             context_fit: Default::default(),
             map: Default::default(),
             surface_draw: None,
@@ -3179,6 +3182,7 @@ impl ArchiSimApp {
         self.library_dialog(ctx);
         self.replace_dialog(ctx);
         self.blocks_dialog(ctx);
+        self.frame_table_dialog(ctx);
         self.context_fit_dialog(ctx);
         self.map_dialog(ctx);
         self.mesh_import_dialog(ctx);

@@ -220,6 +220,23 @@ fn house(
     // In steel, a light portal over the front: two framed box columns and
     // a lattice beam with knee braces.
     if material == FrameMaterial::Steel {
+        // The first wall with modifiers of its own: a stud more, a row of
+        // blocking for the kitchen units and a plate for a heavy thing.
+        if let Some((_, w)) = walls.first() {
+            m.set_frame_edits(
+                *w,
+                archisim_core::FrameEdits {
+                    added: vec![1.5],
+                    rows: vec![0.9],
+                    pieces: vec![archisim_core::LoosePiece {
+                        kind: archisim_core::LooseKind::Plate,
+                        from: (5.6, 1.4),
+                        to: (6.4, 1.4),
+                    }],
+                    ..Default::default()
+                },
+            )?;
+        }
         let steel = archisim_core::Profile::Rectangle {
             width: 0.1,
             depth: 0.1,

@@ -4,6 +4,10 @@ Lo que cambia en cada versión, en pocas líneas. ArchiSim enseña la parte de s
 
 Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): es la que busca la publicación.
 
+## 0.124.0
+
+- **Steel frame, lo de cada muro (segunda parte)**: los paneles de un muro se pueden cortar en horizontal (muros altos, paneles que suben en dos); se ponen a mano perfiles, canales, flejes y placas sobre el alzado del muro; una tabla junta todos los muros con entramado para cambiar muchos de una vez; y lo de cada muro le sigue al dividirlo, copiarlo o reflejarlo.
+
 ## 0.123.0
 
 - **Steel frame, lo de cada muro** (cuarta fase, primera parte): en las propiedades de un muro con entramado, el grupo «Entramado de este muro» añade montantes donde se diga, quita los del tipo que estorben, corta los paneles por donde quiere el taller y añade filas de refuerzo a la altura que se necesite (para colgar los muebles de cocina, por ejemplo). Se copia a los muros iguales, también en simetría, y con varios muros elegidos se cambian todos a la vez.
