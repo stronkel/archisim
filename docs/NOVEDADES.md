@@ -5,6 +5,12 @@ Lo que cambia en cada versión, en pocas líneas. ArchiSim enseña la parte de s
 Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): es la que busca la publicación.
 
 
+
+## 0.126.0
+
+- **Planos de taller del entramado** (Archivo → Exportar → «Planos de taller del entramado…»): una hoja A3 por panel de muro con su alzado desde fuera y cada pieza numerada, la planta de canales y montantes, las cotas de los montantes, la tabla de piezas con perfil, largo y operaciones, y una vista 3D del panel.
+- **Montaje por planta**: una hoja por planta con dónde va cada panel y en qué orden se levantan, con su peso.
+- **Lista de compra** del entramado: barras de cada perfil, flejes, madera, tableros y fijaciones, con el precio y el importe de las partidas del presupuesto; también en CSV.
 ## 0.125.0
 
 - **Fichero para la perfiladora del steel frame**: Archivo → Exportar → «Fichero de la perfiladora…» escribe, panel a panel, cada perfil de los muros de acero con su largo y sus operaciones: tornillos donde se cruzan, cortes de pestaña, muescas en los travesaños, embutidos (C en canal C), pasatubos a alturas fijas y taladros de anclaje en los canales de abajo.

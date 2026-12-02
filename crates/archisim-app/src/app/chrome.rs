@@ -299,6 +299,13 @@ impl ArchiSimApp {
                     self.export_machine_files();
                 }
                 if ui
+                    .add(shortcut_button("Planos de taller del entramado…", "PDF"))
+                    .on_hover_text("Una hoja por panel de muro (alzado con las piezas numeradas, planta, cotas, tabla de piezas y vista 3D), una de montaje por planta y la lista de compra con los precios del presupuesto")
+                    .clicked()
+                {
+                    self.export_frame_shop();
+                }
+                if ui
                     .add(shortcut_button("Anejo de cálculo de la estructura…", "PDF"))
                     .clicked()
                 {

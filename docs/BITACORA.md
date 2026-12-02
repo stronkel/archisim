@@ -6,6 +6,17 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-02 (213) · v0.126: steel frame, fase 6 (planos de taller)
+
+Rama `bloque/steelframe-6`, sobre la fase 5 (PR #254). Sin cambios de formato.
+
+- **Hecho**:
+  - `archisim-plan::frame_shop`: hoja por panel (alzado a 1:20, 1:25, 1:50 o 1:100 según quepa, piezas numeradas, cotas de montantes, planta, tabla de piezas con operaciones del formato abierto y vista 3D por caras ordenadas de lejos a cerca), hojas de montaje por planta (paneles sobre los muros, marca, orden del más cercano a la esquina abajo-izquierda y luego el más próximo, peso) y lista de compra (barras, flejes como acero aunque el entramado sea de madera, tableros y fijaciones; precio de `entramado:<perfil>` y `tablero:<nombre>` del presupuesto).
+  - App: Archivo → Exportar → «Planos de taller del entramado…» (PDF y CSV al lado). CLI: `archisim taller-entramado <proyecto> [carpeta]` (SVG por hoja, PDF y CSV).
+  - Prueba `a_framed_house_has_its_shop_drawings_and_purchase_list`.
+- **Pendiente**: escaleras de steel frame; «muro entre dos», arrastrar las piezas sueltas en el alzado, repartir los cambios al estirar el muro. Las fijaciones no tienen precio (no son partida del presupuesto).
+- **Qué debe probar Antonio**: `cargo run -p archisim-cli -- entramado out/` y `cargo run -p archisim-cli -- taller-entramado out/entramado.archisim out/taller`. Abre `out/taller/entramado-taller-entramado.pdf`: primero el montaje de cada planta, luego una hoja por panel (mira que los números de la tabla casan con los del alzado y que las cotas suman el largo), y al final la lista de compra. Pon precio a un perfil en Mediciones de la app y vuelve a exportar: debe salir su importe.
+
 ## 2026-12-02 (212) · v0.125: steel frame, fase 5 (operaciones de máquina)
 
 Rama `bloque/steelframe-5`, sobre la fase 4 (PR #253). Sin cambios de formato.
