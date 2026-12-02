@@ -713,6 +713,7 @@ impl super::ArchiSimApp {
         let mut copy: Option<bool> = None;
         let mut bad = false;
         let mut table = false;
+        let mut between = false;
         let title = if walls.len() > 1 {
             format!("Entramado de estos {} muros", walls.len())
         } else {
@@ -815,6 +816,17 @@ impl super::ArchiSimApp {
                     }
                 });
             }
+            if walls.len() == 2 {
+                props::row(ui, "", "", |ui, _| {
+                    if ui
+                        .button("Muro entre los dos")
+                        .on_hover_text("Un muro del mismo tipo de un muro al otro, en escuadra con el primero, por la mitad de lo que tienen enfrente; luego se mueve como cualquier muro")
+                        .clicked()
+                    {
+                        between = true;
+                    }
+                });
+            }
             props::row(ui, "", "", |ui, _| {
                 if ui
                     .button("Tabla de los muros…")
@@ -827,6 +839,21 @@ impl super::ArchiSimApp {
         });
         if table {
             self.frame_table = true;
+        }
+        if between {
+            let mut made = None;
+            let r = self.ed.transact("Muro entre dos", |m| {
+                made = Some(m.wall_between(walls[0], walls[1], None, None)?);
+                Ok(())
+            });
+            if let (Ok(()), Some(w)) = (&r, made) {
+                self.ed.selection.clear();
+                self.ed.selection.insert(crate::pick::Element::Wall(w));
+            }
+            self.report(
+                r.map_err(|_| "Los dos muros tienen que ser rectos, paralelos, de la misma planta y estar enfrente.".to_string()),
+                "Muro puesto entre los dos.",
+            );
         }
         if bad {
             self.report(

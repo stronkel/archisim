@@ -76,10 +76,14 @@ pub enum Role {
     BeamMember,
     /// A knee brace from a framed column up to a framed beam.
     Knee,
+    /// A stringer of a steel frame stair.
+    Stringer,
+    /// A track under a tread or across a landing of a steel frame stair.
+    Tread,
 }
 
 impl Role {
-    pub const ALL: [Role; 26] = [
+    pub const ALL: [Role; 28] = [
         Role::BottomTrack,
         Role::TopTrack,
         Role::TopPlate,
@@ -106,6 +110,8 @@ impl Role {
         Role::Post,
         Role::BeamMember,
         Role::Knee,
+        Role::Stringer,
+        Role::Tread,
     ];
 
     /// Its name, as each trade calls it.
@@ -143,6 +149,8 @@ impl Role {
             Role::Post => "Montante de pilar",
             Role::BeamMember => "Viga de entramado",
             Role::Knee => "Tornapunta",
+            Role::Stringer => "Zanca",
+            Role::Tread => "Soporte de peldaño",
         }
     }
 
@@ -1861,7 +1869,10 @@ const ROOF_PLANE_PANELS: usize = 1000;
 
 /// Every member of the project, walls first.
 pub fn all_members(model: &Model) -> Vec<Member> {
-    if model.framings().next().is_none() {
+    let framed_stairs = model
+        .stairs()
+        .any(|s| s.design.structure == archisim_core::StairStructure::LightFrame);
+    if model.framings().next().is_none() && !framed_stairs {
         return Vec::new();
     }
     let mut out = Vec::new();
@@ -1879,6 +1890,157 @@ pub fn all_members(model: &Model) -> Vec<Member> {
     }
     for b in model.beams() {
         out.extend(beam_members(model, b.id));
+    }
+    if framed_stairs {
+        for st in model.stairs() {
+            out.extend(stair_members(model, st.id));
+        }
+    }
+    out
+}
+
+/// The spacing of the tracks across a landing of a steel frame stair, m.
+pub const LANDING_TRACKS: f64 = 0.40;
+
+/// The frame of a steel frame stair (`StairStructure::LightFrame`): a C
+/// stringer under each side, its back on the edge and opening inwards,
+/// in one piece per straight stretch (a flight, a landing's side); a
+/// track under the middle of each tread from stringer to stringer, web
+/// up; and tracks across each landing every [`LANDING_TRACKS`]. The C is
+/// the stud of a steel framing as deep as the stair's stringers.
+pub fn stair_members(model: &Model, id: archisim_core::StairId) -> Vec<Member> {
+    use archisim_core::StairStructure;
+    let Some(st) = model.stair(id) else {
+        return Vec::new();
+    };
+    let d = st.design;
+    if d.structure != StairStructure::LightFrame {
+        return Vec::new();
+    }
+    let z0 = model.level(st.level).map_or(0.0, |l| l.elevation);
+    let l = st.layout();
+    let f = Framing::for_depth(FrameMaterial::Steel, d.stringer[1].clamp(0.09, 0.30));
+    let stud = f.stud.clone();
+    let track = f.track_section().clone();
+    let owner = SolidOwner::Stair(id);
+    let member = |role, section: &FrameSection, start: P3, end: P3, across: P3, open: P3| Member {
+        owner,
+        role,
+        material: FrameMaterial::Steel,
+        section: section.clone(),
+        start,
+        end,
+        across,
+        open,
+        panel: None,
+        along: [0.0, 0.0],
+    };
+    let mut out = Vec::new();
+    // The stringers: the line of the nosings of each side, under the
+    // treads, cut where it turns or changes slope.
+    for left in [true, false] {
+        let pts: Vec<P3> = l
+            .side(left)
+            .iter()
+            .map(|s| p3(s.p, z0 + s.z - d.tread - stud.depth / 2.0))
+            .collect();
+        let mut runs: Vec<(P3, P3)> = Vec::new();
+        for w in pts.windows(2) {
+            let (a, b) = (w[0], w[1]);
+            if len(sub(b, a)) < 1e-6 {
+                continue;
+            }
+            match runs.last_mut() {
+                Some((s, e))
+                    if {
+                        let (u, v) = (sub(*e, *s), sub(b, a));
+                        len(cross(u, v)) < 1e-6 * len(u) * len(v) && dot(u, v) > 0.0
+                    } =>
+                {
+                    *e = b
+                }
+                _ => runs.push((a, b)),
+            }
+        }
+        for (a, b) in runs {
+            let t = sub(b, a);
+            let h = [t[0], t[1], 0.0];
+            let hl = len(h);
+            if hl < 1e-6 {
+                continue;
+            }
+            let h = mul(h, 1.0 / hl);
+            // Inwards: to the right walking up on the left side.
+            let open = if left {
+                [h[1], -h[0], 0.0]
+            } else {
+                [-h[1], h[0], 0.0]
+            };
+            let axis = mul(t, 1.0 / len(t));
+            let mut across = cross(open, axis);
+            if across[2] < 0.0 {
+                across = mul(across, -1.0);
+            }
+            let shift = mul(open, stud.width / 2.0);
+            out.push(member(
+                Role::Stringer,
+                &stud,
+                add(a, shift),
+                add(b, shift),
+                across,
+                open,
+            ));
+        }
+    }
+    // A track under each tread, between the stringers.
+    let inset = stud.width;
+    let across_track = |out: &mut Vec<Member>, a: Point2, b: Point2, z: f64, going: Vec2| {
+        let Some(u) = (b - a).normalized() else {
+            return;
+        };
+        if a.distance(b) <= 2.0 * inset + 0.05 {
+            return;
+        }
+        let (a, b) = (a + u * inset, b - u * inset);
+        let zc = z - track.width / 2.0;
+        out.push(member(
+            Role::Tread,
+            &track,
+            p3(a, zc),
+            p3(b, zc),
+            v3(going),
+            [0.0, 0.0, -1.0],
+        ));
+    };
+    for s in &l.steps {
+        let lp = (s.front[0] + s.back[0]) * 0.5;
+        let rp = (s.front[1] + s.back[1]) * 0.5;
+        let going = ((s.back[0] + s.back[1]) * 0.5 - (s.front[0] + s.front[1]) * 0.5)
+            .normalized()
+            .unwrap_or(Vec2::new(1.0, 0.0));
+        across_track(&mut out, lp, rp, z0 + s.top - d.tread, going);
+    }
+    // Across the landings, from its left side to its right.
+    for landing in &l.landings {
+        let (Some(l0), Some(l1), Some(r0), Some(r1)) = (
+            landing.left.first(),
+            landing.left.last(),
+            landing.right.first(),
+            landing.right.last(),
+        ) else {
+            continue;
+        };
+        let along = l0.distance(*l1).max(r0.distance(*r1));
+        let n = (along / LANDING_TRACKS).ceil().max(1.0) as usize;
+        let going = ((*l1 + *r1) * 0.5 - (*l0 + *r0) * 0.5)
+            .normalized()
+            .unwrap_or(Vec2::new(1.0, 0.0));
+        for i in 0..=n {
+            let k = i as f64 / n as f64;
+            let a = *l0 + (*l1 - *l0) * k;
+            let b = *r0 + (*r1 - *r0) * k;
+            across_track(&mut out, a, b, z0 + landing.top - d.tread, going);
+        }
     }
     out
 }
@@ -2116,6 +2278,10 @@ pub fn frame_solids(model: &Model) -> Vec<Solid> {
     let mut by: std::collections::BTreeMap<(SolidOwner, archisim_core::MaterialId), Vec<[P3; 3]>> =
         Default::default();
     for m in all_members(model) {
+        // A stair draws its own frame with its treads.
+        if matches!(m.owner, SolidOwner::Stair(_)) {
+            continue;
+        }
         let Some(mat) = model
             .frame_member_material(m.material)
             .or_else(|| model.materials().next().map(|x| x.id))
@@ -2754,6 +2920,56 @@ pub fn member_cut(m: &Member, origin: P3, normal: P3) -> Vec<[P3; 4]> {
 pub(crate) mod tests {
     use super::*;
     use archisim_core::*;
+
+    #[test]
+    fn a_steel_frame_stair_has_stringers_and_treads() {
+        let mut m = Model::new("Escalera");
+        let level = m.add_level("Planta baja", 0.0);
+        let steel = m.add_material("Acero", "steel", [150, 150, 150], CutPattern::Solid);
+        let id = m
+            .add_stair(NewStair {
+                level,
+                path: vec![Point2::new(0.0, 0.0), Point2::new(4.0, 0.0)],
+                width: 1.0,
+                going: 0.28,
+                base_offset: 0.0,
+                top: WallTop::Unconnected,
+                height: 2.8,
+                waist: 0.15,
+                material: steel,
+                usage: StairUse::General,
+                design: StairDesign {
+                    structure: StairStructure::LightFrame,
+                    stringer: [0.05, 0.2],
+                    ..Default::default()
+                },
+            })
+            .unwrap();
+        let members = stair_members(&m, id);
+        let stringers: Vec<&Member> = members
+            .iter()
+            .filter(|x| x.role == Role::Stringer)
+            .collect();
+        // One straight stringer each side, sloping up, opening inwards.
+        assert_eq!(stringers.len(), 2, "{stringers:?}");
+        for s in &stringers {
+            assert!(s.end[2] > s.start[2] + 2.0);
+            assert!(s.across[2] > 0.5 && s.open[2].abs() < 1e-9);
+            // Towards the middle of the stair (y = 0).
+            assert!(-s.start[1] * s.open[1] > 0.0, "{s:?}");
+        }
+        let treads = members.iter().filter(|x| x.role == Role::Tread).count();
+        assert_eq!(treads, m.stair(id).unwrap().layout().steps.len());
+        // They count in the cut list and draw with the stair.
+        let list = cut_list(&m, &all_members(&m));
+        assert!(list.totals.iter().any(|t| t.section.starts_with('C')));
+        let parts = crate::stairs::stair_parts(&m, id);
+        assert!(parts
+            .iter()
+            .any(|p| p.kind == crate::stairs::StairPartKind::Frame));
+        // In 3D with the frames, not twice.
+        assert!(frame_solids(&m).is_empty());
+    }
 
     pub(crate) fn framed_house(material: FrameMaterial) -> Model {
         let mut m = Model::new("Entramado");

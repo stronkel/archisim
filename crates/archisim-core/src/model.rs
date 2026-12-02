@@ -2625,6 +2625,14 @@ impl Model {
             }
             return Err(e);
         }
+        // Its own framing stays where it is in the plan, like the
+        // openings: re-measured from the new start, what falls off the
+        // shortened wall left out.
+        if let Some(e) = self.frame_edits(id).cloned() {
+            let from = (start - old_start).dot(dir_old);
+            let length = (end - start).length();
+            self.set_frame_edits(id, e.part(from, from + length))?;
+        }
         Ok(())
     }
 

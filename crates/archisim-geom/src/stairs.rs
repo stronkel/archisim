@@ -36,6 +36,8 @@ pub enum StairPartKind {
     Spine,
     /// A spiral's central post.
     Newel,
+    /// The tracks under the treads and landings of a steel frame stair.
+    Frame,
     Railing,
 }
 
@@ -113,6 +115,7 @@ pub fn stair_parts(model: &Model, id: StairId) -> Vec<StairPart> {
         StairStructure::Slab => stair.waist + r,
         StairStructure::Cantilever | StairStructure::Newel => d.tread,
         StairStructure::Stringers | StairStructure::Spine => d.tread + 0.08,
+        StairStructure::LightFrame => d.tread,
     };
     if slab && d.form == StairForm::Landings && !d.split {
         // Straight flights: their profile, exact.
@@ -246,6 +249,48 @@ pub fn stair_parts(model: &Model, id: StairId) -> Vec<StairPart> {
     let going = l.going().min(stair.going).max(0.1);
     let [sw, sd] = d.stringer;
     match d.structure {
+        StairStructure::LightFrame => {
+            use crate::framing::{member_triangles, stair_members, Role};
+            let steel = model
+                .frame_member_material(archisim_core::FrameMaterial::Steel)
+                .unwrap_or(stair.material);
+            let mut parts: [(StairPartKind, Vec<[P3; 3]>); 3] = [
+                (StairPartKind::Stringer(true), Vec::new()),
+                (StairPartKind::Stringer(false), Vec::new()),
+                (StairPartKind::Frame, Vec::new()),
+            ];
+            // Each stringer goes to the side it stands under.
+            let left_side = l.side(true);
+            let right_side = l.side(false);
+            let near = |pts: &[archisim_core::SidePoint], q: Point2| {
+                pts.iter()
+                    .map(|s| s.p.distance(q))
+                    .fold(f64::INFINITY, f64::min)
+            };
+            for m in stair_members(model, id) {
+                let k = match m.role {
+                    Role::Stringer => {
+                        let q = Point2::new(m.start[0], m.start[1]);
+                        if near(&left_side, q) <= near(&right_side, q) {
+                            0
+                        } else {
+                            1
+                        }
+                    }
+                    _ => 2,
+                };
+                parts[k].1.extend(member_triangles(&m));
+            }
+            for (kind, triangles) in parts {
+                if !triangles.is_empty() {
+                    out.push(StairPart {
+                        kind,
+                        material: steel,
+                        triangles,
+                    });
+                }
+            }
+        }
         StairStructure::Stringers => {
             for left in [true, false] {
                 let side = l.side(left);

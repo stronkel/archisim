@@ -6,6 +6,18 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-02 (214) · v0.127: escaleras de steel frame, muro entre dos y cambios al estirar
+
+Rama `bloque/steelframe-7`, sobre la fase 6 (PR #255). Formato versión 130.
+
+- **Hecho**:
+  - Escaleras: `StairStructure::LightFrame` (fichero, IFC `light_frame` ida y vuelta, herramienta y propiedades con ancho × canto de zanca). `framing::stair_members`: zanca C por cada tramo recto de cada lado (canto de la zanca, de 9 a 30 cm), canal bajo el centro de cada peldaño y canales cada 40 cm en las mesetas. Se dibujan con la escalera (piezas «zanca» y «soportes de peldaño» en el IFC) y cuentan en la lista de corte, la compra y el capítulo 15. `archisim escaleras` añade «En L de steel frame».
+  - `Model::wall_between` y el botón «Muro entre los dos» (dos muros rectos, paralelos, en la misma planta y enfrentados).
+  - `Model::stretch_wall` reparte los cambios del entramado del muro como las puertas: se quedan en su sitio en planta.
+  - Pruebas `a_steel_frame_stair_has_stringers_and_treads`, `a_wall_goes_between_two`, `own_framing_stays_in_place_when_the_wall_is_stretched`.
+- **Pendiente**: arrastrar las piezas sueltas en el alzado (hoy por números); el `.asmaq` de la Pinnacle (falta un fichero de muestra).
+- **Qué debe probar Antonio**: `cargo run -p archisim-cli -- escaleras out/` y abre `out/escaleras.archisim`: la escalera «En L de steel frame» en 3D. En la app, elige dos muros paralelos con entramado y pulsa «Muro entre los dos». Estira un muro con cambios de entramado por su inicio y mira en 3D («Entramado a la vista») que el montante añadido no se mueve.
+
 ## 2026-12-02 (213) · v0.126: steel frame, fase 6 (planos de taller)
 
 Rama `bloque/steelframe-6`, sobre la fase 5 (PR #254). Sin cambios de formato.

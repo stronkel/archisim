@@ -77,6 +77,10 @@ pub enum StairStructure {
     Cantilever,
     /// A spiral's treads round a central post ("mástil").
     Newel,
+    /// Steel frame: a cold-formed C stringer on each side and a track
+    /// under each tread and across the landings ("escalera de steel
+    /// frame"); the stringers' depth is `stringer[1]`.
+    LightFrame,
 }
 
 /// The form and build of a stair.

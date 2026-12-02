@@ -6,6 +6,12 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+
+## 0.127.0
+
+- **Escaleras de steel frame**: nueva estructura «Steel frame (zancas en C)» en la herramienta Escalera, con una zanca en C bajo cada lado, un canal bajo cada peldaño y canales en las mesetas. Entran en la lista de corte, la compra y los planos de taller.
+- **Muro entre dos**: con dos muros paralelos elegidos, «Muro entre los dos» (en «Entramado de estos 2 muros») pone uno en escuadra entre ellos.
+- Al **estirar un muro** por un extremo, sus montantes añadidos, cortes y piezas sueltas se quedan donde estaban en planta.
 ## 0.126.0
 
 - **Planos de taller del entramado** (Archivo → Exportar → «Planos de taller del entramado…»): una hoja A3 por panel de muro con su alzado desde fuera y cada pieza numerada, la planta de canales y montantes, las cotas de los montantes, la tabla de piezas con perfil, largo y operaciones, y una vista 3D del panel.

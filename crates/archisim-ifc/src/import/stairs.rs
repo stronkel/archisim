@@ -91,6 +91,7 @@ impl<'a> Importer<'a> {
                 Some("spine") => StairStructure::Spine,
                 Some("cantilever") => StairStructure::Cantilever,
                 Some("newel") => StairStructure::Newel,
+                Some("light_frame") => StairStructure::LightFrame,
                 _ => StairStructure::Slab,
             };
             design.closed_risers = self

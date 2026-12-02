@@ -31,7 +31,7 @@ struct Sample {
     arrival: bool,
 }
 
-const SAMPLES: [Sample; 12] = [
+const SAMPLES: [Sample; 13] = [
     Sample {
         name: "Recta de losa",
         preset: StairPreset::Straight,
@@ -162,6 +162,17 @@ const SAMPLES: [Sample; 12] = [
         treads: true,
         dwelling: true,
         split: true,
+        arrival: false,
+    },
+    Sample {
+        name: "En L de steel frame (vivienda)",
+        preset: StairPreset::LShape,
+        winders: false,
+        structure: StairStructure::LightFrame,
+        closed: false,
+        treads: true,
+        dwelling: true,
+        split: false,
         arrival: false,
     },
 ];

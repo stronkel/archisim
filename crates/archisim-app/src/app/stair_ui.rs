@@ -99,12 +99,13 @@ pub const PRESETS: [(StairPreset, &str); 5] = [
 ];
 
 /// What carries the treads, with their Spanish names.
-pub const STRUCTURES: [(StairStructure, &str); 5] = [
+pub const STRUCTURES: [(StairStructure, &str); 6] = [
     (StairStructure::Slab, "Losa de hormigón"),
     (StairStructure::Stringers, "Dos zancas laterales"),
     (StairStructure::Spine, "Zanca central"),
     (StairStructure::Cantilever, "Peldaños volados (empotrados)"),
     (StairStructure::Newel, "Mástil central"),
+    (StairStructure::LightFrame, "Steel frame (zancas en C)"),
 ];
 
 /// The structures a stair of a form may have.
@@ -608,7 +609,10 @@ impl ArchiSimApp {
                     );
                 });
             }
-            if matches!(st, StairStructure::Stringers | StairStructure::Spine) {
+            if matches!(
+                st,
+                StairStructure::Stringers | StairStructure::Spine | StairStructure::LightFrame
+            ) {
                 row(ui, "Zanca (mm)", "Ancho × canto", |ui, w| {
                     let [a, b] = self.stair_settings.stringer;
                     ui.spacing_mut().item_spacing.x = 4.0;
@@ -980,7 +984,7 @@ impl ArchiSimApp {
             }
             if matches!(
                 d.structure,
-                StairStructure::Stringers | StairStructure::Spine
+                StairStructure::Stringers | StairStructure::Spine | StairStructure::LightFrame
             ) {
                 row(ui, "Zanca (mm)", "Ancho × canto", |ui, w| {
                     ui.spacing_mut().item_spacing.x = 4.0;
