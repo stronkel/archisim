@@ -14478,3 +14478,131 @@ fn a_framed_wall_shows_its_own_frame_and_the_table() {
         h.app.ed.model().frame_edits(wall)
     );
 }
+
+#[test]
+fn loose_frame_pieces_move_on_the_elevation() {
+    let mut ed = Editor::new_project();
+    let level = ed.level;
+    let wall_type = ed.model().wall_types().next().unwrap().id;
+    let wall = ed
+        .transact("Muro", |m| {
+            archisim_library::frame_material(m, archisim_core::FrameMaterial::Steel);
+            m.set_type_framing(wall_type.0, Some(archisim_core::Framing::steel()))?;
+            let w = m.add_wall(archisim_core::NewWall {
+                wall_type,
+                level,
+                start: Point2::new(0.0, 0.0),
+                end: Point2::new(8.0, 0.0),
+                reference: archisim_core::ReferenceLine::Center,
+                height: 2.7,
+                base_offset: 0.0,
+                bulge: 0.0,
+                top: archisim_core::WallTop::Unconnected,
+            })?;
+            m.set_frame_edits(
+                w,
+                archisim_core::FrameEdits {
+                    pieces: vec![archisim_core::LoosePiece {
+                        kind: archisim_core::LooseKind::Plate,
+                        from: (2.0, 0.9),
+                        to: (2.6, 0.9),
+                    }],
+                    ..Default::default()
+                },
+            )?;
+            Ok(w)
+        })
+        .unwrap();
+    let mut h = Harness::new(ed);
+    h.frame();
+    h.app
+        .start_sketch(crate::sketch::SketchTarget::FramePieces(wall));
+    h.frame();
+    let ViewMode::Drafting(v) = h.app.mode else {
+        panic!("drawn on the wall's elevation");
+    };
+    let view = archisim_core::ViewRef::Drafting(v);
+    let layer = h.model().draw_layer_by_name("Boceto").unwrap().id;
+    let lines: Vec<_> = h
+        .model()
+        .drafts_in(view)
+        .filter(|d| d.layer == layer)
+        .map(|d| (d.id, d.shape.clone()))
+        .collect();
+    assert_eq!(lines.len(), 1);
+    // Seen from outside: the wall's start on the right.
+    let archisim_core::Shape::Line { a, .. } = &lines[0].1 else {
+        panic!("a line");
+    };
+    assert!((a.x - 6.0).abs() < 1e-9, "{a:?}");
+    // The frame in grey, to put them against.
+    let grey = h
+        .model()
+        .draw_layer_by_name(super::sketch_ui::SKETCH_REFERENCE_LAYER)
+        .unwrap()
+        .id;
+    assert!(
+        h.model()
+            .drafts_in(view)
+            .filter(|d| d.layer == grey)
+            .count()
+            > 10
+    );
+    if let Ok(dir) = std::env::var("ARCHISIM_PIEZAS_ALZADO_OUT") {
+        let svg = archisim_plan::drafting_views::render_drafting_view(
+            h.model(),
+            v,
+            &archisim_plan::PlanOptions {
+                scale: 50.0,
+                ..Default::default()
+            },
+        );
+        std::fs::write(std::path::Path::new(&dir).join("piezas-alzado.svg"), svg).unwrap();
+    }
+    // The plate moved up and along; a new line for a stud.
+    h.app
+        .ed
+        .transact("Mover", |m| {
+            m.remove_draft(lines[0].0)?;
+            for (a, b) in [(p(4.0, 1.4), p(3.4, 1.4)), (p(1.0, 0.2), p(1.0, 2.0))] {
+                m.add_draft(archisim_core::NewDraft::new(
+                    view,
+                    layer,
+                    archisim_core::Shape::Line { a, b },
+                ))?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    h.frame();
+    h.key(Key::Enter);
+    assert!(
+        h.app.sketch.is_none(),
+        "{:?}",
+        h.app.message.as_ref().map(|m| &m.text)
+    );
+    assert_eq!(h.app.ed.undo_label(), Some("Piezas sueltas del entramado"));
+    let e = h.model().frame_edits(wall).unwrap().clone();
+    assert_eq!(e.pieces.len(), 2, "{e:?}");
+    let plate = e
+        .pieces
+        .iter()
+        .find(|q| q.kind == archisim_core::LooseKind::Plate)
+        .unwrap();
+    assert!(
+        (plate.from.0.min(plate.to.0) - 4.0).abs() < 1e-9,
+        "{plate:?}"
+    );
+    assert!((plate.from.1 - 1.4).abs() < 1e-9);
+    let stud = e
+        .pieces
+        .iter()
+        .find(|q| q.kind == archisim_core::LooseKind::Stud)
+        .unwrap();
+    assert!((stud.from.0 - 7.0).abs() < 1e-9, "{stud:?}");
+    // In one step: undone, the plate is back where it was.
+    h.app.ed.undo();
+    let e = h.model().frame_edits(wall).unwrap();
+    assert_eq!(e.pieces.len(), 1);
+    assert!((e.pieces[0].from.0 - 2.0).abs() < 1e-9);
+}

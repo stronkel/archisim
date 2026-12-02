@@ -98,6 +98,9 @@ fn mirrored(mirror: Option<f64>, p: Point2) -> Point2 {
 /// The reference lines of a wall's sketch in elevation: the face's
 /// border and its doors and windows, in the sketch's coordinates.
 fn wall_references(m: &archisim_core::Model, target: SketchTarget) -> Vec<Vec<Point2>> {
+    if let SketchTarget::FramePieces(w) = target {
+        return frame_references(m, w);
+    }
     let (w, up) = match target {
         SketchTarget::WallFace(w, _) | SketchTarget::BoardFace(w, _) => (w, 0.0),
         SketchTarget::WallProfile(w) => (w, 1.0),
@@ -150,6 +153,53 @@ fn wall_references(m: &archisim_core::Model, target: SketchTarget) -> Vec<Vec<Po
                 Point2::new(g.t1, z1),
                 Point2::new(g.t0, z1),
             ]);
+        }
+    }
+    out
+}
+
+/// The reference lines of a wall's loose frame pieces, measured from
+/// its base: its outline, its doors and windows, and the middle line of
+/// each member of its frame but the loose pieces themselves.
+fn frame_references(m: &archisim_core::Model, w: archisim_core::WallId) -> Vec<Vec<Point2>> {
+    let Some(wall) = m.wall(w) else {
+        return Vec::new();
+    };
+    let p = wall
+        .profile
+        .clone()
+        .unwrap_or_else(|| archisim_core::WallProfile::rectangle(wall.length(), wall.height));
+    let mut out = vec![p.outline];
+    for o in m.openings().filter(|o| o.wall == w) {
+        if let Some(g) = archisim_geom::opening_geometry(m, o.id) {
+            let (z0, z1) = (g.sill - wall.base_offset, g.head - wall.base_offset);
+            out.push(vec![
+                Point2::new(g.t0, z0),
+                Point2::new(g.t1, z0),
+                Point2::new(g.t1, z1),
+                Point2::new(g.t0, z1),
+            ]);
+        }
+    }
+    let base = m.level(wall.level).map_or(0.0, |l| l.elevation) + wall.base_offset;
+    let loose: Vec<(Point2, Point2)> = m
+        .frame_edits(w)
+        .map(|e| {
+            e.pieces
+                .iter()
+                .map(|p| (Point2::new(p.from.0, p.from.1), Point2::new(p.to.0, p.to.1)))
+                .collect()
+        })
+        .unwrap_or_default();
+    for member in archisim_geom::framing::wall_members(m, w) {
+        let a = Point2::new(member.along[0], member.start[2] - base);
+        let b = Point2::new(member.along[1], member.end[2] - base);
+        let is_loose = loose.iter().any(|(p, q)| {
+            (a.distance(*p) < 0.01 && b.distance(*q) < 0.01)
+                || (a.distance(*q) < 0.01 && b.distance(*p) < 0.01)
+        });
+        if !is_loose && a.distance(b) > 0.01 {
+            out.push(vec![a, b]);
         }
     }
     out
@@ -242,7 +292,8 @@ impl ArchiSimApp {
         // The exterior side of a wall is seen from outside.
         let mirror = match sketch.target {
             SketchTarget::WallFace(w, archisim_core::FaceSide::Exterior)
-            | SketchTarget::BoardFace(w, _) => self.ed.model().wall(w).map(|w| w.length()),
+            | SketchTarget::BoardFace(w, _)
+            | SketchTarget::FramePieces(w) => self.ed.model().wall(w).map(|w| w.length()),
             _ => None,
         };
         let title = match sketch.target {
@@ -264,6 +315,7 @@ impl ArchiSimApp {
                 layer + 1,
                 board_layer_name(self.ed.model(), w, layer)
             ),
+            SketchTarget::FramePieces(w) => format!("Piezas sueltas · muro {}", w.0),
             SketchTarget::Zones(..) => "Boceto · cara".to_string(),
             SketchTarget::BoardPlan(..) => format!(
                 "Despiece en planta · {}",
@@ -425,7 +477,7 @@ impl ArchiSimApp {
         let segs = self.sketch_segs(&st);
         let zones = st.sketch.is_zones();
         let mirror = st.mirror;
-        let loops = if st.sketch.is_joints() {
+        let loops = if st.sketch.is_joints() || st.sketch.is_loose() {
             // Loose joint lines, each as drawn.
             Ok(segs
                 .iter()
@@ -484,6 +536,7 @@ impl ArchiSimApp {
                     SketchTarget::Road(_) => "Editar el eje",
                     SketchTarget::RoadEdges(_) => "Editar bordillos y fachadas",
                     SketchTarget::BoardFace(..) | SketchTarget::BoardPlan(..) => "Despiece a mano",
+                    SketchTarget::FramePieces(_) => "Piezas sueltas del entramado",
                     _ if zones => "Dividir cara",
                     _ => "Editar contorno",
                 };
@@ -494,6 +547,7 @@ impl ArchiSimApp {
                     SketchTarget::RoadEdges(_) => "Bordillos y fachadas cambiados: la calle cambia de sección donde los has movido.",
                     SketchTarget::BoardFace(..) => "Despiece a mano guardado: placas, compra, fábrica y 3D lo siguen.",
                     SketchTarget::BoardPlan(..) => "Despiece a mano guardado: placas, compra y fábrica lo siguen.",
+                    SketchTarget::FramePieces(_) => "Piezas sueltas colocadas: el entramado, el despiece y la fábrica las siguen.",
                     _ if zones => "Cara dividida: pinta cada zona con Pintar.",
                     _ => "Contorno cambiado.",
                 };
@@ -626,6 +680,7 @@ impl ArchiSimApp {
                 "despiece a mano del forjado (en planta)"
             }
             SketchTarget::BoardPlan(..) => "despiece a mano del falso techo (en planta)",
+            SketchTarget::FramePieces(_) => "piezas sueltas del entramado (vista desde fuera)",
         };
         let note = if st.sketch.is_joints() {
             match st.piece {
@@ -636,6 +691,8 @@ impl ArchiSimApp {
                 Some(PieceMode::Step) => "Clic en un punto (una jamba, un borde, una junta: se engancha): juntas a ese paso hasta los dos bordes de la cara.",
                 None => "Cada línea es una junta: corta las piezas que cruza de lado a lado (llévala hasta otra junta o el borde). Luego pinta piezas o márcalas en obra.",
             }
+        } else if st.sketch.is_loose() {
+            "Cada línea es una pieza, de un extremo a otro: muévela con Mover o arrastrándola, estira sus extremos con los pinzamientos o con su cota. Las líneas nuevas son montantes; su clase se cambia después en las propiedades del muro. En gris, el entramado y los huecos."
         } else if matches!(st.sketch.target, SketchTarget::RoadEdges(_)) {
             "Cuatro líneas abiertas, de un extremo de la calle al otro: bordillo y fachada de cada lado. Donde las muevas, la calle cambia de sección con su transición; la calzada se queda en su sitio."
         } else if matches!(st.sketch.target, SketchTarget::Road(_)) {
