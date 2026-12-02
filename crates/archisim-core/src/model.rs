@@ -1622,6 +1622,8 @@ pub struct ModelParts {
     pub reinforcements: Vec<(u64, Reinforcement)>,
     /// The framing of wall and slab types, by type id.
     pub framings: Vec<(u64, Framing)>,
+    /// The framing modifiers of single walls.
+    pub frame_edits: Vec<(WallId, FrameEdits)>,
     /// The one-way and waffle floors, by slab type.
     pub floor_systems: Vec<(SlabTypeId, FloorSystem)>,
     /// The direction of the joists of the slabs that have it by hand.
@@ -1778,6 +1780,8 @@ pub struct Model {
     /// The framing of wall and slab types (steel and timber frame), by the
     /// type's id.
     pub(crate) framings: BTreeMap<u64, Framing>,
+    /// The framing modifiers of single walls, by the wall's id.
+    pub(crate) frame_edits: BTreeMap<u64, FrameEdits>,
     pub(crate) floor_systems: BTreeMap<u64, FloorSystem>,
     pub(crate) slab_joists: BTreeMap<u64, f64>,
     pub(crate) footing_offsets: BTreeMap<u64, Vec2>,
@@ -1902,6 +1906,7 @@ impl Model {
             draft_views: BTreeMap::new(),
             reinforcements: BTreeMap::new(),
             framings: BTreeMap::new(),
+            frame_edits: BTreeMap::new(),
             floor_systems: BTreeMap::new(),
             slab_joists: BTreeMap::new(),
             footing_offsets: BTreeMap::new(),
@@ -4658,6 +4663,10 @@ impl Model {
             draft_views: self.draft_views.values().cloned().collect(),
             reinforcements: self.reinforcements().map(|(id, r)| (id, *r)).collect(),
             framings: self.framings().map(|(id, f)| (id, f.clone())).collect(),
+            frame_edits: self
+                .all_frame_edits()
+                .map(|(id, e)| (id, e.clone()))
+                .collect(),
             floor_systems: self.floor_systems().map(|(id, f)| (id, *f)).collect(),
             slab_joists: self.all_slab_joists().collect(),
             footing_offsets: self.footing_offsets().collect(),
@@ -5209,6 +5218,12 @@ impl Model {
                     element: format!("framing of type {id}"),
                     error,
                 })?;
+        }
+        for (id, e) in parts.frame_edits {
+            model.set_frame_edits(id, e).map_err(|error| RestoreError {
+                element: format!("framing of wall {}", id.0),
+                error,
+            })?;
         }
         for (id, r) in parts.reinforcements {
             model

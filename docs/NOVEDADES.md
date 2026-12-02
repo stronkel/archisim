@@ -4,6 +4,10 @@ Lo que cambia en cada versión, en pocas líneas. ArchiSim enseña la parte de s
 
 Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): es la que busca la publicación.
 
+## 0.123.0
+
+- **Steel frame, lo de cada muro** (cuarta fase, primera parte): en las propiedades de un muro con entramado, el grupo «Entramado de este muro» añade montantes donde se diga, quita los del tipo que estorben, corta los paneles por donde quiere el taller y añade filas de refuerzo a la altura que se necesite (para colgar los muebles de cocina, por ejemplo). Se copia a los muros iguales, también en simetría, y con varios muros elegidos se cambian todos a la vez.
+
 ## 0.122.0
 
 - **Pilares, vigas y pórticos de steel frame**: un tipo de pilar o de viga puede hacerse con perfiles de entramado (en sus propiedades, grupo «Entramado ligero»): pilares de un montante, dos espalda con espalda, cajón o tres; vigas de una pieza, en cajón o en celosía tan alta como su sección; y tornapuntas a los pilares para hacer un pórtico ligero. Salen en 3D, en la lista de corte y en el IFC.

@@ -610,6 +610,32 @@ impl JoistKind {
     }
 }
 
+/// What a single wall's frame does differently from its type's (the
+/// «modifiers» of one element): studs added or taken away, the panels cut
+/// where the studio says, and rows of blocking at heights of its own. All
+/// along the wall from its start, in metres; heights over its base.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct FrameEdits {
+    /// Full-height studs added at these points.
+    pub added: Vec<f64>,
+    /// Regular studs taken away: the one nearest each point (within 5 cm).
+    pub removed: Vec<f64>,
+    /// Panel joints at these points (the panels are still cut further
+    /// where they are longer than the lorry takes).
+    pub cuts: Vec<f64>,
+    /// Rows of noggins at these heights, besides the type's.
+    pub rows: Vec<f64>,
+}
+
+impl FrameEdits {
+    pub fn is_empty(&self) -> bool {
+        self.added.is_empty()
+            && self.removed.is_empty()
+            && self.cuts.is_empty()
+            && self.rows.is_empty()
+    }
+}
+
 /// How the studs of a wall are laid out and finished: what a roll-former
 /// is set up for (the fabrication rules of the frame).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -805,6 +831,77 @@ impl Model {
     }
 
     /// The framing of a wall type or slab type, if it has one.
+    /// The framing modifiers of a wall, if it has any.
+    pub fn frame_edits(&self, wall: crate::WallId) -> Option<&FrameEdits> {
+        self.frame_edits
+            .get(&wall.0)
+            .filter(|_| self.wall(wall).is_some())
+    }
+
+    /// Every wall's framing modifiers.
+    pub fn all_frame_edits(&self) -> impl Iterator<Item = (crate::WallId, &FrameEdits)> {
+        self.frame_edits
+            .iter()
+            .filter(|(id, _)| self.wall(crate::WallId(**id)).is_some())
+            .map(|(id, e)| (crate::WallId(*id), e))
+    }
+
+    /// Sets (or, empty, takes away) a wall's framing modifiers.
+    pub fn set_frame_edits(
+        &mut self,
+        wall: crate::WallId,
+        edits: FrameEdits,
+    ) -> Result<(), ModelError> {
+        let Some(w) = self.wall(wall) else {
+            return Err(ModelError::UnknownElement(wall.0));
+        };
+        let length = w.length();
+        let mut e = edits;
+        let tidy = |v: &mut Vec<f64>, top: f64| {
+            v.retain(|x| x.is_finite() && *x > 0.0 && *x < top);
+            v.sort_by(|a, b| a.total_cmp(b));
+            v.dedup_by(|a, b| (*a - *b).abs() < 0.005);
+        };
+        tidy(&mut e.added, length);
+        tidy(&mut e.removed, length);
+        tidy(&mut e.cuts, length);
+        tidy(&mut e.rows, w.height);
+        if e.is_empty() {
+            self.frame_edits.remove(&wall.0);
+        } else {
+            self.frame_edits.insert(wall.0, e);
+        }
+        Ok(())
+    }
+
+    /// Copies a wall's framing modifiers to other walls, as they are or
+    /// reflected (its start at their end). Returns how many took them.
+    pub fn copy_frame_edits(
+        &mut self,
+        from: crate::WallId,
+        to: &[crate::WallId],
+        reflected: bool,
+    ) -> Result<usize, ModelError> {
+        let e = self.frame_edits(from).cloned().unwrap_or_default();
+        let mut n = 0;
+        for &w in to {
+            let Some(length) = self.wall(w).map(|w| w.length()) else {
+                continue;
+            };
+            let mut c = e.clone();
+            if reflected {
+                for v in [&mut c.added, &mut c.removed, &mut c.cuts] {
+                    for x in v.iter_mut() {
+                        *x = length - *x;
+                    }
+                }
+            }
+            self.set_frame_edits(w, c)?;
+            n += 1;
+        }
+        Ok(n)
+    }
+
     pub fn type_framing(&self, id: u64) -> Option<&Framing> {
         self.framings.get(&id).filter(|_| self.framable(id))
     }
