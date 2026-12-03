@@ -9,7 +9,11 @@
 //! and, with the frames, joints and fixings, the shopping list of a box.
 //! Nothing is kept: all is worked out from the model.
 
-use archisim_core::{BoardJoints, BoxId, LayerFunction, MaterialId, Model, Point2, SlabFunction};
+use archisim_core::{
+    BoardJoints, BoxId, BoxMembers, LayerFunction, MaterialId, Model, Point2, SlabFunction,
+};
+
+use crate::framing::Member;
 
 /// A commercial board: what it is and its size (width × length), m.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -142,7 +146,19 @@ pub fn board_format(model: &Model, material: MaterialId, thickness: f64) -> Opti
     let m = model.material(material)?;
     let name = m.name.to_lowercase();
     if [
-        "lana", "lámina", "membrana", "mortero", "tarima", "baldosa", "hormig",
+        "lana",
+        "lámina",
+        "membrana",
+        "mortero",
+        "tarima",
+        "baldosa",
+        "hormig",
+        // Wet finishes, not boards, whatever their category.
+        "enlucido",
+        "revoco",
+        "guarnecido",
+        "monocapa",
+        "pintura",
     ]
     .iter()
     .any(|k| name.contains(k))
@@ -683,6 +699,40 @@ pub fn inset_convex(poly: &[(f64, f64)], d: f64) -> Vec<(f64, f64)> {
     out
 }
 
+/// How high above the wall's level the underside of the slab or roof that
+/// meets the wall's inner face is, if one does within its height: the lowest
+/// of those covering the strip just inside the wall.
+fn slab_under_side(model: &Model, w: &archisim_core::Wall, thickness: f64) -> Option<f64> {
+    let base = model.level(w.level)?.elevation;
+    let (dx, dy) = (w.end.x - w.start.x, w.end.y - w.start.y);
+    let len = dx.hypot(dy);
+    if len < 1e-6 {
+        return None;
+    }
+    // The exterior is to the left of the line, so inside is to the right.
+    let (rx, ry) = (dy / len, -dx / len);
+    let probes: Vec<Point2> = [0.25, 0.5, 0.75]
+        .iter()
+        .flat_map(|t| {
+            let (mx, my) = (w.start.x + dx * t, w.start.y + dy * t);
+            [0.6, 1.0, 1.5].map(|k| Point2::new(mx + rx * thickness * k, my + ry * thickness * k))
+        })
+        .collect();
+    let (bottom, top) = (w.base_offset, w.base_offset + w.height);
+    model
+        .slabs()
+        .filter_map(|s| {
+            let level = model.level(s.level)?.elevation;
+            let ty = model.slab_type(s.slab_type)?;
+            let under = level + s.top_offset - ty.thickness() - base;
+            let covers = probes
+                .iter()
+                .any(|p| archisim_core::point_in_polygon(*p, &s.outline));
+            (covers && under > bottom + 1.0 && under < top - 0.01).then_some(under)
+        })
+        .min_by(f64::total_cmp)
+}
+
 /// The boards of a wall, layer by layer (from the outside in).
 pub fn wall_boards(model: &Model, wall: archisim_core::WallId) -> Vec<BoardPiece> {
     let Some(w) = model.wall(wall) else {
@@ -696,7 +746,14 @@ pub fn wall_boards(model: &Model, wall: archisim_core::WallId) -> Vec<BoardPiece
         .iter()
         .map(|o| [o.t0, o.sill, o.t1, o.head])
         .collect();
-    let face = [0.0, w.base_offset, w.length(), w.base_offset + w.height];
+    let full = [0.0, w.base_offset, w.length(), w.base_offset + w.height];
+    // The layers inside the structure stop under the slab or roof that
+    // meets the wall (a parapet has no plasterboard inside).
+    let structure = t
+        .layers
+        .iter()
+        .rposition(|l| l.function == LayerFunction::Structure);
+    let inner_top = slab_under_side(model, w, t.thickness());
     let mark = format!("M{}", wall.0);
     let mut out = Vec::new();
     let mut nth = 0usize;
@@ -704,6 +761,15 @@ pub fn wall_boards(model: &Model, wall: archisim_core::WallId) -> Vec<BoardPiece
         let Some(laying) = laying(model, l.material, l.thickness) else {
             continue;
         };
+        let mut face = full;
+        if let (Some(s), Some(top)) = (structure, inner_top) {
+            if i > s {
+                face[3] = face[3].min(top);
+            }
+        }
+        if face[3] - face[1] < 0.01 {
+            continue;
+        }
         if let Some(by_hand) = model.board_face(wall, i) {
             // Composed by hand: the pieces its lines cut the face in.
             for (k, poly) in face_pieces(face, &by_hand.joints).into_iter().enumerate() {
@@ -1723,7 +1789,11 @@ pub fn ceiling_boards(model: &Model, ceiling: archisim_core::CeilingId) -> Vec<B
 /// The boards of a modular box: those of its walls, floors, roofs and
 /// ceilings.
 pub fn box_boards(model: &Model, id: BoxId) -> Vec<BoardPiece> {
-    let held = model.box_members(id);
+    held_boards(model, &model.box_members(id))
+}
+
+/// The boards of some walls, slabs and ceilings.
+fn held_boards(model: &Model, held: &BoxMembers) -> Vec<BoardPiece> {
     let mut out = Vec::new();
     for w in &held.walls {
         out.extend(wall_boards(model, *w));
@@ -1848,15 +1918,17 @@ fn push(
     }
 }
 
-/// What a box takes, to buy: its boards by format, its frame's profiles in
-/// commercial bars, the wool and membranes of its walls and slabs, the
-/// joints and connections (M13), the chassis' steel and the fixings.
-pub fn shopping_list(model: &Model, id: BoxId) -> Vec<Purchase> {
+/// What some walls, slabs and ceilings and their frame's members take, to
+/// buy: the boards by format (those fitted on site apart), the profiles in
+/// commercial bars, the boards' screws and the wool and membranes of their
+/// layers. Also the number of studs, for the box's joints.
+fn held_purchases(model: &Model, held: &BoxMembers, members: &[Member]) -> (Vec<Purchase>, usize) {
     let mut out = Vec::new();
     // Boards: those of the factory; the ones fitted on site (M20) apart,
     // counted, to go with the box.
-    let (on_site, boards): (Vec<BoardPiece>, Vec<BoardPiece>) =
-        box_boards(model, id).into_iter().partition(|p| p.on_site);
+    let (on_site, boards): (Vec<BoardPiece>, Vec<BoardPiece>) = held_boards(model, held)
+        .into_iter()
+        .partition(|p| p.on_site);
     for p in &on_site {
         let name = model
             .material(p.material)
@@ -1905,9 +1977,8 @@ pub fn shopping_list(model: &Model, id: BoxId) -> Vec<Purchase> {
         );
     }
     // Profiles in bars, and the frame's screws.
-    let frames = crate::framing::members_by_box(model);
     let mut studs = 0usize;
-    if let Some(members) = frames.get(&id) {
+    if !members.is_empty() {
         let list = crate::framing::cut_list(model, members);
         for t in &list.totals {
             push(
@@ -1943,7 +2014,6 @@ pub fn shopping_list(model: &Model, id: BoxId) -> Vec<Purchase> {
         board_area * BOARD_SCREWS,
     );
     // Wool and membranes of what the box holds, by area.
-    let held = model.box_members(id);
     let mut layered: Vec<(Vec<archisim_core::Layer>, f64)> = Vec::new();
     for w in held.walls.iter().filter_map(|w| model.wall(*w)) {
         if let Some(t) = model.wall_type(w.wall_type) {
@@ -2000,6 +2070,19 @@ pub fn shopping_list(model: &Model, id: BoxId) -> Vec<Purchase> {
             }
         }
     }
+    (out, studs)
+}
+
+/// What a box takes, to buy: its boards by format, its frame's profiles in
+/// commercial bars, the wool and membranes of its walls and slabs, the
+/// joints and connections (M13), the chassis' steel and the fixings.
+pub fn shopping_list(model: &Model, id: BoxId) -> Vec<Purchase> {
+    let held = model.box_members(id);
+    let members = crate::framing::members_by_box(model)
+        .remove(&id)
+        .unwrap_or_default();
+    let (mut out, studs) = held_purchases(model, &held, &members);
+
     // The joints and connections, and the chassis.
     let t = crate::box_joints::joint_tally(model, id, studs);
     push(
@@ -2130,6 +2213,78 @@ pub fn shopping_list(model: &Model, id: BoxId) -> Vec<Purchase> {
     out
 }
 
+/// What is outside every box takes, to buy (a house built on site, or
+/// the parts of a modular one that are not in a box): the same lists as a
+/// box's but without its joints, connections and chassis.
+pub fn loose_shopping_list(model: &Model) -> Vec<Purchase> {
+    loose_shopping_list_of(model, None)
+}
+
+/// [`loose_shopping_list`], of the walls of one type only when `only` is
+/// given (the façade of an offer, say): their boards, frame and layers.
+pub fn loose_shopping_list_of(
+    model: &Model,
+    only: Option<archisim_core::WallTypeId>,
+) -> Vec<Purchase> {
+    let mut boxed: std::collections::HashSet<u64> = Default::default();
+    let levels: std::collections::BTreeSet<_> = model.boxes().map(|b| b.level).collect();
+    for level in levels {
+        for (_, m) in model.box_members_on(level) {
+            boxed.extend(m.ids());
+        }
+    }
+    let held = BoxMembers {
+        walls: model
+            .walls()
+            .filter(|w| only.is_none_or(|t| w.wall_type == t))
+            .map(|w| w.id)
+            .filter(|w| !boxed.contains(&w.0))
+            .collect(),
+        slabs: model
+            .slabs()
+            .filter(|_| only.is_none())
+            .map(|x| x.id)
+            .filter(|x| !boxed.contains(&x.0))
+            .collect(),
+        ceilings: model
+            .ceilings()
+            .filter(|_| only.is_none())
+            .map(|x| x.id)
+            .filter(|x| !boxed.contains(&x.0))
+            .collect(),
+        ..Default::default()
+    };
+    let kept: std::collections::HashSet<u64> = held.ids().into_iter().collect();
+    let members: Vec<Member> = crate::framing::all_members(model)
+        .into_iter()
+        .filter(|m| !boxed.contains(&m.owner.id()))
+        .filter(|m| only.is_none() || kept.contains(&m.owner.id()))
+        .collect();
+    let (mut out, _) = held_purchases(model, &held, &members);
+    out.retain(|p| p.amount > 1e-9);
+    for p in &mut out {
+        if p.unit == "ud" {
+            p.amount = p.amount.ceil();
+        }
+    }
+    out
+}
+
+/// A shopping list as CSV (`;`, comma decimals).
+pub fn purchases_csv(list: &[Purchase]) -> String {
+    let mut s = String::from("Grupo;Concepto;Unidad;Cantidad\n");
+    for p in list {
+        s.push_str(&format!(
+            "{};{};{};{}\n",
+            p.group,
+            p.what,
+            p.unit,
+            amount(p)
+        ));
+    }
+    s
+}
+
 /// The shopping list as CSV (`;`, comma decimals): one block per box and
 /// the total.
 pub fn shopping_csv(model: &Model) -> String {
@@ -2149,6 +2304,17 @@ pub fn shopping_csv(model: &Model) -> String {
             ));
             push(&mut total, p.group, p.what.clone(), p.unit, p.amount);
         }
+    }
+    // What is not in a box: the house built on site.
+    for p in loose_shopping_list(model) {
+        s.push_str(&format!(
+            "Obra;{};{};{};{}\n",
+            p.group,
+            p.what,
+            p.unit,
+            amount(&p)
+        ));
+        push(&mut total, p.group, p.what.clone(), p.unit, p.amount);
     }
     for p in &total {
         s.push_str(&format!(
@@ -2212,7 +2378,7 @@ mod tests {
     use super::*;
     use archisim_core::{
         CutPattern, DoorOperation, Hand, Layer, NewOpening, NewOpeningType, NewWall, OpeningKind,
-        ReferenceLine, WallFunction, WallSide, WallTop,
+        ReferenceLine, SlabFunction, WallFunction, WallSide, WallTop,
     };
 
     fn plaster_wall(length: f64) -> (Model, archisim_core::WallId) {
@@ -2438,6 +2604,64 @@ mod tests {
             })
             .unwrap();
         (m, w)
+    }
+
+    #[test]
+    fn the_inner_boards_stop_under_the_roof_and_are_bought() {
+        // A façade 3,30 high with the roof slab's underside at 2,70.
+        let (mut m, w) = plaster_wall_of(6.0, 3.3);
+        let level = m.wall(w).unwrap().level;
+        let concrete = m.add_material("Hormigón", "concrete", [200, 200, 200], CutPattern::Solid);
+        let st = m
+            .add_slab_type(
+                "Cubierta",
+                SlabFunction::Roof,
+                vec![Layer {
+                    material: concrete,
+                    thickness: 0.30,
+                    function: LayerFunction::Structure,
+                }],
+            )
+            .unwrap();
+        // Inside is to the right of the wall, going from (0, 0) to (6, 0).
+        m.add_slab(archisim_core::NewSlab {
+            slab_type: st,
+            level,
+            outline: vec![
+                Point2::new(0.0, 0.0),
+                Point2::new(6.0, 0.0),
+                Point2::new(6.0, -4.0),
+                Point2::new(0.0, -4.0),
+            ],
+            top_offset: 3.0,
+        })
+        .unwrap();
+        let pieces = wall_boards(&m, w);
+        let top = |layer: usize| {
+            pieces
+                .iter()
+                .filter(|b| b.layer == layer)
+                .map(|b| b.at.1 + b.size.1)
+                .fold(0.0, f64::max)
+        };
+        assert!((top(0) - 3.3).abs() < 1e-6, "outside: {}", top(0));
+        assert!((top(2) - 2.7).abs() < 1e-6, "inside: {}", top(2));
+        // Built on site, with no boxes: the list is the house's.
+        let list = loose_shopping_list(&m);
+        assert!(
+            list.iter()
+                .any(|p| p.group == "Tableros" && p.what.contains("yeso")),
+            "{list:?}"
+        );
+        assert!(shopping_csv(&m).lines().any(|l| l.starts_with("Obra;")));
+        // A wet finish is not a board, whatever its category.
+        let render = m.add_material(
+            "Enlucido de yeso",
+            "plaster",
+            [240, 240, 240],
+            CutPattern::Solid,
+        );
+        assert!(board_format(&m, render, 0.015).is_none());
     }
 
     #[test]

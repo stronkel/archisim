@@ -29,6 +29,9 @@ pub struct Parked {
     pub plan_scale: f64,
     pub cut_plane: f64,
     pub view: View,
+    /// Its shared folder, if it is a project in team (it stays shared
+    /// while another is shown, and takes what came in when it is back).
+    pub team: Option<crate::team::Team>,
 }
 
 /// A project open, as the start screen lists it.
@@ -59,6 +62,53 @@ pub fn raw_id(e: &Element) -> Option<u64> {
         Element::Box(id) => id.0,
         _ => return None,
     })
+}
+
+/// The element ids of what goes to another project without its types: the
+/// 2D drawn on a plan, dimensions, services and urban elements
+/// ([`archisim_core::Model::paste_loose`]).
+pub fn loose_id(e: &Element) -> Option<u64> {
+    Some(match *e {
+        Element::Draft(id) => id.0,
+        Element::Dimension(id) => id.0,
+        Element::Run(id) => id.0,
+        Element::Device(id) => id.0,
+        Element::Plot(id) => id.0,
+        Element::Road(id) => id.0,
+        Element::Roundabout(id) => id.0,
+        Element::Marking(id) => id.0,
+        Element::Surface(id) => id.0,
+        _ => return None,
+    })
+}
+
+/// The element of `model` with the id `id`, of the kinds [`loose_id`]
+/// takes.
+pub fn loose_of(model: &Model, id: u64) -> Option<Element> {
+    use archisim_core::{
+        DeviceId, DimensionId, DraftId, MarkingId, PlotId, RoadId, RoundaboutId, RunId, SurfaceId,
+    };
+    if model.draft(DraftId(id)).is_some() {
+        Some(Element::Draft(DraftId(id)))
+    } else if model.dimension(DimensionId(id)).is_some() {
+        Some(Element::Dimension(DimensionId(id)))
+    } else if model.run(RunId(id)).is_some() {
+        Some(Element::Run(RunId(id)))
+    } else if model.device(DeviceId(id)).is_some() {
+        Some(Element::Device(DeviceId(id)))
+    } else if model.plot(PlotId(id)).is_some() {
+        Some(Element::Plot(PlotId(id)))
+    } else if model.road(RoadId(id)).is_some() {
+        Some(Element::Road(RoadId(id)))
+    } else if model.roundabout(RoundaboutId(id)).is_some() {
+        Some(Element::Roundabout(RoundaboutId(id)))
+    } else if model.marking(MarkingId(id)).is_some() {
+        Some(Element::Marking(MarkingId(id)))
+    } else if model.surface(SurfaceId(id)).is_some() {
+        Some(Element::Surface(SurfaceId(id)))
+    } else {
+        None
+    }
 }
 
 /// The element of `model` with the id `id`, of the kinds [`raw_id`] takes.
@@ -98,9 +148,12 @@ pub fn element_of(model: &Model, id: u64) -> Option<Element> {
 
 impl ArchiSimApp {
     /// Whether the project shown is worth keeping open when another one
-    /// is opened: it has changes, a file or came from one.
+    /// is opened: it has changes, a file, came from one or is in team.
     pub(super) fn project_worth_keeping(&self) -> bool {
-        self.ed.is_modified() || self.ed.path.is_some() || self.ed.imported_from.is_some()
+        self.ed.is_modified()
+            || self.ed.path.is_some()
+            || self.ed.imported_from.is_some()
+            || self.team.is_some()
     }
 
     /// Shows `ed`, a project opened or made now: the one shown before
@@ -116,10 +169,18 @@ impl ArchiSimApp {
             self.cut_plane,
             self.view,
         );
+        // Its team goes with it, if it is kept (its work saved first).
+        let team = if keep && self.team.is_some() {
+            self.team_closing();
+            self.team.take()
+        } else {
+            None
+        };
         let old = self.install_editor(ed);
         let here = self.project_here();
         if keep {
             let parked = Parked {
+                team,
                 ed: old,
                 serial: self.project_serial,
                 tabs,
@@ -173,6 +234,7 @@ impl ArchiSimApp {
     /// Puts a parked project in the window: its editor and its views.
     fn bring_in(&mut self, p: Parked) -> Editor {
         let old = self.install_editor(p.ed);
+        self.team = p.team;
         self.tabs = p.tabs;
         self.active_tab = p.active_tab.min(self.tabs.len().saturating_sub(1));
         self.last_plan_tab = p.last_plan_tab;
@@ -206,8 +268,13 @@ impl ArchiSimApp {
             self.project_serial,
         );
         let name = p.ed.model().project_name.clone();
+        if self.team.is_some() {
+            self.team_closing();
+        }
+        let team = self.team.take();
         let old = self.bring_in(p);
         self.projects[here] = Some(Parked {
+            team,
             ed: old,
             serial,
             tabs,
@@ -268,6 +335,19 @@ impl ArchiSimApp {
         true
     }
 
+    /// On quitting: the work of the projects in team that are not shown is
+    /// left in their folders.
+    pub(super) fn park_teams_closing(&mut self) {
+        for p in self.projects.iter_mut().flatten() {
+            if let Some(team) = p.team.as_mut() {
+                if team.session.save_work(p.ed.model()).is_ok() {
+                    p.ed.mark_saved();
+                }
+                let _ = team.session.touch(None, None, false);
+            }
+        }
+    }
+
     /// Whether any open project, shown or not, has changes.
     pub(super) fn any_project_modified(&self) -> bool {
         self.ed.is_modified() || self.projects.iter().flatten().any(|p| p.ed.is_modified())
@@ -292,33 +372,84 @@ impl ArchiSimApp {
             return;
         };
         let ids: BTreeSet<u64> = c.items.iter().filter_map(raw_id).collect();
-        let left = c.items.len() - ids.len();
-        let clip = match src.ed.model().clip_of(&ids) {
-            Ok(c) => c,
-            Err(_) => {
-                self.complain(
-                    "Lo copiado no puede ir a otro proyecto: copia muros, puertas, ventanas, forjados, techos, pilares, vigas, objetos, locales, escaleras, barandillas, muros cortina, cubiertas, zapatas o cajas.",
-                );
-                return;
+        let loose: BTreeSet<u64> = c.items.iter().filter_map(loose_id).collect();
+        let left = c.items.len() - ids.len() - loose.len();
+        let clip = if ids.is_empty() {
+            None
+        } else {
+            match src.ed.model().clip_of(&ids) {
+                Ok(c) => Some(c),
+                Err(_) => {
+                    self.complain(
+                        "Lo copiado no puede ir a otro proyecto: copia muros, puertas, ventanas, forjados, techos, pilares, vigas, objetos, locales, escaleras, barandillas, muros cortina, cubiertas, zapatas, cajas, dibujo 2D, cotas, instalaciones o elementos de urbanismo.",
+                    );
+                    return;
+                }
             }
         };
+        if clip.is_none() && loose.is_empty() {
+            self.complain("Eso no se puede llevar a otro proyecto.");
+            return;
+        }
         let from = src.ed.model().project_name.clone();
+        let source = src.ed.model().clone();
         let shift = at.map_or(Point2::new(0.0, 0.0), |p| {
             Point2::new(p.x - c.base.x, p.y - c.base.y)
         });
         let level = self.ed.level;
+        // The levels of the other project, from the lowest of what was
+        // copied, go on this one's from the level shown up.
+        let by_height = |m: &Model| {
+            let mut l: Vec<(f64, archisim_core::LevelId)> =
+                m.levels().iter().map(|l| (l.elevation, l.id)).collect();
+            l.sort_by(|a, b| a.0.total_cmp(&b.0));
+            l.into_iter().map(|l| l.1).collect::<Vec<_>>()
+        };
+        let theirs = by_height(&source);
+        let ours = by_height(self.ed.model());
+        let lowest = c
+            .items
+            .iter()
+            .filter_map(|e| element_level(&source, e))
+            .filter_map(|l| theirs.iter().position(|x| *x == l))
+            .min()
+            .unwrap_or(0);
+        let here = ours.iter().position(|x| *x == level).unwrap_or(0);
+        let level_of = move |l: archisim_core::LevelId| {
+            let k = theirs.iter().position(|x| *x == l)?;
+            let i = (here + k.saturating_sub(lowest)).min(ours.len().saturating_sub(1));
+            ours.get(i).copied()
+        };
         let res = self.ed.transact("Pegar de otro proyecto", |m| {
-            m.paste_clip(&clip, level, shift)
+            let mut added = match &clip {
+                Some(clip) => m.paste_clip(clip, level, shift)?,
+                None => BTreeSet::new(),
+            };
+            let new = m.paste_loose(&source, &loose, &level_of);
+            if !new.is_empty() && (shift.x.abs() > 1e-12 || shift.y.abs() > 1e-12) {
+                let sel: BTreeSet<Element> = new.iter().filter_map(|id| loose_of(m, *id)).collect();
+                crate::xform::transform(
+                    m,
+                    &sel,
+                    &archisim_draft::transform::Transform::translate(shift),
+                    false,
+                )?;
+            }
+            added.extend(new);
+            Ok(added)
         });
         match res {
             Ok(added) => {
                 let m = self.ed.model();
-                self.ed.selection = added.iter().filter_map(|id| element_of(m, *id)).collect();
+                self.ed.selection = added
+                    .iter()
+                    .filter_map(|id| element_of(m, *id).or_else(|| loose_of(m, *id)))
+                    .collect();
                 let n = self.ed.selection.len();
                 let mut say = format!("Pegado de «{from}» ({n}), con sus tipos y materiales.");
                 if left > 0 {
                     say.push_str(&format!(
-                        " {left} no se pueden llevar a otro proyecto (cotas, dibujo 2D, instalaciones…)."
+                        " {left} no se pueden llevar a otro proyecto (planos, vistas, terreno…)."
                     ));
                 }
                 self.say(say);
@@ -409,4 +540,37 @@ impl ArchiSimApp {
             self.switch_project(i);
         }
     }
+}
+
+/// The level an element copied stands on (for where it lands).
+fn element_level(m: &Model, e: &Element) -> Option<archisim_core::LevelId> {
+    Some(match *e {
+        Element::Wall(id) => m.wall(id)?.level,
+        Element::Slab(id) => m.slab(id)?.level,
+        Element::Ceiling(id) => m.ceiling(id)?.level,
+        Element::Column(id) => m.column(id)?.level,
+        Element::Beam(id) => m.beam(id)?.level,
+        Element::Object(id) => m.object(id)?.level,
+        Element::Room(id) => m.room(id)?.level,
+        Element::Stair(id) => m.stair(id)?.level,
+        Element::Railing(id) => m.railing(id)?.level,
+        Element::CurtainWall(id) => m.curtain_wall(id)?.level,
+        Element::Roof(id) => m.roof(id)?.level,
+        Element::Footing(id) => m.footing(id)?.level,
+        Element::Box(id) => m.modular_box(id)?.level,
+        Element::Opening(id) => m.wall(m.opening(id)?.wall)?.level,
+        Element::Draft(id) => match m.draft(id)?.view {
+            archisim_core::ViewRef::Level(l) => l,
+            _ => return None,
+        },
+        Element::Dimension(id) => m.dimension(id)?.level,
+        Element::Run(id) => m.run(id)?.level,
+        Element::Device(id) => m.device(id)?.level,
+        Element::Plot(id) => m.plot(id)?.level,
+        Element::Road(id) => m.road(id)?.level,
+        Element::Roundabout(id) => m.roundabout(id)?.level,
+        Element::Marking(id) => m.marking(id)?.level,
+        Element::Surface(id) => m.surface(id)?.level,
+        _ => return None,
+    })
 }

@@ -399,4 +399,41 @@ mod tests {
         };
         assert!(!archisim_plan::render_plan(&m, m.levels()[0].id, &far).contains("frame-cut"));
     }
+
+    #[test]
+    fn the_trusses_and_framed_members_are_worked_out_by_their_pieces() {
+        let m = super::build().unwrap();
+        let a = archisim_struct::analysis::analyse(&m);
+        let checks = archisim_struct::all_checks(&m, &a);
+        let lattice: Vec<_> = checks
+            .iter()
+            .filter(|c| c.rule.starts_with("Celosía"))
+            .collect();
+        // The steel floor's lattice joists and both roofs' trusses.
+        assert!(
+            lattice
+                .iter()
+                .any(|c| c.what.starts_with("Vigueta en celosía")),
+            "{lattice:?}"
+        );
+        assert!(lattice.iter().any(|c| c.what.starts_with("Cercha")));
+        // Pieces in tension or compression of a few kN, not a mechanism.
+        for c in &lattice {
+            assert!(c.ratio.is_finite() && c.ratio < 5.0, "{c:?}");
+        }
+        // The floor joists bear on the wall across the middle too.
+        assert!(lattice
+            .iter()
+            .any(|c| c.what.contains("Vigueta en celosía de 3,")));
+        let framed: Vec<_> = checks
+            .iter()
+            .filter(|c| c.what.contains("(entramado ligero)"))
+            .collect();
+        assert!(framed
+            .iter()
+            .any(|c| c.rule.starts_with("Pilar de entramado")));
+        assert!(framed
+            .iter()
+            .any(|c| c.rule.starts_with("Viga de entramado")));
+    }
 }

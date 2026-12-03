@@ -1398,6 +1398,11 @@ impl ArchiSimApp {
         self.wall_tool.finish();
         self.slab_tool.finish();
         self.plan.clear();
+        // What was being drawn aside, or kept, of the other project.
+        self.section_cache = None;
+        self.section_stash.clear();
+        self.section_pending = None;
+        self.sheet_pending = None;
         self.fit_requested = true;
         self.v3d.reset();
         // A project opened starts with its lowest plan, as a new window.
@@ -2816,8 +2821,10 @@ impl ArchiSimApp {
         // the window's close button.
         let quit = crate::open_files::take_quit();
         if (quit || ctx.input(|i| i.viewport().close_requested())) && !self.allow_close {
-            // A shared project keeps its working copy in the folder.
+            // A shared project keeps its working copy in the folder (those
+            // open in other tabs too).
             self.team_closing();
+            self.park_teams_closing();
             if self.ed.is_modified() {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                 self.pending = Some(Pending::Quit);

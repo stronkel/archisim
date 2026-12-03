@@ -1285,6 +1285,17 @@ pub fn check(model: &Model, td: &Takedown, wind: Option<&BuildingWind>) -> Vec<C
         let Some(f) = model.type_framing(type_id) else {
             continue;
         };
+        // The trusses as lattices; the joists and rafters of no truss as
+        // beams.
+        let taken = crate::trusses::lattices(
+            model, td, &plates, i, f, &members, subject, &combos, &cases, &mut out,
+        );
+        let members: Vec<Member> = members
+            .into_iter()
+            .enumerate()
+            .filter(|(k, _)| !taken.contains(k))
+            .map(|(_, m)| m)
+            .collect();
         spans_of(
             model, td, &plates, i, f, &members, subject, &combos, &cases, &mut out,
         );

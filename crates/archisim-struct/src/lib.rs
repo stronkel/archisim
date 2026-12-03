@@ -62,6 +62,7 @@ pub mod stability;
 pub mod stairs;
 pub mod text;
 pub mod timber;
+pub mod trusses;
 pub mod weights;
 pub mod wind;
 

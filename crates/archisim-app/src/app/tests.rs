@@ -273,6 +273,117 @@ fn projects_open_side_by_side_and_paste_into_each_other() {
     assert_eq!(h.model().walls().count(), 4);
 }
 
+/// What is not a building's (2D lines, dimensions, pipes, roads) also goes
+/// from one open project to another, with its materials; and a project in
+/// team stays shared while another one is shown.
+#[test]
+fn drawings_services_and_roads_go_to_another_project() {
+    let mut h = Harness::new(Editor::new_project());
+    let level = h.app.ed.level;
+    let (line, run, road, dim) = {
+        let m = &mut h.app.ed;
+        let line = m
+            .transact("Línea", |m| {
+                m.add_draft(archisim_core::NewDraft {
+                    view: archisim_core::ViewRef::Level(level),
+                    layer: archisim_core::LAYER_ZERO,
+                    shape: archisim_core::Shape::Line {
+                        a: p(0.0, 0.0),
+                        b: p(3.0, 0.0),
+                    },
+                    color: None,
+                    weight: None,
+                    line: None,
+                })
+            })
+            .unwrap();
+        let run = m
+            .transact("Tubería", |m| {
+                m.add_run(archisim_core::NewRun {
+                    level,
+                    system: archisim_core::ServiceSystem::ColdWater,
+                    path: vec![p(0.0, 1.0), p(4.0, 1.0)],
+                    elevation: 0.3,
+                    width: 0.025,
+                    height: 0.025,
+                    slope: 0.0,
+                })
+            })
+            .unwrap();
+        let asphalt = m.model().materials().next().unwrap().id;
+        let road = m
+            .transact("Calle", |m| {
+                m.add_road(archisim_core::NewRoad {
+                    name: "Calle".into(),
+                    level,
+                    axis: vec![p(0.0, 10.0), p(30.0, 10.0)],
+                    section: archisim_core::RoadSection::default(),
+                    top_offset: 0.0,
+                    profile: Vec::new(),
+                    changes: Vec::new(),
+                    pavement: asphalt,
+                    kerb_material: asphalt,
+                    sidewalk_material: asphalt,
+                })
+            })
+            .unwrap();
+        let dim = m
+            .transact("Cota", |m| {
+                m.add_dimension(archisim_core::NewDimension {
+                    level,
+                    points: vec![p(0.0, 0.0), p(3.0, 0.0)],
+                    direction: p(1.0, 0.0),
+                    position: p(0.0, -1.0),
+                })
+            })
+            .unwrap();
+        (line, run, road, dim)
+    };
+    let pavement = h.model().road(road).unwrap().pavement;
+    let pavement_name = h.model().material(pavement).unwrap().name.clone();
+    h.app.ed.selection = [
+        Element::Draft(line),
+        Element::Run(run),
+        Element::Road(road),
+        Element::Dimension(dim),
+    ]
+    .into_iter()
+    .collect();
+    h.app.copy_selection(false);
+    // The first, shared in a team folder.
+    let dir = std::env::temp_dir().join(format!("archisim-equipo-pegar-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    h.app.start_team(&dir, "Antonio", true);
+    assert!(h.app.team.is_some());
+    let shared = h.app.project_here();
+    // A second project: the first stays open, and shared.
+    h.app.run_pending(Pending::New);
+    h.frame();
+    assert!(h.app.team.is_none());
+    let second = h.app.project_here();
+    h.app.paste_at(Some(p(100.0, 50.0)));
+    h.frame();
+    let m = h.model();
+    assert_eq!(m.drafts().count(), 1, "the line");
+    assert_eq!(m.runs().count(), 1);
+    assert_eq!(m.roads().count(), 1);
+    assert_eq!(m.dimensions().count(), 1);
+    assert_eq!(h.app.ed.selection.len(), 4);
+    // Moved with them, round the point asked for.
+    let pasted = m.roads().next().unwrap();
+    assert!(pasted.axis[0].x > 70.0, "{:?}", pasted.axis);
+    assert_eq!(m.material(pasted.pavement).unwrap().name, pavement_name);
+    // Back to the first: still in its team.
+    h.app.switch_project(shared);
+    h.frame();
+    assert!(h.app.team.is_some(), "the first is still shared");
+    h.app.switch_project(second);
+    h.frame();
+    assert!(h.app.team.is_none());
+    std::fs::remove_dir_all(&dir).ok();
+}
+
 #[test]
 fn floating_panels_leave_the_drawing_whole() {
     let mut h = Harness::new(Editor::new_project());

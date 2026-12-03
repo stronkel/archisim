@@ -489,9 +489,11 @@ impl View3dState {
         self.scene_key = None;
     }
 
-    /// Forgets the scene, for a project just opened.
+    /// Forgets the scene, for a project just opened: also the one being
+    /// built aside, which is the other project's.
     pub fn reset(&mut self) {
         self.scene_key = None;
+        self.scene_job = None;
         self.fit_requested = true;
     }
 

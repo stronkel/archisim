@@ -292,6 +292,242 @@ fn steel_checks(model: &Model, an: &Analysis, e: &Envelope, out: &mut Vec<Check>
     });
 }
 
+/// A column or beam whose type is a light frame, by its profiles: a column
+/// as its posts sharing the axial force and the bending (each buckling
+/// over the height, about its weak axis over half, stitched to the
+/// others); a beam as its two or more members side by side sharing the
+/// moment and the shear, or as a lattice (its chords taking the moment
+/// over the depth between them, its diagonals the shear). Whether it was
+/// one.
+fn framed_checks(model: &Model, an: &Analysis, e: &Envelope, out: &mut Vec<Check>) -> bool {
+    use archisim_core::FrameMaterial;
+    use archisim_geom::framing::{beam_members, column_members, Role};
+    let (members, type_id, subject, len) = match e.owner {
+        Owner::Column(id) => {
+            let Some(c) = model.column(id) else {
+                return false;
+            };
+            (
+                column_members(model, id),
+                c.member_type,
+                Subject::Column(id),
+                c.height,
+            )
+        }
+        Owner::Beam(id) => {
+            let Some(b) = model.beam(id) else {
+                return false;
+            };
+            (
+                beam_members(model, id),
+                b.member_type,
+                Subject::Beam(id),
+                b.length(),
+            )
+        }
+    };
+    let Some(f) = model.type_framing(type_id.0) else {
+        return false;
+    };
+    if members.is_empty() {
+        return false;
+    }
+    let name = model
+        .member_type(type_id)
+        .map_or(String::new(), |t| t.name.clone());
+    let altitude = model.site_altitude();
+    let column = matches!(e.owner, Owner::Column(_));
+    let posts: Vec<_> = members
+        .iter()
+        .filter(|m| matches!(m.role, Role::Post | Role::BeamMember))
+        .collect();
+    let webs: Vec<_> = members.iter().filter(|m| m.role == Role::Web).collect();
+    let lattice = !column && !webs.is_empty();
+    let n_main = if lattice {
+        1.0
+    } else {
+        posts.len().max(1) as f64
+    };
+    // The depth between the chords of a lattice beam.
+    let depth = if lattice {
+        let z: Vec<f64> = posts
+            .iter()
+            .map(|m| (m.start[2] + m.end[2]) / 2.0)
+            .collect();
+        let (lo, hi) = z
+            .iter()
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| {
+                (a.min(*v), b.max(*v))
+            });
+        (hi - lo).max(0.05)
+    } else {
+        0.0
+    };
+    let web_len = webs.iter().map(|m| m.length()).fold(0.0, f64::max).max(0.1);
+    // The length of a chord between the nodes of its lattice.
+    let panel = if lattice {
+        (2.0 * len / webs.len().max(2) as f64).max(0.2)
+    } else {
+        len
+    };
+    let section = posts.first().map_or(f.stud.clone(), |m| m.section.clone());
+    let web_section = webs.first().map_or(f.stud.clone(), |m| m.section.clone());
+    let mut worst = (0.0f64, String::new());
+    for (ci, list) in e.by_combination.iter().enumerate() {
+        let combo = &an.combinations[ci];
+        if !matches!(combo.kind, ComboKind::Ultimate | ComboKind::Seismic) {
+            continue;
+        }
+        for fo in list {
+            let n = fo[0];
+            let m = fo[4].abs() + fo[5].abs();
+            let v = fo[1].abs().max(fo[2].abs());
+            let (u, what) = match f.material {
+                FrameMaterial::Steel => {
+                    let c = crate::cold::Cold::from_section(&section);
+                    let g = c.gross();
+                    let nt = g.a * crate::cold::FYB / crate::cold::GAMMA_M0 / 1000.0;
+                    if column {
+                        let (nb, _) = c.nb_rd(len, Some(len / 2.0));
+                        let ni = n.abs() / n_main;
+                        let mi = m / n_main;
+                        let u = if n < 0.0 { ni / nb } else { ni / nt } + mi / c.mc_rd();
+                        (
+                            u,
+                            format!(
+                                "{} montantes {}: N {} kN y M {} kN·m cada uno (Nb,Rd {}, Mc,Rd {})",
+                                n_main,
+                                section.name,
+                                dec(ni, 1),
+                                dec(mi, 2),
+                                dec(nb, 1),
+                                dec(c.mc_rd(), 2)
+                            ),
+                        )
+                    } else if lattice {
+                        let chord = m / depth;
+                        let (nb, _) = c.nb_rd(panel, None);
+                        let cw = crate::cold::Cold::from_section(&web_section);
+                        let (nbw, _) = cw.nb_rd(web_len, Some(web_len));
+                        let web = v * std::f64::consts::SQRT_2;
+                        let u = (chord / nb).max(web / nbw);
+                        (
+                            u,
+                            format!(
+                                "cordones {} a {} m: {} kN (Nb,Rd {}); diagonales {}: {} kN (Nb,Rd {})",
+                                section.name,
+                                dec(depth, 2),
+                                dec(chord, 1),
+                                dec(nb, 1),
+                                web_section.name,
+                                dec(web, 1),
+                                dec(nbw, 1)
+                            ),
+                        )
+                    } else {
+                        let mc = c.mc_rd() * n_main;
+                        let vb = c.vb_rd() * n_main;
+                        (
+                            (m / mc).max(v / vb),
+                            format!(
+                                "{} perfiles {}: M {} kN·m (Mc,Rd {}), V {} kN (Vb,Rd {})",
+                                n_main,
+                                section.name,
+                                dec(m, 2),
+                                dec(mc, 2),
+                                dec(v, 1),
+                                dec(vb, 1)
+                            ),
+                        )
+                    }
+                }
+                FrameMaterial::Timber => {
+                    let p = crate::timber::Piece::from_section(&section);
+                    let kmod = crate::timber::kmod_of(combo, altitude);
+                    if column {
+                        let ni = n.abs() / n_main;
+                        let mi = m / n_main;
+                        let u = if n < 0.0 {
+                            p.compression_bending(ni, mi, len, Some(len / 2.0), kmod)
+                        } else {
+                            p.tension(ni, kmod) + p.bending_shear(mi, 0.0, kmod).0
+                        };
+                        (
+                            u,
+                            format!(
+                                "{} piezas {}: N {} kN y M {} kN·m cada una, kmod {}",
+                                n_main,
+                                section.name,
+                                dec(ni, 1),
+                                dec(mi, 2),
+                                dec(kmod, 1)
+                            ),
+                        )
+                    } else if lattice {
+                        let chord = m / depth;
+                        let pw = crate::timber::Piece::from_section(&web_section);
+                        let web = v * std::f64::consts::SQRT_2;
+                        let u = p
+                            .compression_bending(chord, 0.0, panel, None, kmod)
+                            .max(pw.compression_bending(web, 0.0, web_len, Some(web_len), kmod));
+                        (
+                            u,
+                            format!(
+                                "cordones {} a {} m: {} kN; diagonales: {} kN, kmod {}",
+                                section.name,
+                                dec(depth, 2),
+                                dec(chord, 1),
+                                dec(web, 1),
+                                dec(kmod, 1)
+                            ),
+                        )
+                    } else {
+                        let (um, uv) = p.bending_shear(m / n_main, v / n_main, kmod);
+                        (
+                            um.max(uv),
+                            format!(
+                                "{} piezas {}: M {} kN·m, V {} kN, kmod {}",
+                                n_main,
+                                section.name,
+                                dec(m, 2),
+                                dec(v, 1),
+                                dec(kmod, 1)
+                            ),
+                        )
+                    }
+                }
+            };
+            if u > worst.0 || worst.1.is_empty() {
+                worst = (u, what);
+            }
+        }
+    }
+    out.push(Check {
+        subject,
+        what: format!("{name} (entramado ligero): {}", worst.1),
+        rule: match (column, f.material) {
+            (true, archisim_core::FrameMaterial::Steel) => {
+                "Pilar de entramado: montantes a compresión, pandeo y flexión (EN 1993-1-3, 6.2.5 y 6.3)"
+            }
+            (true, _) => "Pilar de entramado: piezas a compresión y flexión (EN 1995-1-1, 6.3.2)",
+            (false, archisim_core::FrameMaterial::Steel) => {
+                "Viga de entramado: perfiles a flexión y cortante o celosía (EN 1993-1-3, 6.1)"
+            }
+            (false, _) => "Viga de entramado: flexión y cortante o celosía (EN 1995-1-1, 6.1)",
+        },
+        ratio: worst.0,
+        status: status(worst.0),
+        advice: (worst.0 > 1.0).then(|| {
+            if column {
+                "más montantes o de más espesor".to_string()
+            } else {
+                "más canto, más perfiles o de más espesor".to_string()
+            }
+        }),
+    });
+    true
+}
+
 /// Strength class values, N/mm²: fm, ft0, fc0, fc90, fv, E0mean, E005.
 pub fn timber_values(c: TimberClass) -> [f64; 7] {
     match c {
@@ -396,6 +632,11 @@ fn timber_checks(model: &Model, an: &Analysis, e: &Envelope, out: &mut Vec<Check
 pub fn check(model: &Model, an: &Analysis) -> Vec<Check> {
     let mut out = Vec::new();
     for e in &an.envelopes {
+        // A column or beam of light frame: by its profiles, not its type's
+        // overall section.
+        if framed_checks(model, an, e, &mut out) {
+            continue;
+        }
         match an.model.kinds.get(&e.owner) {
             Some(Kind::Steel) => steel_checks(model, an, e, &mut out),
             Some(Kind::Timber) => timber_checks(model, an, e, &mut out),
