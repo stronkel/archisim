@@ -6,6 +6,18 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-03 (217) · v0.130: oferta de fachada de steel frame (Aljaraque), celosías y proyectos abiertos
+
+Rama `bloque/oferta-entramado`, sobre la 0.129. Sin cambios de formato.
+
+- **Hecho**:
+  - Para la oferta de la fachada de la vivienda tipo 4 del PPR 4 de Aljaraque (Promociones Onuba; el modelo se hizo fuera del repositorio con los vectores del PDF a 1:100, no se sube): la compra de lo que no va en cajas (`boards::loose_shopping_list`, `loose_shopping_list_of`, bloque «Obra» en `shopping_csv`, `purchases_csv`; `archisim compra … --tipo`), las capas de dentro del entramado bajo el forjado o la cubierta (`slab_under_side`), los acabados húmedos fuera de las placas, y el entramado parado en los pilares (`framing::pillar_spans`).
+  - Punto 2: `archisim_struct::trusses` (celosías de cubierta y de forjado: agrupadas por plano vertical, tirante a los cabios en los talones, cabios entre sí en la cumbrera, apoyos en los extremos del cordón inferior y en los muros de debajo, `lattices` devuelve lo que calcula para que `spans_of` no lo repita como vigas); en `deck_members` el replanteo desde el mismo lado en las dos aguas; `frame_members::framed_checks` para pilares y vigas de entramado.
+  - Punto 3: `Model::paste_loose` (dibujo 2D de planta, cotas sin anclar, tuberías, aparatos, parcelas, calles, glorietas, marcas y superficies, con materiales y capas por nombre) y su uso en `paste_from_other` (`loose_id`, `loose_of`, `element_level`); el equipo se aparca con su proyecto (`Parked::team`, `park_teams_closing`) y un proyecto en equipo cuenta como «que vale la pena guardar».
+  - Punto 4: al cambiar de proyecto se olvidan la escena 3D que se estaba haciendo aparte, las secciones y planos en curso y guardados; prueba `two_projects_never_share_a_revision`.
+- **Pendiente**: de Antonio para Aljaraque, la altura de la fachada (supuesta 3,30 m a coronación), las ventanas pequeñas y si entra el vuelo del porche; el `.asmaq` de la Pinnacle.
+- **Qué debe probar Antonio**: `cargo run -p archisim-cli -- entramado out/` y después `cargo run -p archisim-cli -- estructura out/entramado.archisim out/` (en el anejo, «Celosía» y «Pilar de entramado»); abre dos proyectos, copia una calle y unas líneas en uno y pégalas en el otro.
+
 ## 2026-12-02 (216) · v0.129: Inicio con los proyectos abiertos y planta en blanco al abrir un reciente
 
 Rama `bloque/inicio-proyectos`, sobre `main` (con #256 y #257 ya unidos). Sin cambios de formato.

@@ -8,6 +8,16 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+## 0.130.0
+
+- **Fachadas de steel frame entre pilares**: el entramado de un muro se para a cada lado de los pilares de la estructura que lo atraviesan, con un panel a cada lado. Los planos de taller, la perfiladora y la compra ya salen así.
+- **Lista de compra de una obra in situ**: Archivo → Exportar → Lista de compra saca también lo que no va en cajas, y `archisim compra … --tipo «Fachada…»` la de un tipo de muro solo, para ofertar una fachada.
+- **Las placas por dentro se paran bajo la cubierta**: un peto ya no lleva placa de yeso por dentro, y los enlucidos y revocos no se cuentan como placas.
+- **Cerchas y viguetas en celosía calculadas como celosías**: cada montante, diagonal y cordón a tracción o compresión con su pandeo entre nudos, apoyadas también en los muros de en medio, y la flecha a L/300. Los cabios de las dos aguas quedan a pares.
+- **Pilares y vigas de entramado** comprobados por sus perfiles (montantes, cajones o celosía), no por la sección del tipo.
+- **Copiar entre proyectos abiertos**: ahora pasan también el dibujo 2D de la planta, las cotas, las tuberías y aparatos, y las calles, parcelas, glorietas, marcas viales y superficies urbanas, con sus materiales.
+- **Un proyecto en equipo sigue compartido** mientras se trabaja en otro abierto; al volver recoge lo que haya llegado.
+
 ## 0.129.0
 
 - **Abrir un proyecto reciente desde Inicio con otro abierto ya no lo deja en blanco**: los dos proyectos compartían la numeración interna de sus cambios y el dibujo de la planta podía tomar el modelo del otro. Ahora cada proyecto abierto tiene la suya.

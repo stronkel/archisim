@@ -232,25 +232,26 @@ impl Model {
             mats.insert(id, x);
             x
         };
-        let opt = |me: &mut Model, mat: &mut dyn FnMut(&mut Model, MaterialId) -> MaterialId, id: Option<MaterialId>| {
-            id.map(|i| mat(me, i))
-        };
+        let opt = |me: &mut Model,
+                   mat: &mut dyn FnMut(&mut Model, MaterialId) -> MaterialId,
+                   id: Option<MaterialId>| { id.map(|i| mat(me, i)) };
         // The 2D drawn on a plan, on its layer (by name).
         for d in src.drafts.values().filter(|d| ids.contains(&d.id.0)) {
             let ViewRef::Level(l) = d.view else { continue };
             let Some(level) = level_of(l) else { continue };
             let layer = match src.draw_layers.get(&d.layer) {
-                Some(src_layer) => match self.draw_layers.values().find(|x| x.name == src_layer.name)
-                {
-                    Some(x) => x.id,
-                    None => {
-                        let new = DrawLayerId(self.take_id());
-                        let mut copy = src_layer.clone();
-                        copy.id = new;
-                        self.draw_layers.insert(new, copy);
-                        new
+                Some(src_layer) => {
+                    match self.draw_layers.values().find(|x| x.name == src_layer.name) {
+                        Some(x) => x.id,
+                        None => {
+                            let new = DrawLayerId(self.take_id());
+                            let mut copy = src_layer.clone();
+                            copy.id = new;
+                            self.draw_layers.insert(new, copy);
+                            new
+                        }
                     }
-                },
+                }
                 None => crate::drafting::LAYER_ZERO,
             };
             let id = DraftId(self.take_id());
@@ -263,7 +264,9 @@ impl Model {
             out.insert(id.0);
         }
         for d in src.dimensions.values().filter(|d| ids.contains(&d.id.0)) {
-            let Some(level) = level_of(d.level) else { continue };
+            let Some(level) = level_of(d.level) else {
+                continue;
+            };
             let id = DimensionId(self.take_id());
             let mut copy = d.clone();
             copy.id = id;
@@ -273,7 +276,9 @@ impl Model {
             out.insert(id.0);
         }
         for r in src.runs.values().filter(|r| ids.contains(&r.id.0)) {
-            let Some(level) = level_of(r.level) else { continue };
+            let Some(level) = level_of(r.level) else {
+                continue;
+            };
             let id = RunId(self.take_id());
             let mut copy = r.clone();
             copy.id = id;
@@ -283,7 +288,9 @@ impl Model {
             out.insert(id.0);
         }
         for d in src.devices.values().filter(|d| ids.contains(&d.id.0)) {
-            let Some(level) = level_of(d.level) else { continue };
+            let Some(level) = level_of(d.level) else {
+                continue;
+            };
             let id = DeviceId(self.take_id());
             let mut copy = d.clone();
             copy.id = id;
@@ -301,7 +308,9 @@ impl Model {
             out.insert(id.0);
         }
         for p in src.plots.values().filter(|p| ids.contains(&p.id.0)) {
-            let Some(level) = level_of(p.level) else { continue };
+            let Some(level) = level_of(p.level) else {
+                continue;
+            };
             let id = PlotId(self.take_id());
             let mut copy = p.clone();
             copy.id = id;
@@ -311,7 +320,9 @@ impl Model {
             out.insert(id.0);
         }
         for r in src.roads.values().filter(|r| ids.contains(&r.id.0)) {
-            let Some(level) = level_of(r.level) else { continue };
+            let Some(level) = level_of(r.level) else {
+                continue;
+            };
             let id = RoadId(self.take_id());
             let mut copy = r.clone();
             copy.id = id;
@@ -333,7 +344,9 @@ impl Model {
             out.insert(id.0);
         }
         for r in src.roundabouts.values().filter(|r| ids.contains(&r.id.0)) {
-            let Some(level) = level_of(r.level) else { continue };
+            let Some(level) = level_of(r.level) else {
+                continue;
+            };
             let id = RoundaboutId(self.take_id());
             let mut copy = r.clone();
             copy.id = id;
@@ -346,7 +359,9 @@ impl Model {
             out.insert(id.0);
         }
         for k in src.markings.values().filter(|k| ids.contains(&k.id.0)) {
-            let Some(level) = level_of(k.level) else { continue };
+            let Some(level) = level_of(k.level) else {
+                continue;
+            };
             let id = MarkingId(self.take_id());
             let mut copy = k.clone();
             copy.id = id;
@@ -357,7 +372,9 @@ impl Model {
             out.insert(id.0);
         }
         for k in src.surfaces.values().filter(|k| ids.contains(&k.id.0)) {
-            let Some(level) = level_of(k.level) else { continue };
+            let Some(level) = level_of(k.level) else {
+                continue;
+            };
             let id = SurfaceId(self.take_id());
             let mut copy = k.clone();
             copy.id = id;
