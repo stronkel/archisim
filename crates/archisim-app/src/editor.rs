@@ -1921,6 +1921,22 @@ mod tests {
     use super::*;
     use crate::pick::tests::room;
 
+    /// No two projects open share a revision, however many changes each
+    /// has: what is kept by revision (pictures, the model the drawing
+    /// threads take, tables) is never another project's.
+    #[test]
+    fn two_projects_never_share_a_revision() {
+        let mut a = Editor::new_project();
+        let b = Editor::new_project();
+        let start = a.revision();
+        for i in 0..20 {
+            a.add_level(&format!("P{i}"), 3.0 * (i + 1) as f64).unwrap();
+        }
+        assert!(a.revision() > start);
+        assert!(a.revision() >> 32 != b.revision() >> 32);
+        assert_ne!(a.revision(), b.revision());
+    }
+
     /// «Añadir planta» encima: the new level goes on top of the one in hand
     /// and those above move up by its height, in one undoable step.
     #[test]

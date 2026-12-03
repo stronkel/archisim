@@ -1398,6 +1398,11 @@ impl ArchiSimApp {
         self.wall_tool.finish();
         self.slab_tool.finish();
         self.plan.clear();
+        // What was being drawn aside, or kept, of the other project.
+        self.section_cache = None;
+        self.section_stash.clear();
+        self.section_pending = None;
+        self.sheet_pending = None;
         self.fit_requested = true;
         self.v3d.reset();
         // A project opened starts with its lowest plan, as a new window.
