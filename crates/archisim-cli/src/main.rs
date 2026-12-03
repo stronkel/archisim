@@ -240,11 +240,14 @@ Uso:
       paneles aislantes de 1200 × 3000 en vertical y en cremallera, y la
       placa cerámica de fachada en columnas de 1,20 con juntas a ±0,00 y
       2,50, con madera alrededor de puertas y ventanas.
-  archisim compra <proyecto> [carpeta]
+  archisim compra <proyecto> [carpeta] [--tipo «tipo de muro»]
       Las placas y tableros pieza a pieza (tableros.csv: marca, caja,
       material, formato y corte) y la lista de compra por caja y total
       (compra.csv): tableros en su formato comercial, perfiles en barras,
-      aislamiento, láminas, junta, uniones, chasis y tornillería.
+      aislamiento, láminas, junta, uniones, chasis y tornillería; lo que
+      no va en cajas (una obra hecha in situ), en el bloque «Obra». Con
+      --tipo, además compra-<tipo>.csv con los muros de ese tipo solos
+      (la fachada de una oferta).
   archisim perfiladora <proyecto> [carpeta] [--formato fichero.asmaq]
   archisim taller-entramado <proyecto> [carpeta]   # planos de taller por panel, montaje por planta y lista de compra
       El fichero de la perfiladora de todos los muros con entramado: cada
@@ -865,10 +868,27 @@ fn main() -> ExitCode {
         Some("compra") => match args.get(1) {
             Some(project) => {
                 let path = PathBuf::from(project);
-                let dir = PathBuf::from(args.get(2).map(String::as_str).unwrap_or("out"));
+                // `--tipo «nombre»`: the list of the walls of one type alone.
+                let mut rest: Vec<&String> = args.iter().skip(2).collect();
+                let only = rest.iter().position(|a| *a == "--tipo").and_then(|i| {
+                    let name = rest.get(i + 1).map(|s| s.to_string());
+                    rest.drain(i..(i + 2).min(rest.len()));
+                    name
+                });
+                let dir = PathBuf::from(rest.first().map(|s| s.as_str()).unwrap_or("out"));
                 report((|| {
                     let m = archisim_file::open(&path)?;
                     std::fs::create_dir_all(&dir)?;
+                    if let Some(name) = &only {
+                        let t = m
+                            .wall_types()
+                            .find(|t| &t.name == name)
+                            .ok_or_else(|| format!("no hay un tipo de muro «{name}»"))?;
+                        let list = archisim_geom::boards::loose_shopping_list_of(&m, Some(t.id));
+                        let file = dir.join(format!("compra-{}.csv", slug(name)));
+                        std::fs::write(&file, archisim_geom::boards::purchases_csv(&list))?;
+                        println!("Lista de compra de «{name}» en {}", file.display());
+                    }
                     let boards = archisim_geom::boards::all_boards(&m);
                     std::fs::write(
                         dir.join("tableros.csv"),
@@ -889,7 +909,7 @@ fn main() -> ExitCode {
                 })())
             }
             None => {
-                eprintln!("Uso: archisim compra <proyecto> [carpeta]");
+                eprintln!("Uso: archisim compra <proyecto> [carpeta] [--tipo «tipo de muro»]");
                 std::process::exit(2);
             }
         },

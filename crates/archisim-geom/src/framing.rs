@@ -386,6 +386,53 @@ fn wall_line(model: &Model, id: WallId) -> Option<WallLine> {
     })
 }
 
+/// Where along a straight wall's frame (from `u0` to `u1`) the pillars
+/// standing in it are, merged and sorted: those reaching across the frame's
+/// band for most of its height.
+fn pillar_spans(model: &Model, id: WallId, line: &WallLine, u0: f64, u1: f64) -> Vec<(f64, f64)> {
+    if line.curved {
+        return Vec::new();
+    }
+    let p0 = line.point(0.0, 0.0);
+    let t = line.tangent(0.0);
+    let n = t.perp_left();
+    let half = line.depth / 2.0;
+    let height = line.top - line.base;
+    let mut spans: Vec<(f64, f64)> = crate::junctions::wall_column_cuts(model, id)
+        .into_iter()
+        .filter(|c| {
+            let over = c.z.1.min(line.top) - c.z.0.max(line.base);
+            over > height * 0.5
+        })
+        .filter_map(|c| {
+            let us = c.outline.iter().map(|v| (*v - p0).dot(t));
+            let ns: Vec<f64> = c.outline.iter().map(|v| (*v - p0).dot(n)).collect();
+            let (nmin, nmax) = (
+                ns.iter().copied().fold(f64::INFINITY, f64::min),
+                ns.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+            );
+            // It must cut through the frame, not stand beside it.
+            if nmax < -half + 0.01 || nmin > half - 0.01 {
+                return None;
+            }
+            let (a, b) = us.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), u| {
+                (a.min(u), b.max(u))
+            });
+            let (a, b) = (a.max(u0), b.min(u1));
+            (b - a > 0.02).then_some((a, b))
+        })
+        .collect();
+    spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut out: Vec<(f64, f64)> = Vec::new();
+    for s in spans {
+        match out.last_mut() {
+            Some(l) if s.0 <= l.1 + 0.01 => l.1 = l.1.max(s.1),
+            _ => out.push(s),
+        }
+    }
+    out
+}
+
 /// How much the frame of `id` is lengthened (positive) or shortened at its
 /// start and end where it meets other walls (straight ones).
 fn wall_end_trims(model: &Model, id: WallId, line: &WallLine) -> [f64; 2] {
@@ -644,13 +691,37 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
     // The panels: as many as the lorry needs, as even as the studs let
     // them be, cut at a regular stud clear of the holes.
     // The wall's own joints first; then each stretch as the lorry needs.
+    // The pillars standing in the wall: the frame stops at each side of
+    // them (a façade framed between the structure's columns).
+    let pillars = pillar_spans(model, id, &line, u0, u1);
+    let in_pillar = |u: f64| pillars.iter().any(|p| u > p.0 - 1e-6 && u < p.1 + 1e-6);
+    let (u0, u1) = (
+        pillars
+            .iter()
+            .find(|p| p.0 <= u0 + 1e-6)
+            .map_or(u0, |p| p.1),
+        pillars
+            .iter()
+            .find(|p| p.1 >= u1 - 1e-6)
+            .map_or(u1, |p| p.0),
+    );
+    if u1 - u0 < f.stud.width * 2.0 {
+        return Vec::new();
+    }
     let mut cuts = vec![u0];
     let mut fixed: Vec<f64> = edits
         .cuts
         .iter()
         .copied()
-        .filter(|&c| c > u0 + 0.3 && c < u1 - 0.3 && !in_hole(c))
+        .filter(|&c| c > u0 + 0.3 && c < u1 - 0.3 && !in_hole(c) && !in_pillar(c))
         .collect();
+    for p in &pillars {
+        if p.0 > u0 + 1e-6 && p.1 < u1 - 1e-6 {
+            fixed.push(p.0);
+            fixed.push(p.1);
+        }
+    }
+    fixed.sort_by(f64::total_cmp);
     fixed.push(u1);
     for stop in fixed {
         loop {
@@ -665,7 +736,11 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
                 .iter()
                 .copied()
                 .filter(|&s| {
-                    s > from + 0.6 && s <= from + PANEL_MAX && stop - s > 0.6 && !in_hole(s)
+                    s > from + 0.6
+                        && s <= from + PANEL_MAX
+                        && stop - s > 0.6
+                        && !in_hole(s)
+                        && !in_pillar(s)
                 })
                 .min_by(|a, b| (a - aim).abs().total_cmp(&(b - aim).abs()));
             match cut {
@@ -755,8 +830,17 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
         }
         knots.windows(2).map(|w| (w[0], w[1])).collect()
     };
+    // The stretches of `cuts` that are a pillar: no frame there.
+    let skip: Vec<bool> = cuts
+        .windows(2)
+        .map(|c| in_pillar((c[0] + c[1]) / 2.0))
+        .collect();
+    let skipped = |i: usize| skip.get(i).copied().unwrap_or(false);
     for (pi, pair) in cuts.windows(2).enumerate() {
         let (pa, pb) = (pair[0], pair[1]);
+        if skipped(pi) {
+            continue;
+        }
         // The studs of this panel: both ends (double at the ends of the
         // wall) and the regular ones in between, clear of the holes.
         // Each stud: where along the wall, bottom, top, role and which way
@@ -764,7 +848,10 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
         let mut studs: Vec<(f64, f64, f64, Role, f64)> = Vec::new();
         let full = |u: f64, k: f64| (u, stud_lo, stud_hi(u), Role::Stud, k);
         // The ends of the panel; at the ends of the wall, the post chosen.
-        for (end, inward, wall_end) in [(pa, 1.0, pi == 0), (pb, -1.0, pi + 2 == cuts.len())] {
+        // Against a pillar, a panel ends as at the end of the wall.
+        let first = pi == 0 || skipped(pi - 1);
+        let last = pi + 2 == cuts.len() || skipped(pi + 1);
+        for (end, inward, wall_end) in [(pa, 1.0, first), (pb, -1.0, last)] {
             let kind = if wall_end {
                 lay_out.ends
             } else {
@@ -1134,7 +1221,22 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
     // The second top plate of timber, over the whole wall.
     if !steel {
         let all: Vec<f64> = regular.clone();
-        for (a, b) in pieces(u0, u1, true, &all) {
+        // The plates run on from panel to panel, broken at the pillars.
+        let mut runs: Vec<(f64, f64)> = Vec::new();
+        for (i, c) in cuts.windows(2).enumerate() {
+            if skipped(i) {
+                continue;
+            }
+            match runs.last_mut() {
+                Some(r) if (r.1 - c[0]).abs() < 1e-9 => r.1 = c[1],
+                _ => runs.push((c[0], c[1])),
+            }
+        }
+        for (a, b) in runs
+            .iter()
+            .flat_map(|&(ra, rb)| pieces(ra, rb, true, &all))
+            .collect::<Vec<_>>()
+        {
             let z = |u: f64| {
                 let s = line.top_slope(u);
                 line.top_at(u) - tw / 2.0 * (1.0 + s * s).sqrt()
@@ -1192,7 +1294,7 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
         out = broken;
         for (pi, pair) in cuts.windows(2).enumerate() {
             let (pa, pb) = (pair[0], pair[1]);
-            if z > line.top_at((pa + pb) / 2.0) - tw * 2.0 {
+            if skipped(pi) || z > line.top_at((pa + pb) / 2.0) - tw * 2.0 {
                 continue;
             }
             // The runs of the panel clear of the holes at that height.
@@ -1321,7 +1423,12 @@ fn deck_members(
     if outline.len() < 3 {
         return out;
     }
-    let across_dir = dir.perp_left();
+    // Set out from the same side whichever way the deck runs: the rafters
+    // of the two planes of a gable stand in pairs (each pair a truss).
+    let mut across_dir = dir.perp_left();
+    if across_dir.x < -1e-9 || (across_dir.x.abs() <= 1e-9 && across_dir.y < 0.0) {
+        across_dir = across_dir * -1.0;
+    }
     let rim_w = f.track.width;
     let half = f.stud.width / 2.0;
     let mk = |role: Role, a: Point2, b: Point2, open: Vec2| {
@@ -3110,6 +3217,71 @@ pub(crate) mod tests {
                     triangles: member_triangles(x),
                 };
                 assert!(s.volume() > 0.0, "{x:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_frame_stops_at_the_pillars_in_the_wall() {
+        for material in FrameMaterial::ALL {
+            let mut m = framed_house(material);
+            // The first wall: from (0, 0) to (9, 0), or the other way.
+            let wall = m
+                .walls()
+                .find(|w| w.start.y.abs() < 1e-9 && w.end.y.abs() < 1e-9)
+                .unwrap()
+                .clone();
+            let steel = m.add_material("Acero", "metal", [150, 150, 150], CutPattern::Solid);
+            let pillar = m
+                .add_member_type(
+                    "Pilar 25×25",
+                    MemberUsage::Column,
+                    steel,
+                    Profile::Rectangle {
+                        width: 0.25,
+                        depth: 0.25,
+                    },
+                )
+                .unwrap();
+            m.add_column(NewColumn {
+                member_type: pillar,
+                level: wall.level,
+                position: Point2::new(4.5, 0.0),
+                rotation: 0.0,
+                base_offset: 0.0,
+                top: WallTop::Unconnected,
+                height: 2.7,
+            })
+            .unwrap();
+            let members = wall_members(&m, wall.id);
+            // Nothing of the frame in the pillar, from 4,375 to 4,625.
+            let u_of = |p: P3| {
+                let (dx, dy) = (wall.end.x - wall.start.x, wall.end.y - wall.start.y);
+                let len = dx.hypot(dy);
+                ((p[0] - wall.start.x) * dx + (p[1] - wall.start.y) * dy) / len
+            };
+            let start_u = u_of([4.375, 0.0, 0.0]).min(u_of([4.625, 0.0, 0.0]));
+            let end_u = u_of([4.375, 0.0, 0.0]).max(u_of([4.625, 0.0, 0.0]));
+            for x in &members {
+                let (a, b) = (x.along[0].min(x.along[1]), x.along[0].max(x.along[1]));
+                assert!(
+                    b <= start_u + 1e-6 || a >= end_u - 1e-6,
+                    "{material:?}: {:?} from {a} to {b}",
+                    x.role
+                );
+            }
+            // A panel either side, each closed by its end studs at the pillar.
+            let panels: std::collections::BTreeSet<usize> =
+                members.iter().filter_map(|x| x.panel).collect();
+            assert!(panels.len() >= 2, "{panels:?}");
+            for edge in [start_u, end_u] {
+                assert!(
+                    members
+                        .iter()
+                        .filter(|x| x.role == Role::Stud)
+                        .any(|x| (x.along[0] - edge).abs() < 0.12),
+                    "{material:?}: no stud by the pillar at {edge}"
+                );
             }
         }
     }
