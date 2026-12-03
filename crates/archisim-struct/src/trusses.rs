@@ -214,7 +214,7 @@ fn solve(
                 .map(|e| project(p, e.1, e.2))
                 .filter(|(_, d)| *d < 0.35)
                 .min_by(|x, y| x.1.total_cmp(&y.1))
-                .map_or((p, 0.0), |x| x)
+                .unwrap_or((p, 0.0))
         };
         let ((a2, da), (b2, db)) = (heel(a), heel(b));
         ends[k] = (c, a2, b2, da.max(db));
