@@ -2816,8 +2816,10 @@ impl ArchiSimApp {
         // the window's close button.
         let quit = crate::open_files::take_quit();
         if (quit || ctx.input(|i| i.viewport().close_requested())) && !self.allow_close {
-            // A shared project keeps its working copy in the folder.
+            // A shared project keeps its working copy in the folder (those
+            // open in other tabs too).
             self.team_closing();
+            self.park_teams_closing();
             if self.ed.is_modified() {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                 self.pending = Some(Pending::Quit);

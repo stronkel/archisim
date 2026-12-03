@@ -7,7 +7,7 @@
 //! hood a paste is a copy of a module that is placed and at once taken
 //! apart, so it goes through the same code as the modules.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use super::*;
@@ -191,6 +191,184 @@ impl Model {
         out.set_next_id(next.max(out.next_id()));
         *self = out;
         Ok(added)
+    }
+}
+
+impl Model {
+    /// Copies here, from `src`, the elements among `ids` that are not a
+    /// building's: the 2D drawn on a plan, the dimensions (free of what they
+    /// measured), the pipes, ducts and devices, and the plots, roads,
+    /// roundabouts, road markings and urban surfaces. Each goes on the level
+    /// `level_of` gives for its own (or is left out if none), where it was:
+    /// the caller moves them. Their materials, layers and fixtures come by
+    /// name, added where this project has none of that name. Returns the
+    /// ids of the new elements.
+    pub fn paste_loose(
+        &mut self,
+        src: &Model,
+        ids: &BTreeSet<u64>,
+        level_of: &dyn Fn(LevelId) -> Option<LevelId>,
+    ) -> BTreeSet<u64> {
+        let mut out = BTreeSet::new();
+        let mut mats: BTreeMap<MaterialId, MaterialId> = BTreeMap::new();
+        let mut mat = |me: &mut Model, id: MaterialId| -> MaterialId {
+            if let Some(x) = mats.get(&id) {
+                return *x;
+            }
+            let found = src.materials.get(&id).map(|m| {
+                me.materials
+                    .values()
+                    .find(|x| x.name == m.name)
+                    .map(|x| x.id)
+                    .unwrap_or_else(|| {
+                        let new = MaterialId(me.take_id());
+                        let mut copy = m.clone();
+                        copy.id = new;
+                        me.materials.insert(new, copy);
+                        new
+                    })
+            });
+            let x = found.unwrap_or(id);
+            mats.insert(id, x);
+            x
+        };
+        let opt = |me: &mut Model, mat: &mut dyn FnMut(&mut Model, MaterialId) -> MaterialId, id: Option<MaterialId>| {
+            id.map(|i| mat(me, i))
+        };
+        // The 2D drawn on a plan, on its layer (by name).
+        for d in src.drafts.values().filter(|d| ids.contains(&d.id.0)) {
+            let ViewRef::Level(l) = d.view else { continue };
+            let Some(level) = level_of(l) else { continue };
+            let layer = match src.draw_layers.get(&d.layer) {
+                Some(src_layer) => match self.draw_layers.values().find(|x| x.name == src_layer.name)
+                {
+                    Some(x) => x.id,
+                    None => {
+                        let new = DrawLayerId(self.take_id());
+                        let mut copy = src_layer.clone();
+                        copy.id = new;
+                        self.draw_layers.insert(new, copy);
+                        new
+                    }
+                },
+                None => crate::drafting::LAYER_ZERO,
+            };
+            let id = DraftId(self.take_id());
+            let mut copy = d.clone();
+            copy.id = id;
+            copy.view = ViewRef::Level(level);
+            copy.layer = layer;
+            copy.group = None;
+            self.drafts.insert(id, copy);
+            out.insert(id.0);
+        }
+        for d in src.dimensions.values().filter(|d| ids.contains(&d.id.0)) {
+            let Some(level) = level_of(d.level) else { continue };
+            let id = DimensionId(self.take_id());
+            let mut copy = d.clone();
+            copy.id = id;
+            copy.level = level;
+            copy.anchors = vec![None; copy.anchors.len()];
+            self.dimensions.insert(id, copy);
+            out.insert(id.0);
+        }
+        for r in src.runs.values().filter(|r| ids.contains(&r.id.0)) {
+            let Some(level) = level_of(r.level) else { continue };
+            let id = RunId(self.take_id());
+            let mut copy = r.clone();
+            copy.id = id;
+            copy.guid = GlobalId::new();
+            copy.level = level;
+            self.runs.insert(id, copy);
+            out.insert(id.0);
+        }
+        for d in src.devices.values().filter(|d| ids.contains(&d.id.0)) {
+            let Some(level) = level_of(d.level) else { continue };
+            let id = DeviceId(self.take_id());
+            let mut copy = d.clone();
+            copy.id = id;
+            copy.guid = GlobalId::new();
+            copy.level = level;
+            // Its lamp, if this project has a type of that name.
+            copy.fixture = d.fixture.and_then(|f| {
+                let name = &src.object_types.get(&f)?.name;
+                self.object_types
+                    .values()
+                    .find(|t| &t.name == name)
+                    .map(|t| t.id)
+            });
+            self.devices.insert(id, copy);
+            out.insert(id.0);
+        }
+        for p in src.plots.values().filter(|p| ids.contains(&p.id.0)) {
+            let Some(level) = level_of(p.level) else { continue };
+            let id = PlotId(self.take_id());
+            let mut copy = p.clone();
+            copy.id = id;
+            copy.guid = GlobalId::new();
+            copy.level = level;
+            self.plots.insert(id, copy);
+            out.insert(id.0);
+        }
+        for r in src.roads.values().filter(|r| ids.contains(&r.id.0)) {
+            let Some(level) = level_of(r.level) else { continue };
+            let id = RoadId(self.take_id());
+            let mut copy = r.clone();
+            copy.id = id;
+            copy.guid = GlobalId::new();
+            copy.level = level;
+            copy.pavement = mat(self, r.pavement);
+            copy.kerb_material = mat(self, r.kerb_material);
+            copy.sidewalk_material = mat(self, r.sidewalk_material);
+            copy.section.planting = opt(self, &mut mat, r.section.planting);
+            copy.section.bike = opt(self, &mut mat, r.section.bike);
+            copy.section.markings = opt(self, &mut mat, r.section.markings);
+            for k in &mut copy.skins {
+                k.pavement = opt(self, &mut mat, k.pavement);
+                k.kerb = opt(self, &mut mat, k.kerb);
+                k.sidewalk = opt(self, &mut mat, k.sidewalk);
+                k.planting = opt(self, &mut mat, k.planting);
+            }
+            self.roads.insert(id, copy);
+            out.insert(id.0);
+        }
+        for r in src.roundabouts.values().filter(|r| ids.contains(&r.id.0)) {
+            let Some(level) = level_of(r.level) else { continue };
+            let id = RoundaboutId(self.take_id());
+            let mut copy = r.clone();
+            copy.id = id;
+            copy.guid = GlobalId::new();
+            copy.level = level;
+            copy.pavement = mat(self, r.pavement);
+            copy.kerb_material = mat(self, r.kerb_material);
+            copy.island_material = mat(self, r.island_material);
+            self.roundabouts.insert(id, copy);
+            out.insert(id.0);
+        }
+        for k in src.markings.values().filter(|k| ids.contains(&k.id.0)) {
+            let Some(level) = level_of(k.level) else { continue };
+            let id = MarkingId(self.take_id());
+            let mut copy = k.clone();
+            copy.id = id;
+            copy.guid = GlobalId::new();
+            copy.level = level;
+            copy.material = mat(self, k.material);
+            self.markings.insert(id, copy);
+            out.insert(id.0);
+        }
+        for k in src.surfaces.values().filter(|k| ids.contains(&k.id.0)) {
+            let Some(level) = level_of(k.level) else { continue };
+            let id = SurfaceId(self.take_id());
+            let mut copy = k.clone();
+            copy.id = id;
+            copy.guid = GlobalId::new();
+            copy.level = level;
+            copy.material = mat(self, k.material);
+            copy.edge_material = mat(self, k.edge_material);
+            self.surfaces.insert(id, copy);
+            out.insert(id.0);
+        }
+        out
     }
 }
 
