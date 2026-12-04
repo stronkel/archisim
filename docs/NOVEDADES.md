@@ -8,6 +8,11 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+## 0.133.0
+
+- **Biblioteca 2D de símbolos de planta**: 464 dibujos propios del estudio (mobiliario, sanitarios, cocina, vajilla, personas, mascotas, plantas, vehículos) convertidos desde láminas de imagen en símbolos de planta a tamaño real. Cada uno lleva una máscara blanca que tapa el pavimento y sus líneas en dos plumillas, contorno y detalle. Se ponen en la carpeta «Símbolos de planta» de la biblioteca y se eligen desde el símbolo de planta de cualquier tipo de objeto.
+- **Nuevas láminas, nuevos símbolos**: el script `scripts/biblioteca_2d.py` convierte cualquier lámina de dibujos en planta (línea negra sobre blanco) en DXF para ArchiSim y AutoCAD, SVG y un catálogo con medidas. Cómo se usa, en `docs/BIBLIOTECA_2D.md`.
+
 ## 0.132.0
 
 - **Uniones de muros como en Revit**: la «T» del extremo de un muro en una esquina va dando la vuelta a las cuatro formas de encontrarse: a inglete, a tope pasando este muro (llega hasta la cara de fuera del otro, que se para en la suya), a tope pasando el otro, y sin unión. Al pasar el ratón por encima dice cuál es.

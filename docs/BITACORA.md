@@ -6,6 +6,14 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-04 (220) · v0.133: Biblioteca 2D, láminas de imagen convertidas en símbolos de planta
+
+Sin cambios de formato ni de IFC: no se toca el programa. ArchiSim ya leía bibliotecas de símbolos en DXF (v0.63, `symbols_from_dxf`).
+
+- **Hecho**: pedido de Antonio (pasar su biblioteca de dibujos en planta, 55 láminas JPG en 11 estancias, a la biblioteca de ArchiSim; mejorar la receta de Gemini con Illustrator). `scripts/biblioteca_2d.py`: separa las piezas de cada lámina (componentes tras un cierre; las que quedan dentro de otra se juntan; conjuntos tal como están dibujados; borra los rótulos «(n)»), las traza por el eje del trazo (esqueleto → polilíneas, dos plumillas por el grueso: `CONTORNO` 0,18 y `DETALLE` 0,09), les pone una máscara blanca (silueta exterior, capa `MASCARA`, rellena con color verdadero blanco) y las escala con un fichero de nombres (`scripts/biblioteca_2d_nombres.json`: nombre, lado mayor en mm, lado de pared, capa, piezas que unir). Escribe un DXF por lámina en mm (un bloque por pieza, colocados como en la lámina; una lámina de una sola pieza va con la siguiente de su estancia, porque `symbols_from_dxf` toma un bloque solo como dibujo suelto), un SVG por pieza y `catalogo.json`. 464 símbolos en 54 DXF. Comprobado con `crates/archisim-export/examples/biblioteca_2d.rs`: lee los 54 DXF con `symbols_from_dxf`, todos con máscara, lado mayor en metros correcto, y dibuja 24 en una planta sobre un pavimento rayado: la máscara lo tapa. Documentado en `docs/BIBLIOTECA_2D.md`. Las láminas y la biblioteca generada no se suben: están en la carpeta de Antonio y en la conversación del 4/12.
+- **Pendiente**: tipos de objeto 2D listos para colocar desde la galería; dibujar los objetos de la planta por capas con el `orden` del catálogo (personas encima de las sillas); revisar las medidas puestas a ojo; la lámina 4A (Fregaderos rehechos) trae el fregadero de dos senos con líneas cortadas.
+- **Qué debe probar Antonio**: copia los DXF de «Símbolos de planta» del zip a la carpeta «Símbolos de planta» de tu biblioteca de ArchiSim. Elige un tipo de mueble (una cama), Propiedades → Símbolo de planta → elegir de la biblioteca: deben salir las láminas con sus piezas numeradas. Pon la cama doble 5A en un dormitorio con pavimento: el suelo no se ve a través de ella. Revisa en `catalogo.json` o en las hojas de control que las medidas te cuadran.
+
 ## 2026-12-04 (219) · v0.132: uniones a tope, unir al soltar, ejes detrás de los muros y avisos de muros
 
 Rama `bloque/ejes-y-uniones`, sobre la 0.131. Formato `.archisim` versión 131 (`Wall::through`).
