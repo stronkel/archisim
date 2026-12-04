@@ -6,6 +6,19 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-04 (219) · v0.132: uniones a tope, unir al soltar, ejes detrás de los muros y avisos de muros
+
+Rama `bloque/ejes-y-uniones`, sobre la 0.131. Formato `.archisim` versión 131 (`Wall::through`).
+
+- **Hecho** (los cinco puntos propuestos a Antonio, en su orden):
+  1. Ejes y planos de referencia detrás de los muros al elegir (`pick::pick_all`, rango 3) y elegidos por su burbuja o por su línea (`grid_outline` con un pelo entre las burbujas); prueba `a_grid_over_a_wall_leaves_the_wall_pickable`.
+  2. Unión a tope en las esquinas: `Wall::through` (formato 131), `Model::set_wall_through` (solo uno de los dos pasa), `archisim_geom::butt` desde `end_cut` (el que pasa llega a la cara de fuera del otro, el otro se para en la suya, con `EndCut::Face`); la «T» da la vuelta con `ArchiSimApp::next_wall_join` (`temp_ui::JoinState`, `JoinSwitch`). Pruebas `a_wall_end_runs_through_its_corner` y la de la app.
+  3. Unir al soltar: `drag::join_target` (`JOIN_REACH`; esquina antes que T), aplicado en `apply` sin Ctrl y marcado en verde en `draw_drag_preview`.
+  4. `archisim_geom::wall_issues` (`WallIssue::Overlap`, `Gap`, medido al cuerpo de cada muro con `body_distance`) y la sección `Section::Walls` de `archisim-cte` (`walls`). En el edificio de Florence Street salen 33 avisos reales (esquinas dibujadas en T contra la cara, que dejan una muesca de 5–10 cm).
+  5. La plantilla ya envolvía los extremos (W3); lo que faltaba: `Editor::duplicate_wall_type` copia envolvente, accesorios, fachada, sección y entramado, y envuelve los extremos de los tipos de varias capas que no lo hacían.
+- **Pendiente**: arreglar las muescas del generador de Florence Street; «Unir al soltar» con muros curvos.
+- **Qué debe probar Antonio**: en una esquina, selecciona un muro y pulsa varias veces la T: inglete, pasa este, pasa el otro, sin unión. Estira el extremo de un muro y suéltalo encima de otro: se une. Haz clic en un muro con un eje encima: se elige el muro. Colaboración → Comprobación: apartado «Encuentros de muros».
+
 ## 2026-12-04 (218) · v0.131: muros independientes y la «T» de unión
 
 Rama `bloque/muros-independientes`, sobre la 0.130. Sin cambios de formato (la unión por extremo, `Wall::allow_join`, es de la versión 40).

@@ -398,6 +398,11 @@ pub struct Wall {
     /// free end, square, even touching another wall, and neither wall
     /// mitres nor tees into the other there.
     pub allow_join: [bool; 2],
+    /// Whether each end (start, end) runs through at a corner with one
+    /// other wall: Revit's butt join («a tope»), this wall passing to the
+    /// outside of the other and the other stopping at its face. Neither
+    /// end of a corner through: a mitre (the default).
+    pub through: [bool; 2],
     /// Its outline in elevation, with holes (E3: «Editar perfil»); `None`:
     /// its rectangle. Straight walls only.
     pub profile: Option<WallProfile>,
@@ -2418,6 +2423,7 @@ impl Model {
             base_offset: spec.base_offset,
             top: spec.top,
             allow_join: [true, true],
+            through: [false, false],
             profile: None,
             section: None,
         };
@@ -2478,6 +2484,7 @@ impl Model {
                 base_offset: spec.base_offset,
                 top: spec.top,
                 allow_join: [true, true],
+                through: [false, false],
                 profile: None,
                 section: None,
             };
@@ -2642,6 +2649,8 @@ impl Model {
     pub fn flip_wall(&mut self, id: WallId) -> Result<(), ModelError> {
         let wall = self.walls.get_mut(&id).ok_or(ModelError::UnknownWall(id))?;
         std::mem::swap(&mut wall.start, &mut wall.end);
+        wall.allow_join.swap(0, 1);
+        wall.through.swap(0, 1);
         wall.bulge = -wall.bulge;
         let length = wall.length();
         for opening in self.openings.values_mut().filter(|o| o.wall == id) {
@@ -2836,6 +2845,42 @@ impl Model {
         allow: bool,
     ) -> Result<(), ModelError> {
         self.edit_wall(id, |w| w.allow_join[if start { 0 } else { 1 }] = allow)
+    }
+
+    /// Makes one end of a wall run through at its corner (a butt join,
+    /// this wall passing) or go back to a mitre. Only one of the two walls
+    /// of a corner passes: setting it here clears it on the other.
+    pub fn set_wall_through(
+        &mut self,
+        id: WallId,
+        start: bool,
+        through: bool,
+    ) -> Result<(), ModelError> {
+        let w = self.walls.get(&id).ok_or(ModelError::UnknownWall(id))?;
+        let p = if start { w.start } else { w.end };
+        let level = w.level;
+        if through {
+            let others: Vec<(WallId, usize)> = self
+                .walls
+                .values()
+                .filter(|o| o.id != id && o.level == level)
+                .filter_map(|o| {
+                    if o.start.approx_eq(p) {
+                        Some((o.id, 0))
+                    } else if o.end.approx_eq(p) {
+                        Some((o.id, 1))
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            for (o, k) in others {
+                if let Some(o) = self.walls.get_mut(&o) {
+                    o.through[k] = false;
+                }
+            }
+        }
+        self.edit_wall(id, |w| w.through[if start { 0 } else { 1 }] = through)
     }
 
     /// Removes a wall together with the doors and windows it hosts, as Revit

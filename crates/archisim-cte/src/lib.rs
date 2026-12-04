@@ -31,6 +31,7 @@ pub mod services;
 pub mod structure;
 pub mod surfaces;
 pub mod ventilation;
+pub mod walls;
 
 use archisim_core::{
     Accessibility, BuildingUse, LevelId, Model, ObjectId, OpeningId, Point2, RoomId, RunId, SlabId,
@@ -77,10 +78,12 @@ pub enum Section {
     Modular,
     /// Floor areas.
     Areas,
+    /// The model: walls one over the other, ends short of a wall.
+    Walls,
 }
 
 impl Section {
-    pub const ALL: [Section; 12] = [
+    pub const ALL: [Section; 13] = [
         Section::Evacuation,
         Section::Fire,
         Section::Accessibility,
@@ -93,6 +96,7 @@ impl Section {
         Section::Framing,
         Section::Modular,
         Section::Areas,
+        Section::Walls,
     ];
 
     pub fn title(self) -> &'static str {
@@ -109,6 +113,7 @@ impl Section {
             Section::Framing => "Entramado ligero (EN 1993-1-3, EN 1995-1-1, DB-SE-M)",
             Section::Modular => "Sistema modular (reglas del sistema)",
             Section::Areas => "Superficies",
+            Section::Walls => "Encuentros de muros (el modelo)",
         }
     }
 }
@@ -353,6 +358,7 @@ pub fn check(model: &Model) -> Report {
     electrical::check(model, &mut report);
     framing::check(model, &mut report);
     modular::check(model, &mut report);
+    walls::check(model, &mut report);
     report
 }
 

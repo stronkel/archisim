@@ -2317,6 +2317,21 @@ impl ArchiSimApp {
         dashed(painter, a, b, Color32::from_gray(60));
         let variant = self.drag_preview.as_ref().is_some_and(|p| p.1);
         let mut problem = None;
+        // The wall the end will join when let go (it reaches its axis).
+        if let Grip::WallEnd { wall, start } = d.grip {
+            let model = self.ed.model();
+            if let Some((p, other)) = crate::drag::join_target(model, wall, start, to) {
+                if let Some(poly) = crate::pick::outline(&self.ed, Element::Wall(other)) {
+                    let pts = self.polygon(rect, &poly);
+                    painter.add(Shape::closed_line(
+                        pts,
+                        Stroke::new(2.0, Color32::from_rgb(40, 150, 90)),
+                    ));
+                }
+                let c = self.view.to_screen(rect, p);
+                painter.circle_stroke(c, 6.0, Stroke::new(2.0, Color32::from_rgb(40, 150, 90)));
+            }
+        }
         if let Some((_, _, ghost)) = &self.drag_preview {
             match ghost {
                 Ok(polys) => {
@@ -2331,8 +2346,8 @@ impl ArchiSimApp {
         let action = match (d.grip, variant) {
             (Grip::Body, true) => "Copiar",
             (Grip::Body, false) => "Mover",
-            (Grip::WallEnd { .. }, false) => "Estirar",
-            (Grip::WallEnd { .. }, true) => "Estirar solo este muro",
+            (Grip::WallEnd { .. }, false) => "Estirar este muro",
+            (Grip::WallEnd { .. }, true) => "Mover la esquina",
             (Grip::SlabCorner { .. }, _) => "Esquina",
             (Grip::SlabEdge { .. }, false) => "Arista",
             (Grip::SlabEdge { .. }, true) => "Nueva esquina",
@@ -2474,6 +2489,7 @@ impl ArchiSimApp {
                 base_offset: self.wall_settings.base_offset,
                 top: archisim_core::WallTop::Unconnected,
                 allow_join: [true, true],
+                through: [false, false],
                 profile: None,
                 section: None,
             };

@@ -3339,6 +3339,10 @@ pub(crate) struct Wall {
     /// Revit's «Permitir unión»). Absent: both may.
     #[serde(default = "both_join", skip_serializing_if = "joins_both")]
     pub allow_join: [bool; 2],
+    /// Which ends run through at their corner, a butt join (version 131).
+    /// Absent: neither (mitres).
+    #[serde(default, skip_serializing_if = "neither_through")]
+    pub through: [bool; 2],
     /// Its outline in elevation and holes, `[along, up]` (version 47).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile: Option<WallProfile>,
@@ -3363,6 +3367,10 @@ fn both_join() -> [bool; 2] {
 
 fn joins_both(v: &[bool; 2]) -> bool {
     v[0] && v[1]
+}
+
+fn neither_through(v: &[bool; 2]) -> bool {
+    !v[0] && !v[1]
 }
 
 /// A wall's top level and the offset from it (version 4).
@@ -3620,6 +3628,7 @@ impl ProjectFile {
                     height: w.height,
                     base_offset: w.base_offset,
                     allow_join: w.allow_join,
+                    through: w.through,
                     section: w.section.as_ref().map(WallSectionOf::out),
                     profile: w.profile.as_ref().map(|p| WallProfile {
                         outline: p.outline.iter().map(|q| [q.x, q.y]).collect(),
@@ -5545,6 +5554,7 @@ impl ProjectFile {
                 height: w.height,
                 base_offset: w.base_offset,
                 allow_join: w.allow_join,
+                through: w.through,
                 section: w.section.map(WallSectionOf::into_core),
                 profile: w.profile.as_ref().map(|p| core::WallProfile {
                     outline: p

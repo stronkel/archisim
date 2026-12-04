@@ -15,6 +15,46 @@ const ANCHOR_REACH: f32 = 7.0;
 const TEMP_OFFSET: f32 = 22.0;
 /// Click reach of the flip arrows, in screen points.
 const FLIP_REACH: f32 = 11.0;
+/// What a wall end does where it touches another wall.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JoinState {
+    /// Joined into the middle of a wall (a T) or at a curved corner.
+    Joined,
+    /// A corner cut at the bevel.
+    Mitre,
+    /// A corner where this wall runs through (butt join).
+    Passes,
+    /// A corner where the other wall runs through.
+    OtherPasses,
+    /// «No permitir unión»: a free, square end.
+    Free,
+}
+
+impl JoinState {
+    pub fn label(self) -> &'static str {
+        match self {
+            JoinState::Joined => "Unido",
+            JoinState::Mitre => "Inglete",
+            JoinState::Passes => "A tope: pasa este muro",
+            JoinState::OtherPasses => "A tope: pasa el otro",
+            JoinState::Free => "Sin unión",
+        }
+    }
+}
+
+/// A join switch at a wall end, on screen.
+#[derive(Debug, Clone, Copy)]
+pub struct JoinSwitch {
+    pub at: Pos2,
+    pub wall: WallId,
+    pub start: bool,
+    pub state: JoinState,
+    /// At a corner, the other wall and whether its start is there.
+    pub corner: Option<(WallId, bool)>,
+    /// The direction the wall leaves the end, on screen.
+    pub out: Vec2,
+}
+
 /// More walls selected than this and their ends show no join switches.
 const JOIN_SWITCHES_UP_TO: usize = 30;
 
@@ -285,11 +325,11 @@ impl ArchiSimApp {
     }
 
     /// The join switches of the selected walls: at each end that touches
-    /// another wall, a small «T» just beyond the end. Whole, the end joins
-    /// (the walls meet in a corner or a T); broken, it stays free and its
-    /// finish turns round the end. Each with its centre and the direction
-    /// the wall leaves the end on screen.
-    pub(super) fn join_controls(&self, rect: Rect) -> Vec<(Pos2, WallId, bool, bool, Vec2)> {
+    /// another wall, a small «T» just beyond the end. At a corner of two
+    /// walls a click goes round Revit's «Uniones de muros»: mitre, this
+    /// wall passing (butt), the other passing, no join; elsewhere (into
+    /// the middle of a wall) it joins or not.
+    pub(super) fn join_controls(&self, rect: Rect) -> Vec<JoinSwitch> {
         if self.drag.is_some() || self.mode != ViewMode::Plan || self.tool != Tool::Arrow {
             return Vec::new();
         }
@@ -313,6 +353,7 @@ impl ArchiSimApp {
                 .wall_type(w.wall_type)
                 .map_or(0.1, |t| t.thickness() / 2.0);
             for start in [true, false] {
+                let k = if start { 0 } else { 1 };
                 let (end, inner) = if start {
                     (w.start, w.point_at(0.05, 0.0))
                 } else {
@@ -329,6 +370,44 @@ impl ArchiSimApp {
                 if !touches {
                     continue;
                 }
+                // A corner: exactly one other wall with an end here.
+                let ends: Vec<(WallId, bool)> = model
+                    .walls_on_level(w.level)
+                    .filter(|o| o.id != id)
+                    .filter_map(|o| {
+                        if o.start.approx_eq(end) {
+                            Some((o.id, true))
+                        } else if o.end.approx_eq(end) {
+                            Some((o.id, false))
+                        } else {
+                            None
+                        }
+                    })
+                    .collect();
+                let corner = match ends[..] {
+                    [one]
+                        if !w.is_curved() && model.wall(one.0).is_some_and(|o| !o.is_curved()) =>
+                    {
+                        Some(one)
+                    }
+                    _ => None,
+                };
+                let state = if !w.allow_join[k] {
+                    JoinState::Free
+                } else if let Some((o, o_start)) = corner {
+                    let theirs = model
+                        .wall(o)
+                        .is_some_and(|o| o.through[if o_start { 0 } else { 1 }]);
+                    if w.through[k] {
+                        JoinState::Passes
+                    } else if theirs {
+                        JoinState::OtherPasses
+                    } else {
+                        JoinState::Mitre
+                    }
+                } else {
+                    JoinState::Joined
+                };
                 let c = self.view.to_screen(rect, end);
                 let back = self.view.to_screen(rect, inner) - c;
                 let out = if back.length() > 0.0 {
@@ -336,16 +415,25 @@ impl ArchiSimApp {
                 } else {
                     Vec2::X
                 };
-                let allowed = w.allow_join[if start { 0 } else { 1 }];
-                v.push((c + out * 24.0, id, start, allowed, out));
+                v.push(JoinSwitch {
+                    at: c + out * 24.0,
+                    wall: id,
+                    start,
+                    state,
+                    corner,
+                    out,
+                });
             }
         }
         v
     }
 
-    /// The «T» of a wall end: whole when it joins, broken when it is free.
+    /// The «T» of a wall end, drawn by what it does there (see
+    /// [`JoinState`]), with its name beside it under the cursor.
     pub(super) fn draw_join_controls(&self, painter: &egui::Painter, rect: Rect) {
-        for (c, _, _, allowed, out) in self.join_controls(rect) {
+        let red = Color32::from_rgb(200, 60, 50);
+        for sw in self.join_controls(rect) {
+            let (c, out) = (sw.at, sw.out);
             let hot = painter
                 .ctx()
                 .input(|i| i.pointer.hover_pos())
@@ -357,24 +445,57 @@ impl ArchiSimApp {
             };
             painter.circle_filled(c, 9.5, ground);
             painter.circle_stroke(c, 9.5, Stroke::new(1.0, TRACK_LINE));
-            let ink = if allowed {
-                TRACK_LINE
-            } else {
+            let free = sw.state == JoinState::Free;
+            let ink = if free {
                 Color32::from_gray(120)
+            } else {
+                TRACK_LINE
             };
             let s = Stroke::new(1.8, ink);
-            // The wall is the stem, coming from the end; the bar beyond
-            // is the wall it meets. Broken (a gap and a slash) when free.
+            // The wall is the stem, coming from the end; the bar beyond is
+            // the wall it meets.
             let across = Vec2::new(-out.y, out.x);
             let bar = c + out * 4.0;
             painter.line_segment([bar - across * 5.5, bar + across * 5.5], s);
-            let stem_to = if allowed { bar } else { bar - out * 3.5 };
+            let stem_to = match sw.state {
+                JoinState::Free => bar - out * 3.5,
+                // Through the other wall: past the bar.
+                JoinState::Passes => c + out * 7.5,
+                _ => bar,
+            };
             painter.line_segment([c - out * 6.0, stem_to], s);
-            if !allowed {
-                let g = bar - out * 1.75;
-                painter.line_segment(
-                    [g - across * 3.0 + out * 2.0, g + across * 3.0 - out * 2.0],
-                    Stroke::new(1.2, Color32::from_rgb(200, 60, 50)),
+            match sw.state {
+                JoinState::Free => {
+                    let g = bar - out * 1.75;
+                    painter.line_segment(
+                        [g - across * 3.0 + out * 2.0, g + across * 3.0 - out * 2.0],
+                        Stroke::new(1.2, red),
+                    );
+                }
+                JoinState::Mitre => {
+                    // The bevel of the mitre at the joint.
+                    let g = bar - out * 1.5;
+                    painter.line_segment(
+                        [g - across * 3.0 + out * 3.0, g + across * 3.0 - out * 3.0],
+                        Stroke::new(1.0, ink),
+                    );
+                }
+                JoinState::OtherPasses => {
+                    // The other wall's end past the bar.
+                    painter.line_segment(
+                        [bar + across * 5.5, bar + across * 5.5 + out * 3.0],
+                        Stroke::new(1.2, ink),
+                    );
+                }
+                _ => {}
+            }
+            if hot {
+                painter.text(
+                    c + Vec2::new(0.0, 14.0),
+                    egui::Align2::CENTER_TOP,
+                    sw.state.label(),
+                    egui::FontId::proportional(11.0),
+                    TRACK_LINE,
                 );
             }
         }
@@ -391,7 +512,7 @@ impl ArchiSimApp {
             || self
                 .join_controls(rect)
                 .iter()
-                .any(|(c, ..)| c.distance(pos) <= FLIP_REACH)
+                .any(|sw| sw.at.distance(pos) <= FLIP_REACH)
             || self
                 .shown_temp_dims()
                 .iter()
@@ -413,9 +534,9 @@ impl ArchiSimApp {
         let join = self
             .join_controls(rect)
             .into_iter()
-            .find(|(c, ..)| c.distance(pos) <= FLIP_REACH);
-        if let Some((_, wall, start, allowed, _)) = join {
-            self.toggle_wall_join(wall, start, !allowed);
+            .find(|sw| sw.at.distance(pos) <= FLIP_REACH);
+        if let Some(sw) = join {
+            self.next_wall_join(&sw);
             return true;
         }
         let hit = self
