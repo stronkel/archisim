@@ -1,5 +1,15 @@
 # Biblioteca 2D: láminas de dibujo convertidas en símbolos de planta
 
+## 0. Dentro de ArchiSim
+
+Los 464 dibujos van dentro del programa (`crates/archisim-library/biblioteca2d/biblioteca_2d.txt`, módulo `archisim_library::symbols2d`), sin copiar nada:
+
+- **Galería de objetos → «Simbología 2D»**, con una carpeta por estancia (Oficina y Estudio, Salón y Ocio, Comedor, Cocina, Dormitorio y Vestidor, Baño y Lavandería, Personas, Mascotas y Plantas, Exterior y Terraza, Recibidor y Entrada, Vehículos). Cada dibujo se coloca como un objeto: en planta su dibujo, a su tamaño real y con su máscara; en 3D, su caja (las personas y mascotas, una lámina en el suelo). Sus familias son «Símbolo 2D» (mobiliario, `IfcFurniture`), «Figura 2D» (personas y mascotas, `IfcBuildingElementProxy`) y «Vehículo 2D» (`IfcVehicle`), y se añaden al proyecto al cargar el primero. Si se estira el objeto, su dibujo se estira con él.
+- **Cualquier tipo de objeto puede tomar uno de estos dibujos como su planta**: Propiedades → «Símbolo de planta» → «De la Biblioteca 2D…». Se abre el mismo selector de dibujos que el de los DXF, con una pestaña por estancia (abre en la del tipo: un sanitario, en Baño), y se puede elegir uno o varios (que se alternan entre los objetos del tipo). Así una cama de la biblioteca 3D se dibuja en planta con la cama de AD5 y sigue teniendo su modelo 3D.
+- Lo lee también el catálogo de la Maqueta.
+
+Los dibujos que van contra la pared tienen la pared en `y` = 0, como las familias de objetos, así que se colocan como los muebles de siempre.
+
 Antonio tiene una biblioteca de dibujos en planta (mobiliario, personas, objetos de la vida diaria, plantas, mascotas, vehículos) hechos como láminas de imagen: varias piezas por lámina, línea negra sobre blanco, ordenadas en carpetas por estancia. `scripts/biblioteca_2d.py` las convierte, sin pasar por Illustrator, en:
 
 - **DXF de la carpeta «Símbolos de planta»** de la biblioteca de ArchiSim: un fichero por lámina, un bloque por pieza, en milímetros y a tamaño real. ArchiSim ya los lee (`archisim_export::symbol::symbols_from_dxf`, v0.63): en las propiedades de un tipo de objeto, «Símbolo de planta» → elegir de la biblioteca. También se abren en AutoCAD como una biblioteca de bloques normal.
@@ -26,6 +36,7 @@ python3 scripts/biblioteca_2d.py hojas "<carpeta de láminas>" trabajo/
 # 2. Nombrar y medir: un JSON como scripts/biblioteca_2d_nombres.json
 # 3. Construir la biblioteca
 python3 scripts/biblioteca_2d.py construir "<carpeta de láminas>" nombres.json salida/
+#    → además, salida/biblioteca_2d.txt: cópialo a crates/archisim-library/biblioteca2d/
 ```
 
 La carpeta de láminas tiene una subcarpeta por estancia («3. Comedor», «7. Personas»…) con las láminas dentro («3C. Vajilla, comida compartida y sobremesa.jpg»). El código de cada lámina sale de su nombre: «3C», y las versiones entre paréntesis con sus iniciales: «3C (Ampliación 1)» → `3C-A1`, «2B (Corregida)» → `2B-C`. Cada pieza es `<lámina>-<nn>` en orden de lectura y cada conjunto `<lámina>-C<n>`.
@@ -56,7 +67,7 @@ Dice cuántos símbolos lee de cada DXF, cuántos llevan máscara y su lado mayo
 
 ## 3. La biblioteca de AD5 (4/12/2026)
 
-55 láminas en 11 estancias, 464 símbolos (piezas y conjuntos) en 54 DXF: ArchiSim toma un DXF de un solo bloque como un dibujo suelto, así que la lámina de una sola pieza (1B, la mesa de reuniones con cuatro personas) va en el DXF de la siguiente de su estancia («Oficina y Estudio - 1B y 1C.dxf»). Los nombres y medidas están en `scripts/biblioteca_2d_nombres.json`; son medidas razonables puestas a ojo sobre cada dibujo, para revisar. Las láminas de origen y la biblioteca generada no se suben al repositorio: viven en la carpeta de Antonio («Biblioteca 2D ArchiSim/Biblioteca generada»).
+55 láminas en 11 estancias, 464 símbolos (piezas y conjuntos) en 54 DXF: ArchiSim toma un DXF de un solo bloque como un dibujo suelto, así que la lámina de una sola pieza (1B, la mesa de reuniones con cuatro personas) va en el DXF de la siguiente de su estancia («Oficina y Estudio - 1B y 1C.dxf»). Los nombres y medidas están en `scripts/biblioteca_2d_nombres.json`; son medidas razonables puestas a ojo sobre cada dibujo, para revisar. Las láminas de origen no se suben al repositorio; la biblioteca sí, dentro del programa (decisión de Antonio del 4/12/2026: los dibujos son suyos y quedan públicos con el código).
 
 Lo que conviene saber:
 
@@ -66,5 +77,4 @@ Lo que conviene saber:
 
 ## 4. Lo siguiente
 
-- Tipos de objeto 2D listos para colocar desde la galería (un tipo por símbolo con su tamaño), en lugar de elegir el símbolo para un tipo existente.
 - Usar el `orden` del catálogo para dibujar los objetos de la planta por capas (personas encima de las sillas, platos encima de la mesa).

@@ -386,12 +386,13 @@ impl ArchiSimApp {
         let mut fit_to = None;
         let mut remove = false;
         let mut from_library = false;
+        let mut from_builtin = false;
         let has_library = super::symbol_pick::has_library_files();
         group(ui, "object-symbol", "Símbolo de planta", |ui| {
             match &symbol {
                 None => props::note(
                     ui,
-                    "El de la familia. Puedes poner uno tuyo de un DXF (un árbol, una persona, un mueble dibujados en CAD): lo dibujarán todos los objetos del tipo.",
+                    "El de la familia. Puedes elegir uno de la Biblioteca 2D o poner uno tuyo de un DXF (un árbol, una persona, un mueble dibujados en CAD): lo dibujarán todos los objetos del tipo.",
                 ),
                 Some(s) => {
                     props::text_row(ui, "Fichero", "De donde se importó", &s.source);
@@ -447,9 +448,21 @@ impl ArchiSimApp {
                     remove = true;
                 }
             });
+            if ui
+                .button("De la Biblioteca 2D…")
+                .on_hover_text(
+                    "Elegir su dibujo en planta entre los de la Biblioteca 2D de ArchiSim, por estancias, viéndolos",
+                )
+                .clicked()
+            {
+                from_builtin = true;
+            }
         });
         if from_library {
             self.pick_from_library(t);
+        }
+        if from_builtin {
+            self.pick_from_builtin(t);
         }
         // A picture for presentation plans.
         let picture = self

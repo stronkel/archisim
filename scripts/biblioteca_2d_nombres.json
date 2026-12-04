@@ -1883,20 +1883,24 @@
  "10A-01": {
   "nombre": "Consola de entrada con llaves, cartas y planta",
   "mm": 1200,
-  "pared": "arriba"
+  "pared": "arriba",
+  "capa": "mobiliario"
  },
  "10A-02": {
   "nombre": "Banco zapatero con mochila y calzado",
   "mm": 1200,
-  "pared": "arriba"
+  "pared": "arriba",
+  "capa": "mobiliario"
  },
  "10A-03": {
   "nombre": "Perchero de pie con abrigos y paraguas",
-  "mm": 750
+  "mm": 750,
+  "capa": "mobiliario"
  },
  "10A-04": {
   "nombre": "Felpudo",
-  "mm": 800
+  "mm": 800,
+  "capa": "mobiliario"
  },
  "10A-05": {
   "nombre": "Zapato",

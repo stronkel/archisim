@@ -936,6 +936,7 @@ pub mod railings;
 pub mod standards;
 pub mod street_life;
 pub mod stylized;
+pub mod symbols2d;
 pub mod workshop;
 
 /// Adds the studio's usual door and window types, with the materials they
@@ -2739,6 +2740,10 @@ pub fn add_object_entry(m: &mut Model, name: &str) -> Result<ObjectTypeId, Model
         return Ok(t.id);
     }
     let Some((f, values)) = entry_values(m, name)? else {
+        // A drawing of the 2D library.
+        if let Some(s) = symbols2d::find(name) {
+            return symbols2d::add_symbol_type(m, s);
+        }
         // A species of the plants ArchiSim grows.
         return flora::add_flora_entry(m, name)?
             .ok_or_else(|| ModelError::NotAnObject(name.to_string()));

@@ -10,8 +10,9 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 ## 0.133.0
 
-- **Biblioteca 2D de símbolos de planta**: 464 dibujos propios del estudio (mobiliario, sanitarios, cocina, vajilla, personas, mascotas, plantas, vehículos) convertidos desde láminas de imagen en símbolos de planta a tamaño real. Cada uno lleva una máscara blanca que tapa el pavimento y sus líneas en dos plumillas, contorno y detalle. Se ponen en la carpeta «Símbolos de planta» de la biblioteca y se eligen desde el símbolo de planta de cualquier tipo de objeto.
-- **Nuevas láminas, nuevos símbolos**: el script `scripts/biblioteca_2d.py` convierte cualquier lámina de dibujos en planta (línea negra sobre blanco) en DXF para ArchiSim y AutoCAD, SVG y un catálogo con medidas. Cómo se usa, en `docs/BIBLIOTECA_2D.md`.
+- **Biblioteca 2D dentro del programa**: 464 dibujos en planta del estudio (mobiliario, sanitarios, cocina, vajilla, personas, mascotas, plantas, vehículos), a tamaño real, con una máscara blanca que tapa el pavimento y sus líneas en dos plumillas, contorno y detalle. Están en la galería de objetos, en la categoría nueva «Simbología 2D», con una carpeta por estancia, y se colocan como cualquier objeto.
+- **Cualquier mueble con el dibujo que quieras**: en las propiedades del tipo, Símbolo de planta → «De la Biblioteca 2D…» abre los dibujos por estancias y le pone el elegido como planta, sin perder su modelo 3D. Si eliges varios, se alternan entre los objetos del tipo.
+- **Nuevas láminas, nuevos símbolos**: el script `scripts/biblioteca_2d.py` convierte cualquier lámina de dibujos en planta (línea negra sobre blanco) en símbolos para ArchiSim, DXF para AutoCAD, SVG y un catálogo con medidas. Cómo se usa, en `docs/BIBLIOTECA_2D.md`.
 
 ## 0.132.0
 

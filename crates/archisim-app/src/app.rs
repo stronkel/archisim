@@ -681,6 +681,9 @@ pub struct ArchiSimApp {
     pick_hint: String,
     /// Every species of plants of the library, for the gallery.
     pub flora_library: Option<std::sync::Arc<archisim_core::Model>>,
+    /// The 2D library's drawings as object types, for the gallery's
+    /// pictures (made the first time the gallery opens).
+    pub symbol_library: Option<std::sync::Arc<archisim_core::Model>>,
     /// The object types of the library folder (the studio's and the
     /// extended library), for the gallery: read again now and then.
     pub folder_objects: Option<object_gallery::FolderObjects>,
@@ -1132,6 +1135,7 @@ impl ArchiSimApp {
             pick_settings: Default::default(),
             pick_hint: String::new(),
             flora_library: None,
+            symbol_library: None,
             folder_objects: None,
             priorities_all: false,
             priority_drag: None,

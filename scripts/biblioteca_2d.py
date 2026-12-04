@@ -408,6 +408,59 @@ def control(trazos_mm, masc_mm, caja, destino, lado=260):
     return c
 
 
+# Altura en 3D de las piezas de mobiliario (su caja), por palabras del nombre;
+# la primera que aparece manda.
+ALTURAS = [
+    ("alfombra", 0.01), ("felpudo", 0.01), ("vista frontal", 0.8), ("cama", 0.55),
+    ("cuna", 0.9), ("daybed", 0.45), ("sofá", 0.8), ("butaca", 0.8), ("sillón", 0.8),
+    ("silla", 0.85), ("taburete", 0.65), ("puf", 0.42), ("banco", 0.45),
+    ("mesa de centro", 0.4), ("mesas de centro", 0.4), ("mesa auxiliar", 0.5),
+    ("mesita", 0.5), ("mesa", 0.75), ("bench", 0.75), ("armario", 2.1),
+    ("aparador", 0.8), ("cómoda", 0.9), ("cajonera", 0.6), ("planero", 0.9),
+    ("mueble de tv", 0.5), ("consola", 0.85), ("perchero", 1.8), ("inodoro", 0.8),
+    ("bidé", 0.4), ("bañera", 0.6), ("ducha", 0.05), ("lavabo", 0.85),
+    ("encimera", 0.9), ("lavadora", 0.85), ("tendedero", 1.0), ("fregadero", 0.9),
+    ("placa", 0.9), ("isla", 0.9), ("tumbona", 0.4), ("sombrilla", 2.3),
+    ("hamaca", 1.0), ("árbol", 1.8), ("palmera", 1.6), ("jardinera", 0.9),
+    ("helecho", 1.0), ("monstera", 1.1), ("potus", 0.9), ("maceta", 0.6),
+    ("lámpara", 1.6), ("turismo", 1.5), ("suv", 1.7), ("utilitario", 1.5),
+    ("scooter", 1.2), ("bicicleta", 1.0), ("patinete", 1.1),
+]
+
+CABECERA_ARCHISIM = """# Biblioteca 2D de ArchiSim: símbolos de planta dibujados por AD5.
+# Escrito por scripts/biblioteca_2d.py; no se edita a mano.
+# S|id|nombre|estancia|capa|pared|ancho|fondo|alto   (m; pared 1: va contra la pared, que está abajo)
+# M|x,y;dx,dy…   máscara blanca (décimas de mm, centro de la caja en el origen;
+#                el primer punto entero y los demás como diferencia con el anterior)
+# C|z|x,y;…    línea de contorno (z 1: cerrada), D|z|… línea de detalle
+"""
+
+
+def linea_archisim(ident, nombre, cat, capa, pared, trazos, masc, caja):
+    """Una pieza para la biblioteca de ArchiSim: en su sistema la pared va
+    en y = 0 (abajo), así que lo que va contra la pared se gira media vuelta."""
+    cx, cy = (caja[0] + caja[2]) / 2, (caja[1] + caja[3]) / 2
+    giro = -1 if pared in GIRO else 1
+    def pts(ps):  # el primero entero, los demás como diferencia con el anterior
+        q = [(round(giro * (p[0] - cx) * 10), round(giro * (p[1] - cy) * 10)) for p in ps]
+        return ";".join(f"{x},{y}" if i == 0 else f"{x - q[i - 1][0]},{y - q[i - 1][1]}"
+                        for i, (x, y) in enumerate(q))
+    ancho, fondo = (caja[2] - caja[0]) / 1000, (caja[3] - caja[1]) / 1000
+    n = nombre.lower()
+    if capa == "personas":
+        alto = 0.01
+    elif capa == "objetos":
+        alto = 0.05
+    else:
+        alto = next((h for k, h in ALTURAS if k in n), 0.75)
+    out = [f"S|{ident}|{nombre}|{cat}|{capa}|{int(pared in GIRO)}|{ancho:.3f}|{fondo:.3f}|{alto}\n"]
+    for m in masc:
+        out.append("M|" + pts(m) + "\n")
+    for ps, cerrado, grueso in trazos:
+        out.append(("C" if grueso else "D") + f"|{int(cerrado)}|" + pts(ps) + "\n")
+    return "".join(out)
+
+
 def construir(entrada, nombres_json, salida):
     nombres = json.load(open(nombres_json, encoding="utf-8"))
     dir_dxf = os.path.join(salida, "Símbolos de planta")
@@ -416,6 +469,7 @@ def construir(entrada, nombres_json, salida):
     # ArchiSim toma un DXF de un solo bloque como un dibujo suelto, no como
     # biblioteca: la lámina de una sola pieza va en el DXF de la siguiente
     # de su estancia, debajo.
+    datos = []  # la biblioteca para ArchiSim (biblioteca_2d.txt)
     pendiente = {}  # estancia → (doc, desplazamiento en y, códigos, entradas del catálogo)
     for ruta, cat, nombre_lam in laminas(entrada):
         cod = codigo_lamina(nombre_lam)
@@ -493,6 +547,7 @@ def construir(entrada, nombres_json, salida):
                 "svg": archivo,
                 "bloque": ident,
             })
+            datos.append(linea_archisim(ident, nombre, cat, capa, pared, trazos, masc, caja))
             celdas.append(control(trazos, masc, caja, None))
             hojas.append(ident)
         mias = mias + catalogo[len(catalogo) - len(hojas):]
@@ -518,6 +573,9 @@ def construir(entrada, nombres_json, salida):
         doc.saveas(os.path.join(dir_dxf, fichero))
         for e in mias:
             e["dxf"] = "Símbolos de planta/" + fichero
+    with open(os.path.join(salida, "biblioteca_2d.txt"), "w", encoding="utf-8") as f:
+        f.write(CABECERA_ARCHISIM)
+        f.write("".join(datos))
     with open(os.path.join(salida, "catalogo.json"), "w", encoding="utf-8") as f:
         json.dump(catalogo, f, ensure_ascii=False, indent=1)
     print(len(catalogo), "símbolos en total")

@@ -3420,6 +3420,76 @@ fn intersection_priorities_window() {
     h.frame();
 }
 
+/// The 2D library: its drawings are in the gallery, by rooms, and one
+/// chosen is placed with its plan symbol and mask; any furniture type can
+/// take one of its drawings as its plan symbol.
+#[test]
+fn the_2d_library_is_in_the_gallery_and_the_types() {
+    use super::object_gallery::ObjectPick;
+    use archisim_library::symbols2d;
+    let mut h = Harness::new(Editor::new_project());
+    let ctx = h.ctx.clone();
+    let items = h.app.object_items_pub(&ctx);
+    let drawn: Vec<_> = items
+        .iter()
+        .filter(|i| i.category == symbols2d::CATEGORY)
+        .collect();
+    assert_eq!(drawn.len(), symbols2d::symbols().len());
+    assert!(drawn.iter().any(|i| i.folder == "Comedor"));
+    let bed = symbols2d::symbols()
+        .iter()
+        .find(|s| s.id == "5A-01")
+        .unwrap();
+    let t = h
+        .app
+        .object_pick_type(ObjectPick::Library(bed.name.as_str()))
+        .expect("loaded");
+    let ty = h.model().object_type(t).unwrap();
+    assert!(ty.symbol.is_some());
+    let level = h.app.ed.level;
+    h.app
+        .ed
+        .transact("Cama", |m| {
+            m.add_object(archisim_core::NewObject {
+                level,
+                object_type: t,
+                position: p(2.0, 2.0),
+                rotation: 0.0,
+                base_offset: 0.0,
+            })
+        })
+        .unwrap();
+    let svg = archisim_plan::render_plan(h.model(), level, &Default::default());
+    assert!(
+        svg.contains("#ffffff") || svg.contains("#FFFFFF"),
+        "the mask is drawn"
+    );
+    // Back in the gallery, it is the project's, still in its room.
+    let items = h.app.object_items_pub(&ctx);
+    let mine = items
+        .iter()
+        .find(|i| i.pick == ObjectPick::Project(t))
+        .unwrap();
+    assert_eq!(mine.category, symbols2d::CATEGORY);
+    assert_eq!(mine.folder, bed.room);
+    // A bed of the library takes a drawing of the 2D library.
+    let other = h
+        .app
+        .object_pick_type(ObjectPick::Library("Cama doble 150×200"))
+        .or_else(|| {
+            h.model()
+                .object_types()
+                .find(|x| x.symbol.is_none())
+                .map(|x| x.id)
+        })
+        .unwrap();
+    h.app.pick_from_builtin(other);
+    let picker = h.app.symbol_picker.as_ref().expect("open");
+    assert!(picker.sets.len() >= 11);
+    h.app.use_library_symbol(picker.shown, 0);
+    assert!(h.model().object_type(other).unwrap().symbol.is_some());
+}
+
 /// The object gallery (R8): the library's types the project lacks are
 /// offered and loaded when chosen (one undoable step); trees and people
 /// placed with the tool stand on the terrain under them.
