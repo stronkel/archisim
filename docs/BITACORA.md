@@ -6,6 +6,20 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-04 (222) · v0.135: muros de contención, esponjamiento, zanjas en IFC y remates de muros
+
+Rama `bloque/muros-remates`, sobre la 0.134. Formato `.archisim` versión 133.
+
+- **Hecho** (lo pendiente de las entradas 219 y del bloque Terreno, «ve haciendo lo que puedes hacer»):
+  - Florence Street sin esquinas abiertas: `close_corners` en `archisim-cli::edificio` lleva los extremos que quedan a menos de 16 cm entre sí al cruce de sus ejes (con `stretch_wall`, así que puertas y ventanas no se mueven). Los 33 avisos de «Encuentros de muros» han desaparecido y la prueba `building_builds` comprueba que no vuelva ninguno.
+  - «Unir al soltar» con muros curvos: `drag::join_target` ya no se salta los curvos (el que se arrastra va al punto más cercano del otro; contra uno curvo, la línea recta corta su arco con `body_point`). Prueba `curved_walls_join_when_let_go`.
+  - Muros de contención en lugar de talud: `TerrainPad::walled` (`grade` con `WALL_SLOPE` y un anillo de puntos a `WALL_RING` por fuera, sin marcas de talud), `Model::retaining_walls_for` (un muro por lado, por fuera, de la cota más baja a la más alta entre la plataforma y el terreno levantado), en planta `terrain-pad-wall`, IFC `PadWalls`, en la app el interruptor «Muro de contención» y «Poner los muros de contención» (`retaining_type`).
+  - Esponjamiento y coeficiente de paso: `Terrain::swell`/`compaction` (1,25 y 0,90), en el informe (compensación en perfil, sobrante y transporte esponjados) y en Propiedades → Explanaciones; IFC `Swell`/`Compaction`.
+  - Zanjas como movimiento de tierras: `EarthUse::Trench`, `EarthSource::Trench`, `Model::trench_mesh` (sólido cerrado a lo largo de la tubería con su perfil), IFC `IfcEarthworksCut` `.TRENCH.`, en el informe aparte; fuera del capítulo 12 porque ya se miden en `zanja:`.
+  - `archisim tierras` con la terraza con muros de contención y un colector con su zanja; IFC 4.3 e IFC4 validados.
+- **Pendiente**: muro de contención solo en algunos lados de una plataforma; el muro no se calcula desde el terreno; zanjas de las instalaciones del edificio.
+- **Qué debe probar Antonio**: en un terreno con una plataforma, Propiedades → Explanaciones → ábrela → «Muro de contención»: el talud desaparece; «Poner los muros de contención» dibuja los muros. Cambia el esponjamiento a 30 % y mira la compensación. Estira el extremo de un muro y suéltalo sobre un muro curvo: se une. `archisim tierras` y abre `tierras.ifc` en un visor: la zanja del colector sale como movimiento de tierras.
+
 ## 2026-12-04 (221) · v0.134: la Biblioteca 2D como planta de los muebles, que se estiran sin deformarse
 
 Rama `bloque/biblioteca-2d-3d`. Formato `.archisim` versión 132.

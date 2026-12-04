@@ -30,7 +30,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.134.0"
+version = "0.135.0"
 edition = "2021"
 publish = false
 authors = ["Antonio Fernández <antoniofernandez@ad5.es>"]

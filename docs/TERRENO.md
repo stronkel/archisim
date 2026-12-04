@@ -28,6 +28,10 @@ Herramienta **Terreno** (tecla R), segunda fila de modos:
 
 Al terminarla se explana el terreno y la barra de avisos dice su desmonte y su terraplén.
 
+### Muro de contención en lugar de talud
+
+En las propiedades de cada plataforma, **Muro de contención**: su borde lo sostiene un muro, así que el terreno baja (o sube) en vertical en su contorno y no hay talud. En planta, el contorno va con el grueso de un muro y sin rayas de talud; el informe la nombra. **Poner los muros de contención** hace además los muros: uno por cada lado del contorno donde la plataforma excava o rellena más de 10 cm, por fuera (la plataforma guarda su tamaño), del tipo de muro que se llama «contención» (si no, uno de hormigón; si no, el más grueso), de la cota más baja a la más alta entre la plataforma y el terreno levantado a lo largo de ese lado. Los muros son muros normales: se les cambia el tipo o la altura como a cualquiera.
+
 ### Cambiarlas
 
 Con el terreno seleccionado:
@@ -43,7 +47,9 @@ El terreno guarda el levantamiento (`ground`) y el terreno explanado (`points`).
 
 Las piscinas (construidas o de la biblioteca) se vacían desde el terreno explanado hasta el fondo de su vaso, dentro del contorno exterior de sus muros.
 
-Los volúmenes son **en perfil**: sin esponjamiento ni compactación.
+Los volúmenes son **en perfil** (el terraplén, compactado). Cada terreno lleva su **esponjamiento** (cuánto crece la tierra al excavarla: 25 % por defecto) y su **coeficiente de paso** (m³ de terraplén compactado por m³ de tierra en su sitio: 0,90 por defecto), en Propiedades → Explanaciones. Con ellos, la compensación se hace en perfil (el terraplén pide su volumen ÷ el coeficiente de paso) y lo que sobra y el transporte se dan esponjados.
+
+Las **zanjas** de las redes bajo la calle son también movimientos de tierras: un sólido a lo largo de cada tubería, del ancho de la tubería y 40 cm, de 10 cm bajo ella hasta la calle o el terreno. Salen en el informe (aparte, porque se miden con las redes, `zanja:`) y en el IFC.
 
 ## 3. En planta
 
@@ -71,27 +77,27 @@ El **informe de tierras** (Propiedades del terreno, o `archisim tierras`) da cad
 | Desmonte de plataforma o rampa | `IfcEarthworksCut` | `CUT` |
 | Vaciado de sótano o de piscina | `IfcEarthworksCut` | `EXCAVATION` |
 | Terraplén | `IfcEarthworksFill` | `EMBANKMENT` |
+| Zanja de una red bajo la calle | `IfcEarthworksCut` | `TRENCH` |
 
 - Cuerpo: `IfcTriangulatedFaceSet` cerrado, en coordenadas del emplazamiento.
 - Cantidades: `Qto_EarthworksCutBaseQuantities` (`Length`, `Width`, `Depth`, `UndisturbedVolume`) y `Qto_EarthworksFillBaseQuantities` (`Length`, `Width`, `Depth`, `CompactedVolume`); largo y ancho son los de su rectángulo en planta, y la profundidad la mayor.
 - Relaciones: el terraplén está **contenido en el `IfcSite`**. El desmonte, en IFC 4.3, es una sustracción (`IfcFeatureElementSubtraction`) y la norma no deja que esté en una estructura espacial: **vacía el terreno** (`IfcRelVoidsElement` al `IfcGeographicElement`). Como el terreno ya va explanado, el vacío no le quita nada a su sólido.
 - Material: el del terreno, en los terraplenes (a una sustracción el IFC no le deja material).
-- Pset `ArchiSim_Earthworks`: `Kind` (Cut/Fill), `Source` (Pad, Pool, PoolObject), `Use`, `Volume`, `PlanArea` y `Pad` (su número). ArchiSim los quita al importar: se rehacen desde el terreno y las piscinas.
-- Las plataformas, con su nombre, clase y rampa, viajan en `ArchiSim_Terrain` (`Pads`, `PadNames`, `ShowEarthworks`).
+- Pset `ArchiSim_Earthworks`: `Kind` (Cut/Fill), `Source` (Pad, Pool, PoolObject, Trench), `Use`, `Volume`, `PlanArea` y `Pad` (su número). ArchiSim los quita al importar: se rehacen desde el terreno y las piscinas.
+- Las plataformas, con su nombre, clase y rampa, viajan en `ArchiSim_Terrain` (`Pads`, `PadNames`, `PadWalls` —las que tienen muro de contención—, `ShowEarthworks`, `Swell`, `Compaction`).
 - **IFC4** (compatibilidad): no existen esas clases; van como `IfcBuildingElementProxy` (`USERDEFINED`, «Desmonte» o «Terraplén») en el `IfcSite`, con las cantidades en `ArchiSim_EarthworksQuantities`.
 
 `scripts/validate_ifc.py` comprueba (punto 15) la clase, la relación con el terreno o el emplazamiento, las cantidades y que el volumen del sólido coincida con ellas.
 
 ## 6. Ejemplo
 
-`archisim tierras [carpeta]`: una ladera al 12 % hacia el norte; una vivienda de 14 × 10 m con su plataforma y el vaciado del garaje bajo una parte (8 × 10 m, a −3,00), una terraza dibujada a mano a +0,60 con talud 3:2, la rampa de acceso al garaje desde la calle, la plataforma de la piscina a +0,15 y una piscina de 8 × 4 m. Escribe `tierras.archisim`, `tierras.ifc` (IFC 4.3), `tierras-ifc4.ifc`, `tierras-planta.svg` (1:200, con el desmonte y el terraplén coloreados) y `tierras-informe.txt`.
+`archisim tierras [carpeta]`: una ladera al 12 % hacia el norte; una vivienda de 14 × 10 m con su plataforma y el vaciado del garaje bajo una parte (8 × 10 m, a −3,00), una terraza dibujada a mano a +0,60 con talud 3:2, la rampa de acceso al garaje desde la calle, la plataforma de la piscina a +0,15 y una piscina de 8 × 4 m; la terraza, con muros de contención en lugar de talud, y un colector de saneamiento bajo la calle con su zanja. Escribe `tierras.archisim`, `tierras.ifc` (IFC 4.3), `tierras-ifc4.ifc`, `tierras-planta.svg` (1:200, con el desmonte y el terraplén coloreados) y `tierras-informe.txt`.
 
 ## 7. Lo que no hace
 
-- **Zanjas** de instalaciones como `IfcEarthworksCut` `TRENCH`: las zanjas siguen midiéndose en el capítulo de redes urbanas (`zanja:`), sin sólido.
-- **Esponjamiento** y coeficiente de paso a compactado: los volúmenes son en perfil.
+- Zanjas de instalaciones del edificio (solo las de las redes bajo la calle) ni zanjas con entibación o talud.
 - Plataformas con **pendiente en dos direcciones** o alabeadas, bermas y taludes escalonados; taludes distintos en cada lado.
-- **Muros de contención** que sustituyan al talud: el talud se dibuja aunque haya un muro; hay que darle un talud muy tendido o recortar la plataforma a mano.
+- Un muro de contención solo en algunos lados de una plataforma (es todo el contorno o ninguno); el muro no se calcula desde aquí (el cálculo de muros exentos está en Estructura).
 - Capas del terreno (tierra vegetal, roca): el desmonte es un solo material.
 - El vaciado del sótano no se recorta por los muros de sótano ni por los pozos de cimentación; las zapatas no se miden como excavación.
 - Las curvas de nivel pueden cruzar en diagonal una plataforma que está justo a la cota de una curva (triángulos largos del terreno explanado).

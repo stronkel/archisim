@@ -838,6 +838,13 @@ pub(crate) struct Terrain {
     /// The ground as surveyed while there are platforms (version 46).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ground: Option<Vec<[f64; 3]>>,
+    /// Swell of the dug soil (version 133; without it, 1,25).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub swell: Option<f64>,
+    /// Compacted volume per volume in place of the fill (version 133;
+    /// without it, 0,90).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compaction: Option<f64>,
 }
 
 /// A platform in a terrain (version 46): outline `[x, y]`, height and the
@@ -859,6 +866,9 @@ pub(crate) struct TerrainPad {
     /// (degrees from +X) and its grade (m/m).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tilt: Option<PadTilt>,
+    /// Held by retaining walls instead of a bank (version 133).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub walled: bool,
 }
 
 /// How a ramp is tilted (version 101).
@@ -4014,12 +4024,16 @@ impl ProjectFile {
                                 dir: t.dir.to_degrees(),
                                 grade: t.grade,
                             }),
+                            walled: p.walled,
                         })
                         .collect(),
                     ground: t
                         .ground
                         .as_ref()
                         .map(|g| g.iter().map(|q| [q.at.x, q.at.y, q.z]).collect()),
+                    swell: ((t.swell - core::USUAL_SWELL).abs() > 1e-9).then_some(t.swell),
+                    compaction: ((t.compaction - core::USUAL_COMPACTION).abs() > 1e-9)
+                        .then_some(t.compaction),
                     patches: t
                         .patches
                         .into_iter()
@@ -5174,8 +5188,11 @@ impl ProjectFile {
                                     dir: t.dir.to_radians(),
                                     grade: t.grade,
                                 }),
+                                walled: p.walled,
                             })
                             .collect(),
+                        swell: t.swell.unwrap_or(core::USUAL_SWELL),
+                        compaction: t.compaction.unwrap_or(core::USUAL_COMPACTION),
                         ground: t.ground.as_ref().map(|g| {
                             g.iter()
                                 .map(|q| core::SurveyPoint {

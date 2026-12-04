@@ -437,6 +437,16 @@ fn draw_pads(s: &mut String, t: &Terrain, k: f64, th: f64) {
             num(1.2 * k),
             num(1.2 * k),
         );
+        // Held by a retaining wall: its edge drawn as the wall's line
+        // (the walls themselves are drawn as walls, if placed).
+        if pad.walled {
+            let _ = writeln!(
+                s,
+                r#"<path class="terrain-pad-wall" d="M{} Z" fill="none" stroke="{INK}" stroke-width="{}"/>"#,
+                pts.join(" L"),
+                num(pens().cut * k),
+            );
+        }
         // Its banks: where they meet the ground, and the ticks.
         let marks = banks.get(i).map(Vec::as_slice).unwrap_or(&[]);
         let mut edge_line = String::new();
@@ -578,6 +588,7 @@ pub fn earthwork_kind(e: &archisim_core::Earthwork) -> &'static str {
         (_, EarthUse::Pool) => "Vaciado de piscina",
         (_, EarthUse::Pad(PadKind::Basement)) => "Vaciado de sótano",
         (_, EarthUse::Pad(PadKind::Ramp)) => "Desmonte de rampa",
+        (_, EarthUse::Trench) => "Zanja",
         _ => "Desmonte",
     }
 }
@@ -595,7 +606,11 @@ pub fn earthworks_report(model: &Model) -> String {
             .map_or(String::new(), |l| l.name.clone());
         let _ = writeln!(s, "\nTerreno de {level}: {} explanaciones", t.pads.len());
         for (i, p) in t.pads.iter().enumerate() {
-            let bank = format!("talud {}:1", dec(1.0 / p.slope, 2));
+            let bank = if p.walled {
+                "con muro de contención".to_string()
+            } else {
+                format!("talud {}:1", dec(1.0 / p.slope, 2))
+            };
             let at = match p.ramp_ends() {
                 Some((a, b, len)) => format!(
                     "de {} a {} en {} m ({} %)",
@@ -626,7 +641,7 @@ pub fn earthworks_report(model: &Model) -> String {
         "\n  {:<44} {:<20} {:>10} {:>9} {:>10}",
         "Elemento", "Clase", "Planta m²", "Prof. m", "Volumen m³"
     );
-    let (mut cut, mut fill, mut dig) = (0.0, 0.0, 0.0);
+    let (mut cut, mut fill, mut dig, mut trench) = (0.0, 0.0, 0.0, 0.0);
     let (mut cut_area, mut fill_area) = (0.0, 0.0);
     for e in &works {
         let kind = earthwork_kind(e);
@@ -639,6 +654,10 @@ pub fn earthworks_report(model: &Model) -> String {
             dec(e.mesh.depth, 2),
             dec(e.mesh.volume, 2)
         );
+        if e.what == archisim_core::EarthUse::Trench {
+            trench += e.mesh.volume;
+            continue;
+        }
         match (e.side, kind.starts_with("Vaciado")) {
             (archisim_core::EarthSide::Fill, _) => {
                 fill += e.mesh.volume;
@@ -651,7 +670,7 @@ pub fn earthworks_report(model: &Model) -> String {
             }
         }
     }
-    let out = cut + dig;
+    let out = cut + dig + trench;
     let _ = writeln!(s);
     let _ = writeln!(
         s,
@@ -662,28 +681,72 @@ pub fn earthworks_report(model: &Model) -> String {
     if dig > 0.0 {
         let _ = writeln!(s, "  Vaciados (sótanos y piscinas): {} m³", dec(dig, 2));
     }
+    if trench > 0.0 {
+        let _ = writeln!(
+            s,
+            "  Zanjas de las redes: {} m³ (medidas con las redes)",
+            dec(trench, 2)
+        );
+    }
     let _ = writeln!(
         s,
         "  Terraplén: {} m³ en {} m²",
         dec(fill, 2),
         dec(fill_area, 1)
     );
-    let balance = out - fill;
+    // The soil's coefficients: those of the terrain with the platforms.
+    let (swell, compaction) = model
+        .terrains()
+        .find(|t| !t.pads.is_empty())
+        .or_else(|| model.terrains().next())
+        .map_or(
+            (archisim_core::USUAL_SWELL, archisim_core::USUAL_COMPACTION),
+            |t| (t.swell, t.compaction),
+        );
+    // The fill is measured compacted; the soil it takes, in place.
+    let needed = fill / compaction.max(1e-6);
+    let balance = out - needed;
     let _ = writeln!(
         s,
-        "  Compensación: se excavan {} m³ y se rellenan {} m³: {}",
+        "  Compensación (en perfil): se excavan {} m³ y el terraplén pide {} m³ ({} compactados ÷ {}): {}",
         dec(out, 2),
+        dec(needed, 2),
         dec(fill, 2),
+        dec(compaction, 2),
         if balance >= 0.0 {
-            format!("sobran {} m³ (a vertedero o a otro uso)", dec(balance, 2))
+            format!(
+                "sobran {} m³, {} m³ esponjados a vertedero o a otro uso",
+                dec(balance, 2),
+                dec(balance * swell, 2)
+            )
         } else {
-            format!("faltan {} m³ (de préstamo)", dec(-balance, 2))
+            format!("faltan {} m³ de préstamo", dec(-balance, 2))
         }
     );
     let _ = writeln!(
         s,
-        "  (Volúmenes en perfil, sin esponjamiento ni compactación.)"
+        "  Transporte: {} m³ excavados son {} m³ esponjados (esponjamiento {} %).",
+        dec(out, 2),
+        dec(out * swell, 2),
+        dec((swell - 1.0) * 100.0, 0)
     );
+    let walled: Vec<String> = model
+        .terrains()
+        .flat_map(|t| {
+            t.pads
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| p.walled)
+                .map(|(i, p)| p.label(i))
+        })
+        .collect();
+    if !walled.is_empty() {
+        let _ = writeln!(
+            s,
+            "  Con muro de contención en lugar de talud: {}.",
+            walled.join(", ")
+        );
+    }
     s
 }
 

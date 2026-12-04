@@ -125,6 +125,12 @@ pub fn build() -> Result<Document, ModelError> {
     step(&mut doc, "Forjados", &mut |m| slabs(m, &t, &lv))?;
     step(&mut doc, "Escalera y núcleo", &mut |m| core(m, &t, &lv))?;
     step(&mut doc, "Cubierta", &mut |m| roof(m, &t, &lv))?;
+    step(&mut doc, "Esquinas de los muros", &mut |m| {
+        for l in &lv {
+            close_corners(m, *l)?;
+        }
+        Ok(())
+    })?;
     step(&mut doc, "Estructura y cimentación", &mut |m| {
         structure(m, &t, &lv)
     })?;
@@ -400,6 +406,81 @@ fn wall(
         bulge: 0.0,
         top,
     })
+}
+
+/// Closes the corners the floors leave open: where the ends of walls on
+/// their axis stop a few centimetres apart (one at the axis of the other,
+/// the other at its face, as they were measured), all of them are taken to
+/// the point where their axes cross, so they meet instead of leaving a
+/// notch at the corner. Their doors and windows stay where they are.
+fn close_corners(m: &mut Model, level: LevelId) -> R {
+    const REACH: f64 = 0.16;
+    let walls: Vec<(WallId, Point2, Point2, bool)> = m
+        .walls_on_level(level)
+        .filter(|w| w.bulge == 0.0)
+        .map(|w| (w.id, w.start, w.end, w.reference == ReferenceLine::Center))
+        .collect();
+    let mut ends: Vec<(usize, bool, Point2)> = Vec::new();
+    for (i, w) in walls.iter().enumerate() {
+        ends.push((i, true, w.1));
+        ends.push((i, false, w.2));
+    }
+    let mut done = vec![false; ends.len()];
+    let mut moves: Vec<(usize, bool, Point2)> = Vec::new();
+    for e in 0..ends.len() {
+        if done[e] {
+            continue;
+        }
+        let here: Vec<usize> = (0..ends.len())
+            .filter(|&j| ends[j].2.distance(ends[e].2) <= REACH)
+            .collect();
+        for &j in &here {
+            done[j] = true;
+        }
+        if here.len() < 2 || here.iter().any(|&j| !walls[ends[j].0].3) {
+            continue;
+        }
+        // Where two of their axes cross.
+        let line = |j: usize| {
+            let w = &walls[ends[j].0];
+            (w.1, w.2 - w.1)
+        };
+        let mut target = None;
+        'pairs: for (k, &a) in here.iter().enumerate() {
+            for &b in &here[k + 1..] {
+                if ends[a].0 == ends[b].0 {
+                    continue;
+                }
+                let ((p, u), (q, v)) = (line(a), line(b));
+                let det = u.cross(v);
+                if det.abs() < 1e-9 * u.length() * v.length() {
+                    continue;
+                }
+                let t = (q - p).cross(v) / det;
+                target = Some(p + u * t);
+                break 'pairs;
+            }
+        }
+        let Some(target) = target else {
+            continue;
+        };
+        if here.iter().all(|&j| ends[j].2.distance(target) < 1e-6)
+            || here.iter().any(|&j| ends[j].2.distance(target) > REACH)
+        {
+            continue;
+        }
+        for &j in &here {
+            moves.push((ends[j].0, ends[j].1, target));
+        }
+    }
+    for (i, start, to) in moves {
+        let Some(w) = m.wall(walls[i].0) else {
+            continue;
+        };
+        let (a, b) = if start { (to, w.end) } else { (w.start, to) };
+        m.stretch_wall(walls[i].0, a, b)?;
+    }
+    Ok(())
 }
 
 /// A wall on its axis.
@@ -3265,6 +3346,12 @@ mod tests {
         let beds = m.rooms().filter(|r| r.usage == "Dormitorio").count();
         assert_eq!(beds, 4 * 7);
         assert!(m.walls().count() > 150, "{}", m.walls().count());
+        // No corner left open: every wall end meets the walls it was
+        // drawn to.
+        for l in m.levels() {
+            let issues = archisim_geom::wall_issues::wall_issues(m, l.id);
+            assert!(issues.is_empty(), "{}: {issues:?}", l.name);
+        }
         assert!(m.objects().count() > 500, "{}", m.objects().count());
         // The ventilation: 24 flats, every wet room in one, ducts to a
         // fan.

@@ -193,6 +193,7 @@ impl<'a> Importer<'a> {
                             name: String::new(),
                             kind,
                             tilt,
+                            walled: false,
                         })
                     })
                     .collect()
@@ -204,6 +205,17 @@ impl<'a> Importer<'a> {
                 p.name = n.to_string();
             }
         }
+        if let Some(flags) = text("PadWalls") {
+            for (p, f) in pads.iter_mut().zip(flags.split_whitespace()) {
+                p.walled = f == "1";
+            }
+        }
+        let number = |name: &str| {
+            self.property_own(id, "ArchiSim_Terrain", name)
+                .and_then(|v| v.as_f64())
+        };
+        let swell = number("Swell").filter(|v| *v >= 1.0);
+        let compaction = number("Compaction").filter(|v| *v > 0.0);
         let ground: Option<Vec<SurveyPoint>> = text("Ground").and_then(|s| {
             s.split(';')
                 .map(|p| {
@@ -226,6 +238,12 @@ impl<'a> Importer<'a> {
             t.show_heights = show_heights;
             t.show_earthworks = show_earthworks;
             t.slope_arrows = slope_arrows;
+            if let Some(v) = swell {
+                t.swell = v;
+            }
+            if let Some(v) = compaction {
+                t.compaction = v;
+            }
         });
         self.terrain_ids.insert(id);
         self.report.terrains += 1;
