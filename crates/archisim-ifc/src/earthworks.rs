@@ -35,6 +35,7 @@ pub(crate) fn predefined(e: &Earthwork) -> &'static str {
         (EarthSide::Cut, EarthUse::Pool) | (EarthSide::Cut, EarthUse::Pad(PadKind::Basement)) => {
             "EXCAVATION"
         }
+        (EarthSide::Cut, EarthUse::Trench) => "TRENCH",
         (EarthSide::Cut, _) => "CUT",
         (EarthSide::Fill, _) => "EMBANKMENT",
     }
@@ -148,9 +149,11 @@ impl Exporter<'_> {
                 archisim_core::EarthSource::Pad { pad, .. } => ("Pad", Some(pad)),
                 archisim_core::EarthSource::Pool(_) => ("Pool", None),
                 archisim_core::EarthSource::Object(_) => ("PoolObject", None),
+                archisim_core::EarthSource::Trench(_) => ("Trench", None),
             };
             let use_name = match e.what {
                 EarthUse::Pool => "pool",
+                EarthUse::Trench => "trench",
                 EarthUse::Pad(k) => k.code(),
             };
             let mut props = vec![

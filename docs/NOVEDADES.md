@@ -8,6 +8,13 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+## 0.135.0
+
+- **Muros de contención en lugar de talud**: cada plataforma del terreno puede tener su borde sostenido por un muro. El terreno baja en vertical en su contorno, sin talud, y «Poner los muros de contención» dibuja los muros por fuera, cada uno de la plataforma al terreno.
+- **Esponjamiento y coeficiente de paso**: el terreno lleva los dos (25 % y 0,90 por defecto, editables). La compensación de tierras se hace en perfil y lo que sobra y el transporte se dan esponjados.
+- **Zanjas en el IFC**: las zanjas de las redes bajo la calle salen como sólidos `IfcEarthworksCut` de tipo `TRENCH` y en el informe de tierras.
+- **Muros**: «Unir al soltar» funciona también con muros curvos (soltar un extremo sobre un muro curvo, o el de un muro curvo sobre otro). El edificio de Florence Street ya no tiene esquinas abiertas.
+
 ## 0.134.0
 
 - **Los muebles se dibujan en planta con la Biblioteca 2D**: camas, sofás, butacas, sillas, mesitas, cómodas, armarios, aparadores, inodoros, bidés, bañeras, duchas, lavabos, lavadora, isla de cocina, escritorios y sillas de oficina, personas, coches, bicicletas, plantas de interior, tumbonas y sombrillas llevan ya el dibujo del estudio como planta, sin perder su 3D. Los comedores con sus sillas siguen con el de ArchiSim.

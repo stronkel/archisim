@@ -399,7 +399,12 @@ fn earthworks(model: &Model) -> Vec<Item> {
     let mut cut = Vec::new();
     let mut fill = Vec::new();
     let mut dig = Vec::new();
-    for e in model.earthworks() {
+    // The trenches are measured with their networks (`zanja:`).
+    for e in model
+        .earthworks()
+        .into_iter()
+        .filter(|e| e.what != archisim_core::EarthUse::Trench)
+    {
         let list = match (e.side, e.what) {
             (archisim_core::EarthSide::Fill, _) => &mut fill,
             (_, archisim_core::EarthUse::Pool)

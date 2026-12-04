@@ -3,9 +3,11 @@
 //! its platforms made from its slabs (the ground floor's and the dig of
 //! the basement); a terrace platform drawn by hand to the west; a ramp
 //! down from the street to the garage; a platform for the pool to the
-//! east and the pool dug in it. The project, its IFC 4.3 (with every cut
-//! and fill as `IfcEarthworksCut` and `IfcEarthworksFill`) and IFC4, the
-//! plan with the cut and fill coloured, and the earthworks report.
+//! east and the pool dug in it; the terrace held by retaining walls
+//! instead of banks, and a sewer under the street in its trench. The
+//! project, its IFC 4.3 (with every cut and fill as `IfcEarthworksCut`
+//! and `IfcEarthworksFill`, the trench as `TRENCH`) and IFC4, the plan
+//! with the cut and fill coloured, and the earthworks report.
 
 use std::path::Path;
 
@@ -125,6 +127,30 @@ pub fn build() -> Res<Model> {
         t.set_pads(pads);
         t.show_earthworks = true;
     })?;
+    // The terrace held by retaining walls, not banks: the walls of the
+    // library's thickest concrete wall.
+    let wall = m
+        .wall_types()
+        .filter(|t| t.name.to_lowercase().contains("hormigón"))
+        .max_by(|a, b| a.thickness().total_cmp(&b.thickness()))
+        .or_else(|| m.wall_types().next())
+        .map(|t| t.id)
+        .ok_or("tipo de muro")?;
+    let terrace = m
+        .terrain(terrain)
+        .and_then(|t| t.pads.iter().position(|p| p.name == "Terraza"))
+        .ok_or("terraza")?;
+    m.retaining_walls_for(terrain, terrace, wall)?;
+    // A sewer under the street, 1,80 m deep, in its trench.
+    m.add_run(archisim_core::NewRun {
+        level: ground,
+        system: archisim_core::ServiceSystem::Sewer,
+        path: vec![Point2::new(2.0, 1.5), Point2::new(58.0, 1.5)],
+        elevation: ground_z(2.0, 1.5) - 1.8,
+        width: 0.315,
+        height: 0.315,
+        slope: 0.01,
+    })?;
     // The pool: 8 × 4 m, its coping at the platform.
     let lining = m.add_material("Gresite azul", "ceramic", [70, 150, 200], CutPattern::Solid);
     let mut pool = NewPool::new(ground, rect(38.5, 21.0, 46.5, 25.0), lining);
@@ -206,8 +232,26 @@ mod tests {
         // The ramp goes down to the garage: its graded ground at its ends.
         let z = t.height_at(Point2::new(28.0, 18.0)).unwrap();
         assert!(z < -2.9 && z > -3.4, "{z}");
+        // The terrace's walls: no bank, its walls along its sides.
+        let terrace = t.pads.iter().find(|p| p.name == "Terraza").unwrap();
+        assert!(terrace.walled);
+        let walls = m.walls().count();
+        assert!(walls >= 8 + 3, "{walls}");
+        // The sewer's trench: about 0,7 m wide and 56 m long, from 1,9 m
+        // deep to 3,0 m (the pipe falls 1 %, the street rises 1 %).
+        let trench = works
+            .iter()
+            .find(|e| e.what == archisim_core::EarthUse::Trench)
+            .unwrap();
+        assert!(
+            (trench.mesh.volume - 0.715 * 2.45 * 56.0).abs() < 10.0,
+            "{}",
+            trench.mesh.volume
+        );
         let ifc = crate::ifc_text(&m, "tierras", None);
         assert!(ifc.contains("IFCEARTHWORKSCUT(") && ifc.contains(".EXCAVATION.)"));
+        assert!(ifc.contains(".TRENCH.)"), "the trench in IFC");
+        assert!(ifc.contains("'PadWalls'"));
         assert!(ifc.contains("IFCEARTHWORKSFILL("));
         let report = archisim_plan::terrain::earthworks_report(&m);
         assert!(report.contains("Compensación"), "{report}");

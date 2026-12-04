@@ -1333,6 +1333,8 @@ impl ArchiSimApp {
         let (cut, fill) = earth.total;
         let mut change: Option<Vec<archisim_core::TerrainPad>> = None;
         let mut sketch: Option<usize> = None;
+        let mut walls: Option<(usize, archisim_core::WallTypeId)> = None;
+        let mut soil: Option<(f64, f64)> = None;
         let picked = self.terrain_pad_pick.filter(|i| *i < t.pads.len());
         group(ui, "terrain-pads", "Explanaciones", |ui| {
             if t.pads.is_empty() {
@@ -1486,27 +1488,43 @@ impl ArchiSimApp {
                         );
                     }
                 }
+                let mut walled = pad.walled;
                 row(
                     ui,
-                    "Talud (H:V)",
-                    "Metros en horizontal por cada metro de altura (1 = 45°)",
-                    |ui, w| {
-                        let mut run = 1.0 / pad.slope;
-                        let r = ui.add_sized(
-                            [w - 8.0, 20.0],
-                            egui::DragValue::new(&mut run)
-                                .range(0.25..=10.0)
-                                .speed(0.05)
-                                .custom_formatter(|v, _| format!("{v:.2}").replace('.', ","))
-                                .custom_parser(|t| t.trim().replace(',', ".").parse().ok()),
-                        );
-                        if r.drag_stopped() || (r.changed() && !r.dragged()) {
-                            let mut pads = t.pads.clone();
-                            pads[i].slope = 1.0 / run.max(0.1);
-                            change = Some(pads);
-                        }
+                    "Muro de contención",
+                    "El borde lo sostiene un muro en lugar de un talud: el terreno baja (o sube) en vertical",
+                    |ui, _| {
+                        ui.switch(&mut walled, "");
                     },
                 );
+                if walled != pad.walled {
+                    let mut pads = t.pads.clone();
+                    pads[i].walled = walled;
+                    change = Some(pads);
+                }
+                if !pad.walled {
+                    row(
+                        ui,
+                        "Talud (H:V)",
+                        "Metros en horizontal por cada metro de altura (1 = 45°)",
+                        |ui, w| {
+                            let mut run = 1.0 / pad.slope;
+                            let r = ui.add_sized(
+                                [w - 8.0, 20.0],
+                                egui::DragValue::new(&mut run)
+                                    .range(0.25..=10.0)
+                                    .speed(0.05)
+                                    .custom_formatter(|v, _| format!("{v:.2}").replace('.', ","))
+                                    .custom_parser(|t| t.trim().replace(',', ".").parse().ok()),
+                            );
+                            if r.drag_stopped() || (r.changed() && !r.dragged()) {
+                                let mut pads = t.pads.clone();
+                                pads[i].slope = 1.0 / run.max(0.1);
+                                change = Some(pads);
+                            }
+                        },
+                    );
+                }
                 if let Some(&(c, f, ca, fa)) = earth.pads.get(i) {
                     text_row(
                         ui,
@@ -1537,6 +1555,20 @@ impl ArchiSimApp {
                         change = Some(pads);
                     }
                 });
+                if let Some((wt, name)) = retaining_type(self.ed.model()) {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.add_space(4.0);
+                        if ui
+                            .button("Poner los muros de contención")
+                            .on_hover_text(format!(
+                                "Un muro «{name}» por cada lado de su contorno donde excava o rellena, por fuera, de la plataforma al terreno; el talud se quita"
+                            ))
+                            .clicked()
+                        {
+                            walls = Some((i, wt));
+                        }
+                    });
+                }
             }
             if !t.pads.is_empty() {
                 text_row(
@@ -1551,13 +1583,54 @@ impl ArchiSimApp {
                     "Tierra que se rellena (todas)",
                     &format!("{} m³", volume(fill)),
                 );
-                let balance = cut - fill;
+                let (mut swell, mut compaction) = ((t.swell - 1.0) * 100.0, t.compaction);
+                row(
+                    ui,
+                    "Esponjamiento",
+                    "Cuánto crece la tierra al excavarla (tierra vegetal 20–25 %, arcilla 30–40 %, roca 50–60 %)",
+                    |ui, w| {
+                        let r = ui.add_sized(
+                            [w - 8.0, 20.0],
+                            egui::DragValue::new(&mut swell)
+                                .range(0.0..=100.0)
+                                .speed(1.0)
+                                .suffix(" %"),
+                        );
+                        if r.drag_stopped() || (r.changed() && !r.dragged()) {
+                            soil = Some((1.0 + swell / 100.0, t.compaction));
+                        }
+                    },
+                );
+                row(
+                    ui,
+                    "Coeficiente de paso",
+                    "m³ de terraplén compactado por cada m³ de tierra en su sitio (0,90: se pierde un 10 %)",
+                    |ui, w| {
+                        let r = ui.add_sized(
+                            [w - 8.0, 20.0],
+                            egui::DragValue::new(&mut compaction)
+                                .range(0.5..=1.2)
+                                .speed(0.01)
+                                .custom_formatter(|v, _| format!("{v:.2}").replace('.', ","))
+                                .custom_parser(|t| t.trim().replace(',', ".").parse().ok()),
+                        );
+                        if r.drag_stopped() || (r.changed() && !r.dragged()) {
+                            soil = Some((t.swell, compaction));
+                        }
+                    },
+                );
+                // The fill is compacted; the soil it takes, in place.
+                let balance = cut - fill / t.compaction.max(1e-6);
                 text_row(
                     ui,
                     "Compensación",
-                    "Desmonte menos terraplén, sin esponjamiento",
+                    "Desmonte menos la tierra que pide el terraplén, en perfil; lo que sobra, esponjado",
                     &if balance >= 0.0 {
-                        format!("sobran {} m³", volume(balance))
+                        format!(
+                            "sobran {} m³ ({} esponjados)",
+                            volume(balance),
+                            volume(balance * t.swell)
+                        )
                     } else {
                         format!("faltan {} m³", volume(-balance))
                     },
@@ -1600,6 +1673,24 @@ impl ArchiSimApp {
         });
         if let Some(i) = sketch {
             self.start_sketch(crate::sketch::SketchTarget::TerrainPad(id, i));
+        }
+        if let Some((swell, compaction)) = soil {
+            let r = self.ed.edit_terrain("Tierras", id, |t| {
+                t.swell = swell.max(1.0);
+                t.compaction = compaction.clamp(0.5, 1.2);
+            });
+            self.report(r, "Coeficientes de las tierras cambiados.");
+        }
+        if let Some((i, wt)) = walls {
+            let r = self.ed.transact("Muros de contención", |m| {
+                m.retaining_walls_for(id, i, wt).map(|v| v.len())
+            });
+            match r {
+                Ok(n) => self.say(format!(
+                    "{n} muros de contención; la plataforma ya no tiene talud."
+                )),
+                Err(e) => self.complain(format!("No se puede: {e}.")),
+            }
         }
         if let Some(pads) = change {
             let none = pads.is_empty();
@@ -2008,4 +2099,18 @@ mod wand_tests {
         // Nowhere near a line: nothing.
         assert!(super::contour_from_drawing(&m, l, Point2::new(5.0, 30.0), 0.3).is_none());
     }
+}
+
+/// The wall type for retaining walls: one called so, else a concrete one,
+/// else the thickest; with its name.
+fn retaining_type(m: &archisim_core::Model) -> Option<(archisim_core::WallTypeId, String)> {
+    let has = |t: &archisim_core::WallType, w: &str| t.name.to_lowercase().contains(w);
+    m.wall_types()
+        .find(|t| has(t, "contención"))
+        .or_else(|| m.wall_types().find(|t| has(t, "hormigón")))
+        .or_else(|| {
+            m.wall_types()
+                .max_by(|a, b| a.thickness().total_cmp(&b.thickness()))
+        })
+        .map(|t| (t.id, t.name.clone()))
 }

@@ -59,7 +59,18 @@ pub struct Terrain {
     /// The ground as surveyed, before the platforms (kept while there are
     /// any, to grade again and to measure cut and fill).
     pub ground: Option<Vec<SurveyPoint>>,
+    /// How the soil of the cut swells once dug ("esponjamiento"): the
+    /// volume carried away for each m³ measured in place (1,25: 25 %).
+    pub swell: f64,
+    /// How the fill settles once compacted ("coeficiente de paso"): m³
+    /// compacted for each m³ of soil in place (0,90).
+    pub compaction: f64,
 }
+
+/// Swell of dug soil proposed for new terrains (ordinary ground, 25 %).
+pub const USUAL_SWELL: f64 = 1.25;
+/// Compacted volume per volume in place proposed for new terrains.
+pub const USUAL_COMPACTION: f64 = 0.90;
 
 /// A platform in the ground (E8): flat at `z` inside `outline`, with a
 /// bank ("talud") around it that rises or falls `slope` metres per metre
@@ -78,6 +89,9 @@ pub struct TerrainPad {
     pub kind: PadKind,
     /// A ramp: the platform tilted (none: flat).
     pub tilt: Option<PadTilt>,
+    /// Its edge held by a retaining wall instead of a bank: the ground
+    /// goes straight down (or up) at its outline.
+    pub walled: bool,
 }
 
 /// What a platform is for.
@@ -154,6 +168,7 @@ impl TerrainPad {
             name: String::new(),
             kind: PadKind::Platform,
             tilt: None,
+            walled: false,
         }
     }
 
@@ -185,6 +200,7 @@ impl TerrainPad {
                 dir: u.y.atan2(u.x),
                 grade: (z_end - z_start) / len,
             }),
+            walled: false,
         })
     }
 
@@ -817,6 +833,12 @@ pub fn push_line(points: &mut Vec<SurveyPoint>, path: &[Point2], z: f64) -> Vec<
 pub const EARTHWORKS_STEP: f64 = 0.5;
 
 /// Distances from a platform's edge at which its bank gets points.
+/// The steepness of a walled edge (a centimetre across for each metre
+/// down).
+const WALL_SLOPE: f64 = 100.0;
+/// How far out from a walled edge the ground behind it is sampled.
+const WALL_RING: f64 = 0.04;
+
 const BANK_RINGS: [f64; 12] = [
     0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.5, 7.0, 9.0, 12.0, 16.0, 21.0,
 ];
@@ -918,13 +940,17 @@ fn grade(points: &[SurveyPoint], pad: &TerrainPad, outline: Option<&[Point2]>) -
         show_earthworks: false,
         pads: Vec::new(),
         ground: None,
+        swell: USUAL_SWELL,
+        compaction: USUAL_COMPACTION,
     };
     // Held by the bank from the nearest point of its edge (a ramp's
     // height changes along it).
+    // A walled edge holds the ground straight up and down.
+    let slope = if pad.walled { WALL_SLOPE } else { pad.slope };
     let held = |q: Point2, z: f64| {
         let (d, near) = nearest_out(q, &pad.outline);
         let zr = pad.z_at(if d > 0.0 { near } else { q });
-        z.clamp(zr - d * pad.slope, zr + d * pad.slope)
+        z.clamp(zr - d * slope, zr + d * slope)
     };
     let mut out: Vec<SurveyPoint> = points
         .iter()
@@ -984,6 +1010,25 @@ fn grade(points: &[SurveyPoint], pad: &TerrainPad, outline: Option<&[Point2]>) -
     }
     // Points well inside go (the platform is flat); those near its edge
     // already moved to its height.
+    // Behind a wall, a ring of ground points just outside its face, so the
+    // surface drops there and not over the first metre.
+    if pad.walled {
+        for (q, dirs) in &samples {
+            for d in dirs {
+                let r = *q + *d * WALL_RING;
+                if let Some(g) = before.height_at(r) {
+                    if !near(&out, &added, r, WALL_RING / 2.0) {
+                        added.push(SurveyPoint {
+                            at: r,
+                            z: held(r, g),
+                        });
+                    }
+                }
+            }
+        }
+        out.extend(added);
+        return out;
+    }
     for ring in BANK_RINGS {
         let mut any_held = false;
         for (q, dirs) in &samples {
@@ -1615,6 +1660,8 @@ impl Model {
                 show_earthworks: false,
                 pads: Vec::new(),
                 ground: None,
+                swell: USUAL_SWELL,
+                compaction: USUAL_COMPACTION,
             },
         );
         Ok(id)
@@ -1642,6 +1689,85 @@ impl Model {
         self.terrains
             .remove(&id)
             .ok_or(ModelError::UnknownTerrain(id))
+    }
+
+    /// Retaining walls along the edge of platform `pad` of a terrain,
+    /// where it dug or filled the ground (more than 10 cm): one wall of
+    /// `wall_type` for each side of its outline, outside it (the platform
+    /// keeps its size), from the lower to the higher of the platform and
+    /// the ground as surveyed along that side. The platform is marked as
+    /// held by walls, so its bank goes. Gives back the walls made.
+    pub fn retaining_walls_for(
+        &mut self,
+        terrain: TerrainId,
+        pad: usize,
+        wall_type: WallTypeId,
+    ) -> Result<Vec<WallId>, ModelError> {
+        let t = self
+            .terrains
+            .get(&terrain)
+            .ok_or(ModelError::UnknownTerrain(terrain))?;
+        let p = t
+            .pads
+            .get(pad)
+            .cloned()
+            .ok_or(ModelError::InvalidShape("no such platform"))?;
+        let mut surveyed = t.clone();
+        surveyed.points = t.survey().to_vec();
+        surveyed.pads = Vec::new();
+        surveyed.ground = None;
+        let level = t.level;
+        let floor = self
+            .level(level)
+            .map(|l| l.elevation)
+            .ok_or(ModelError::UnknownLevel(level))?;
+        let n = p.outline.len();
+        let mut made = Vec::new();
+        for i in 0..n {
+            let (a, b) = (p.outline[i], p.outline[(i + 1) % n]);
+            let len = a.distance(b);
+            if len < 0.1 {
+                continue;
+            }
+            let steps = (len / 0.5).ceil().max(1.0) as usize;
+            let (mut lo, mut hi, mut most) = (f64::INFINITY, f64::NEG_INFINITY, 0.0f64);
+            for k in 0..=steps {
+                let q = a + (b - a) * (k as f64 / steps as f64);
+                let z = p.z_at(q);
+                let g = surveyed.height_at(q).unwrap_or(z);
+                lo = lo.min(z.min(g));
+                hi = hi.max(z.max(g));
+                most = most.max((g - z).abs());
+            }
+            if most < 0.1 {
+                continue;
+            }
+            made.push(self.add_wall(NewWall {
+                wall_type,
+                level,
+                start: a,
+                end: b,
+                // Its body outside the platform (to the right of a
+                // counter-clockwise outline).
+                reference: ReferenceLine::ExteriorFace,
+                height: (hi - lo).max(0.1),
+                base_offset: lo - floor,
+                bulge: 0.0,
+                top: WallTop::Unconnected,
+            })?);
+        }
+        let mut pads = self
+            .terrains
+            .get(&terrain)
+            .map(|t| t.pads.clone())
+            .unwrap_or_default();
+        if let Some(x) = pads.get_mut(pad) {
+            x.walled = true;
+        }
+        if let Some(t) = self.terrains.get_mut(&terrain) {
+            t.set_pads(pads);
+        }
+        Ok(made)
     }
 
     pub fn terrain(&self, id: TerrainId) -> Option<&Terrain> {
@@ -1692,6 +1818,7 @@ impl Model {
                 name: String::new(),
                 kind,
                 tilt: None,
+                walled: false,
             });
         }
         pads
@@ -1825,6 +1952,8 @@ mod tests {
             show_earthworks: false,
             pads: Vec::new(),
             ground: None,
+            swell: USUAL_SWELL,
+            compaction: USUAL_COMPACTION,
         };
         let brute = |t: &Terrain, p: Point2| {
             let pts: Vec<Point2> = t.points.iter().map(|p| p.at).collect();

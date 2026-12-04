@@ -86,6 +86,8 @@ pub enum EarthUse {
     Pad(PadKind),
     /// The dig of a pool.
     Pool,
+    /// The trench of a pipe or cable under the street.
+    Trench,
 }
 
 /// Where an earthwork comes from.
@@ -97,6 +99,8 @@ pub enum EarthSource {
     Pool(PoolId),
     /// A pool that is an object of the library.
     Object(ObjectId),
+    /// The trench of a run of a network under the street.
+    Trench(RunId),
 }
 
 /// One earthwork of the project: a platform's cut or fill, or a pool's dig.
@@ -420,6 +424,10 @@ impl Terrain {
     }
 
     fn banks_on(&self, g: &Grid, pad: &TerrainPad) -> Vec<BankMark> {
+        // A wall holds it: no bank.
+        if pad.walled {
+            return Vec::new();
+        }
         let edge = &pad.outline;
         let n = edge.len();
         let normal = |i: usize| {
@@ -624,6 +632,30 @@ impl Model {
                 }
             }
         }
+        for r in self.runs().filter(|r| r.system.is_urban()) {
+            let mesh = self.trench_mesh(r.id);
+            if mesh.is_empty() {
+                continue;
+            }
+            let c = Point2::new((mesh.lo.x + mesh.hi.x) / 2.0, (mesh.lo.y + mesh.hi.y) / 2.0);
+            let Some(terrain) = self
+                .terrains()
+                .find(|t| t.height_at(c).is_some())
+                .or_else(|| self.terrains().find(|t| t.level == r.level))
+            else {
+                continue;
+            };
+            out.push(Earthwork {
+                source: EarthSource::Trench(r.id),
+                owner: r.guid.clone(),
+                key: "trench".into(),
+                name: format!("Zanja · {} {}", r.system.name(), r.id.0),
+                side: EarthSide::Cut,
+                what: EarthUse::Trench,
+                terrain: terrain.id,
+                mesh,
+            });
+        }
         for (source, owner, name, dig) in self.excavations_of() {
             let Some(terrain) = self.excavation_terrain(&dig) else {
                 continue;
@@ -644,6 +676,81 @@ impl Model {
             });
         }
         out
+    }
+
+    /// The trench of a run under the street, as a closed solid: the pipe's
+    /// width and 40 cm, from 10 cm under it up to the street (or the
+    /// ground), along its path (as the measurements count it).
+    pub fn trench_mesh(&self, run: RunId) -> EarthMesh {
+        let Some(r) = self.run(run) else {
+            return EarthMesh::default();
+        };
+        let floor = self.level(r.level).map_or(0.0, |l| l.elevation);
+        let half = (r.width + 0.4) / 2.0;
+        let stations = self.run_profile(run);
+        if stations.len() < 2 {
+            return EarthMesh::default();
+        }
+        let mut points: Vec<[f64; 3]> = Vec::new();
+        let (mut lo, mut hi) = (
+            Point2::new(f64::INFINITY, f64::INFINITY),
+            Point2::new(f64::NEG_INFINITY, f64::NEG_INFINITY),
+        );
+        let mut depth = 0.0f64;
+        let mut sections = 0usize;
+        for st in &stations {
+            let (p, u) = super::urban::axis_point(&r.path, st.at);
+            let n = Vec2::new(-u.y, u.x);
+            let bottom = floor + st.invert - 0.1;
+            let top = (floor + st.ground).max(bottom + 0.01);
+            depth = depth.max(top - bottom);
+            let (l, rr) = (p + n * half, p - n * half);
+            for q in [l, rr] {
+                lo = Point2::new(lo.x.min(q.x), lo.y.min(q.y));
+                hi = Point2::new(hi.x.max(q.x), hi.y.max(q.y));
+            }
+            // Left bottom, right bottom, right top, left top.
+            points.extend([
+                [l.x, l.y, bottom],
+                [rr.x, rr.y, bottom],
+                [rr.x, rr.y, top],
+                [l.x, l.y, top],
+            ]);
+            sections += 1;
+        }
+        let mut triangles = Vec::new();
+        let quad = |t: &mut Vec<[usize; 3]>, a: usize, b: usize, c: usize, d: usize| {
+            t.push([a, b, c]);
+            t.push([a, c, d]);
+        };
+        for i in 0..sections - 1 {
+            let (a, b) = (i * 4, (i + 1) * 4);
+            for k in 0..4 {
+                let k1 = (k + 1) % 4;
+                quad(&mut triangles, a + k, a + k1, b + k1, b + k);
+            }
+        }
+        // Its two ends.
+        let last = (sections - 1) * 4;
+        quad(&mut triangles, 3, 2, 1, 0);
+        quad(&mut triangles, last, last + 1, last + 2, last + 3);
+        let mut mesh = EarthMesh {
+            points,
+            triangles,
+            volume: 0.0,
+            area: (r.width + 0.4) * r.length(),
+            depth,
+            lo,
+            hi,
+        };
+        let v = mesh.solid_volume();
+        if v < 0.0 {
+            for t in &mut mesh.triangles {
+                t.swap(1, 2);
+            }
+        }
+        mesh.volume = v.abs();
+        mesh
     }
 
     /// The terrain a pool is dug in: the one over the middle of its outline.

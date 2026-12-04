@@ -177,6 +177,26 @@ impl Exporter<'_> {
                         string(&names)
                     )));
                 }
+                // Which platforms are held by retaining walls, «0 1 …».
+                if t.pads.iter().any(|p| p.walled) {
+                    let flags = t
+                        .pads
+                        .iter()
+                        .map(|p| if p.walled { "1" } else { "0" })
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    props.push(self.w.add(format!(
+                        "IFCPROPERTYSINGLEVALUE('PadWalls',$,IFCTEXT({}),$)",
+                        string(&flags)
+                    )));
+                }
+                // Swell of the cut and compaction of the fill.
+                for (key, v) in [("Swell", t.swell), ("Compaction", t.compaction)] {
+                    props.push(self.w.add(format!(
+                        "IFCPROPERTYSINGLEVALUE('{key}',$,IFCREAL({}),$)",
+                        real(v)
+                    )));
+                }
                 if let Some(g) = &t.ground {
                     let text = g
                         .iter()
