@@ -25,7 +25,9 @@ use crate::geo::Geo;
 use std::collections::BTreeSet;
 
 use crate::pick::{contains, distance_to_outline, outline, Element};
-use archisim_core::{Model, ModelError, NewOpening, NewSlab, NewWall, Point2, SlabId, WallId};
+use archisim_core::{
+    Model, ModelError, NewOpening, NewSlab, NewWall, Point2, SlabId, Vec2, WallId,
+};
 
 /// The part of the selection being dragged.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1066,16 +1068,22 @@ pub fn join_target(
     to: Point2,
 ) -> Option<(Point2, WallId)> {
     let w = model.wall(wall)?;
-    if w.is_curved() || !w.allow_join[if start { 0 } else { 1 }] {
+    if !w.allow_join[if start { 0 } else { 1 }] {
         return None;
     }
     let fixed = if start { w.end } else { w.start };
-    let dir = (to - fixed).normalized()?;
+    // A straight wall goes on along its line to the other; a curved one
+    // (whose end follows the mouse) stops where the mouse is nearest.
+    let dir = if w.is_curved() {
+        None
+    } else {
+        Some((to - fixed).normalized()?)
+    };
     // Corners first: by the end of a wall, its end, not its line.
     let mut best_end: Option<(f64, Point2, WallId)> = None;
     let mut best: Option<(f64, Point2, WallId)> = None;
     for o in model.walls_on_level(w.level) {
-        if o.id == wall || o.is_curved() {
+        if o.id == wall {
             continue;
         }
         let Some(t) = model.wall_type(o.wall_type).map(|t| t.thickness()) else {
@@ -1083,14 +1091,27 @@ pub fn join_target(
         };
         let (ext, int) = o.face_offsets(t);
         let (lo, hi) = (ext.min(int) - JOIN_REACH, ext.max(int) + JOIN_REACH);
-        let len = o.length();
-        let Some(u) = (o.end - o.start).normalized() else {
-            continue;
+        // Is the mouse on its body (its band, a little wider)?
+        let on_body = match o.arc() {
+            Some(arc) => {
+                // Off the arc's ends, the mouse may still be just past
+                // one of them.
+                let (f, off) = arc.project(to);
+                (lo..=hi).contains(&off) && arc.point(f, off).distance(to) <= t + JOIN_REACH
+            }
+            None => {
+                let Some(u) = (o.end - o.start).normalized() else {
+                    continue;
+                };
+                let n = u.perp_left();
+                let off = (to - o.start).dot(n);
+                let along = (to - o.start).dot(u);
+                (lo..=hi).contains(&off)
+                    && along >= -t - JOIN_REACH
+                    && along <= o.length() + t + JOIN_REACH
+            }
         };
-        let n = u.perp_left();
-        let off = (to - o.start).dot(n);
-        let along = (to - o.start).dot(u);
-        if off < lo || off > hi || along < -t - JOIN_REACH || along > len + t + JOIN_REACH {
+        if !on_body {
             continue;
         }
         // By one of its ends: a corner there.
@@ -1103,20 +1124,10 @@ pub fn join_target(
                 best_end = Some((d, e, o.id));
             }
         }
-        // On its body: along this wall's line to its line.
-        let across = dir.dot(n);
-        if across.abs() < 0.2 {
+        // On its body: the point of its line this end goes to.
+        let Some(x) = body_point(o, fixed, dir, to) else {
             continue;
-        }
-        let k = (o.start - fixed).dot(n) / across;
-        if k <= 0.0 {
-            continue;
-        }
-        let x = fixed + dir * k;
-        let s = (x - o.start).dot(u);
-        if s < 0.0 || s > len {
-            continue;
-        }
+        };
         let d = x.distance(to);
         if d < 1e-6 {
             return None;
@@ -1126,6 +1137,66 @@ pub fn join_target(
         }
     }
     best_end.or(best).map(|(_, p, id)| (p, id))
+}
+
+/// Where an end dragged to `to` meets the line of wall `o` (its axis or
+/// arc): along the dragged wall's own line from `fixed` when it has one
+/// (`dir`), else the point of `o` nearest the mouse. `None` if it does
+/// not meet it between its ends.
+fn body_point(
+    o: &archisim_core::Wall,
+    fixed: Point2,
+    dir: Option<Vec2>,
+    to: Point2,
+) -> Option<Point2> {
+    match (o.arc(), dir) {
+        (Some(arc), None) => {
+            let (f, _) = arc.project(to);
+            (f > 0.0 && f < 1.0).then(|| arc.point(f, 0.0))
+        }
+        (Some(arc), Some(dir)) => {
+            // The line from `fixed` meets the circle: the crossing ahead
+            // nearest the mouse, if it lies on the arc.
+            let m = fixed - arc.centre;
+            let b = m.dot(dir);
+            let c = m.dot(m) - arc.radius * arc.radius;
+            let disc = b * b - c;
+            if disc < 0.0 {
+                return None;
+            }
+            let root = disc.sqrt();
+            [-b - root, -b + root]
+                .into_iter()
+                .filter(|k| *k > 0.0)
+                .map(|k| fixed + dir * k)
+                .filter(|x| {
+                    let (f, off) = arc.project(*x);
+                    f > 0.0 && f < 1.0 && off.abs() < 1e-6
+                })
+                .min_by(|a, b| a.distance(to).total_cmp(&b.distance(to)))
+        }
+        (None, dir) => {
+            let u = (o.end - o.start).normalized()?;
+            let n = u.perp_left();
+            let len = o.length();
+            let x = match dir {
+                Some(dir) => {
+                    let across = dir.dot(n);
+                    if across.abs() < 0.2 {
+                        return None;
+                    }
+                    let k = (o.start - fixed).dot(n) / across;
+                    if k <= 0.0 {
+                        return None;
+                    }
+                    fixed + dir * k
+                }
+                None => o.start + u * (to - o.start).dot(u),
+            };
+            let s = (x - o.start).dot(u);
+            (0.0..=len).contains(&s).then_some(x)
+        }
+    }
 }
 
 /// The walls with an end at the same point as the given end of `wall`
@@ -3505,6 +3576,49 @@ mod tests {
                 assert!(matches!(g.start_cut, archisim_geom::EndCut::Along(_)));
             }
         }
+    }
+
+    #[test]
+    fn curved_walls_join_when_let_go() {
+        let (mut m, _, _) = room();
+        let w = walls(&m);
+        let first = m.wall(w[0]).unwrap().clone();
+        let add = |m: &mut Model, a: Point2, b: Point2, bulge: f64| {
+            m.add_wall(NewWall {
+                wall_type: first.wall_type,
+                level: first.level,
+                start: a,
+                end: b,
+                reference: archisim_core::ReferenceLine::Center,
+                height: 3.0,
+                base_offset: 0.0,
+                bulge,
+                top: archisim_core::WallTop::Unconnected,
+            })
+            .unwrap()
+        };
+        // A curved wall out in the garden, bulging to the south, and a
+        // straight one running south towards it.
+        let arc = add(&mut m, p(10.0, 0.0), p(16.0, 0.0), -0.4);
+        let straight = add(&mut m, p(13.0, 6.0), p(13.0, 2.0), 0.0);
+        let axis = m.wall(arc).unwrap().arc().unwrap();
+        let (f, _) = axis.project(p(13.0, -1.0));
+        let on = axis.point(f, 0.0);
+        // Let go on the curved wall's body: the straight end reaches its
+        // arc, along its own line.
+        let (x, other) = join_target(&m, straight, false, p(13.0, on.y + 0.05)).unwrap();
+        assert_eq!(other, arc);
+        assert!(
+            (x.x - 13.0).abs() < 1e-9 && (x.y - on.y).abs() < 1e-6,
+            "{x:?}"
+        );
+        // The curved wall's end let go on the straight one: onto its axis.
+        let (x, other) = join_target(&m, arc, true, p(12.97, 3.0)).unwrap();
+        assert_eq!(other, straight);
+        assert!(
+            (x.x - 13.0).abs() < 1e-9 && (x.y - 3.0).abs() < 1e-9,
+            "{x:?}"
+        );
     }
 
     #[test]
