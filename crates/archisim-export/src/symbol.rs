@@ -171,6 +171,8 @@ fn symbol_of(
         source: source.to_string(),
         fit,
         items,
+        library: None,
+        stretch: None,
     })
 }
 

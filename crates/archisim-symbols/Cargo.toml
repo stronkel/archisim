@@ -1,0 +1,11 @@
+[package]
+name = "archisim-symbols"
+description = "The 2D library (Biblioteca 2D): AD5's plan drawings of furniture, sanitary ware, kitchens, people, pets, plants and vehicles, read from compact data and turned to face the way object families do, with the zones that stretch"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

@@ -2561,23 +2561,22 @@ fn draw_objects(
         }
         // A symbol brought from a DXF, drawn instead of the family's.
         let symbol = model.object_symbol(o.id).filter(|_| marks.is_ok());
+        let drawn_marks = marks.is_ok();
         if let Some(sym) = symbol {
             dim::element(s, o.id.0, |s| draw_symbol(s, model, o, sym, k));
-            overrides::close(s);
-            continue;
+        } else {
+            dim::element(s, o.id.0, |s| match marks {
+                Ok(marks) => draw_marks(s, model, marks, &|p| o.to_plan(p[0], p[1]), k),
+                Err(()) => {
+                    let _ = writeln!(
+                        s,
+                        r#"<path d="{}" fill="none" stroke="{INK}" stroke-width="{}"/>"#,
+                        path(&outline),
+                        num(pens().view * k)
+                    );
+                }
+            });
         }
-        let drawn_marks = marks.is_ok();
-        dim::element(s, o.id.0, |s| match marks {
-            Ok(marks) => draw_marks(s, model, marks, &|p| o.to_plan(p[0], p[1]), k),
-            Err(()) => {
-                let _ = writeln!(
-                    s,
-                    r#"<path d="{}" fill="none" stroke="{INK}" stroke-width="{}"/>"#,
-                    path(&outline),
-                    num(pens().view * k)
-                );
-            }
-        });
         if shadowed && drawn_marks {
             let piece = s[shadow_from..].to_string();
             let d = OBJECT_SHADOW_MM * k;
@@ -2674,7 +2673,16 @@ fn draw_symbol(
     let centre = archisim_core::Vec2::new((lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0);
     let size = (hi[0] - lo[0]).max(hi[1] - lo[1]).max(0.01);
     let origin = Point2::new(0.0, 0.0);
-    let factor = if sym.fit { size } else { 1.0 };
+    // Stretched by its bands: its ends keep their size.
+    let stretch = sym
+        .stretch
+        .filter(|_| sym.fit)
+        .map(|st| (st, [(hi[0] - lo[0]).max(0.01), (hi[1] - lo[1]).max(0.01)]));
+    let factor = if sym.fit && stretch.is_none() {
+        size
+    } else {
+        1.0
+    };
     let t = Transform::scale(origin, factor)
         .then(&Transform::translate(centre))
         .then(&Transform::rotate(origin, o.rotation))
@@ -2687,10 +2695,52 @@ fn draw_symbol(
             weight: item.weight.unwrap_or(pens().hatch),
             line: archisim_core::LineStyle::Continuous,
         };
-        let shape = archisim_draft::transform_shape(&item.shape, &t);
+        let shape = match &stretch {
+            Some((st, size)) => stretched_shape(&item.shape, |p| st.place(p, *size)),
+            None => item.shape.clone(),
+        };
+        let shape = archisim_draft::transform_shape(&shape, &t);
         crate::drafting::draw_shape(s, &shape, &look, k);
     }
     s.push_str("</g>\n");
+}
+
+/// A drawn shape with each of its points moved (a symbol stretched by its
+/// bands); circles and arcs keep their radius.
+fn stretched_shape(
+    shape: &archisim_core::Shape,
+    f: impl Fn(Point2) -> Point2,
+) -> archisim_core::Shape {
+    use archisim_core::Shape;
+    let line = |p: &archisim_core::Polyline| archisim_core::Polyline {
+        points: p.points.iter().map(|q| f(*q)).collect(),
+        ..p.clone()
+    };
+    match shape {
+        Shape::Line { a, b } => Shape::Line { a: f(*a), b: f(*b) },
+        Shape::Polyline(p) => Shape::Polyline(line(p)),
+        Shape::Hatch(h) => Shape::Hatch(archisim_core::Hatch {
+            loops: h.loops.iter().map(line).collect(),
+            ..h.clone()
+        }),
+        Shape::Circle { centre, radius } => Shape::Circle {
+            centre: f(*centre),
+            radius: *radius,
+        },
+        Shape::Arc {
+            centre,
+            radius,
+            start,
+            sweep,
+        } => Shape::Arc {
+            centre: f(*centre),
+            radius: *radius,
+            start: *start,
+            sweep: *sweep,
+        },
+        Shape::Point { at } => Shape::Point { at: f(*at) },
+        other => other.clone(),
+    }
 }
 
 /// A door or window crossed by the cut plane: the plan symbol of its

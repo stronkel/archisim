@@ -19,6 +19,10 @@ pub const FOLDER: &str = "Símbolos de planta";
 /// Pictures made each frame at most (the rest come in the next ones).
 const NEW_PER_FRAME: usize = 8;
 
+/// The first page of the 2D library's drawings: those of objects like the
+/// one being drawn.
+const FOR_THIS: &str = "Para este objeto";
+
 /// Side of each picture of the choice, in points.
 const TILE: f32 = 96.0;
 
@@ -161,23 +165,40 @@ impl ArchiSimApp {
     pub(super) fn pick_from_builtin(&mut self, t: ObjectTypeId) {
         use archisim_library::symbols2d;
         let fit = self.symbol_fits(t);
-        let sets: Vec<SymbolSet> = symbols2d::rooms()
-            .into_iter()
-            .map(|(room, list)| SymbolSet {
-                file: room.to_string(),
-                symbols: list
-                    .iter()
-                    .enumerate()
-                    .map(|(i, s)| LibrarySymbol {
-                        block: s.name.clone(),
-                        number: i + 1,
-                        symbol: s.plan_symbol(fit),
-                        size: s.width.max(s.depth),
-                    })
-                    .collect(),
-            })
-            .collect();
         let model = self.ed.model();
+        // Each drawing as it would draw this type: turned to its length,
+        // stretched with it when they are alike.
+        let as_type = |s: &symbols2d::Symbol2d| {
+            let mut sym = symbols2d::symbol_for_type(model, t, s);
+            if !fit {
+                sym.fit = false;
+            }
+            sym
+        };
+        let set = |file: &str, list: &[&symbols2d::Symbol2d]| SymbolSet {
+            file: file.to_string(),
+            symbols: list
+                .iter()
+                .enumerate()
+                .map(|(i, s)| LibrarySymbol {
+                    block: s.name.clone(),
+                    number: i + 1,
+                    symbol: as_type(s),
+                    size: s.width.max(s.depth),
+                })
+                .collect(),
+        };
+        // First, the drawings of objects like this one.
+        let mine = symbols2d::drawings_for(model, t);
+        let mut sets: Vec<SymbolSet> = Vec::new();
+        if !mine.is_empty() {
+            sets.push(set(FOR_THIS, &mine));
+        }
+        sets.extend(
+            symbols2d::rooms()
+                .into_iter()
+                .map(|(room, list)| set(room, &list)),
+        );
         let category = model
             .object_type(t)
             .and_then(|ty| model.family(ty.family))
@@ -192,7 +213,12 @@ impl ArchiSimApp {
             _ => "",
         };
         let mut picker = SymbolPicker::new(t, fit, sets, PickFor::Plan);
-        picker.shown = picker.sets.iter().position(|s| s.file == room).unwrap_or(0);
+        picker.shown = picker
+            .sets
+            .iter()
+            .position(|s| s.file == FOR_THIS)
+            .or_else(|| picker.sets.iter().position(|s| s.file == room))
+            .unwrap_or(0);
         self.symbol_picker = Some(picker);
     }
 

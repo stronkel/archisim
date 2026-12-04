@@ -12,4 +12,5 @@ repository.workspace = true
 archisim-family.workspace = true
 archisim-flora.workspace = true
 archisim-props.workspace = true
+archisim-symbols.workspace = true
 uuid.workspace = true

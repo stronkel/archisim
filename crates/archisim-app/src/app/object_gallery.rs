@@ -361,10 +361,11 @@ impl ArchiSimApp {
             {
                 let def = model.family(t.family).map(|f| f.def());
                 let (category, folder) = def.map_or(("Mobiliario", String::new()), |d| {
-                    // A drawing of the 2D library, in its room.
-                    if archisim_library::symbols2d::is_symbol_family(&d.name) {
-                        let room = archisim_library::symbols2d::find(&t.name)
-                            .map_or(String::new(), |s| s.room.to_string());
+                    // A drawing of the 2D library (of its own family, or a
+                    // bed of the library that is a bed in 3D), in its room.
+                    let drawing = archisim_library::symbols2d::find(&t.name);
+                    if drawing.is_some() || archisim_library::symbols2d::is_symbol_family(&d.name) {
+                        let room = drawing.map_or(String::new(), |s| s.room.to_string());
                         (archisim_library::symbols2d::CATEGORY, room)
                     } else {
                         (category_name(&d.category), d.folder.clone())
