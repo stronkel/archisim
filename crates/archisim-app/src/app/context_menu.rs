@@ -500,6 +500,47 @@ impl ArchiSimApp {
     }
 }
 
+impl ArchiSimApp {
+    /// A click on a wall end's «T»: the next way of meeting the other wall.
+    /// At a corner: mitre → this wall passes → the other passes → no join
+    /// → mitre. Elsewhere: joined ↔ no join. One step of Undo.
+    pub(super) fn next_wall_join(&mut self, sw: &super::temp_ui::JoinSwitch) {
+        use super::temp_ui::JoinState as S;
+        let (wall, start) = (sw.wall, sw.start);
+        let next = match (sw.state, sw.corner) {
+            (S::Mitre, Some(_)) => S::Passes,
+            (S::Passes, Some(_)) => S::OtherPasses,
+            (S::OtherPasses, _) | (S::Joined, _) | (S::Mitre, None) | (S::Passes, None) => S::Free,
+            (S::Free, Some(_)) => S::Mitre,
+            (S::Free, None) => S::Joined,
+        };
+        let corner = sw.corner;
+        let r = self.ed.transact(next.label(), |m| {
+            m.set_wall_join(wall, start, next != S::Free)?;
+            m.set_wall_through(wall, start, next == S::Passes)?;
+            if let Some((o, o_start)) = corner {
+                m.set_wall_through(o, o_start, next == S::OtherPasses)?;
+                if next == S::OtherPasses {
+                    m.set_wall_through(wall, start, false)?;
+                }
+            }
+            Ok(())
+        });
+        match r {
+            Ok(()) => self.say(match next {
+                S::Mitre => "Esquina a inglete.",
+                S::Passes => "Unión a tope: este muro pasa hasta la cara de fuera del otro.",
+                S::OtherPasses => "Unión a tope: pasa el otro muro y este se para en su cara.",
+                S::Free => {
+                    "Sin unión: el extremo queda libre y su acabado lo envuelve si el tipo lo pide."
+                }
+                S::Joined => "Unido: el extremo se une al muro que toca.",
+            }),
+            Err(e) => self.complain(format!("No se puede: {e}.")),
+        }
+    }
+}
+
 /// The end of a wall within a metre of `at` (the nearer one), and whether
 /// it may join now.
 pub(super) fn wall_end_near(

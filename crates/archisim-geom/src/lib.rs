@@ -62,6 +62,7 @@ pub mod stairs;
 pub mod sweeps;
 pub mod traffic;
 pub mod urban_surfaces;
+pub mod wall_issues;
 pub mod wall_section;
 
 use archisim_core::{
@@ -767,7 +768,42 @@ fn end_cut(idx: &WallIndex, wall: &Wall, end: End) -> EndCut {
         }
         _ => return EndCut::Square,
     };
+    // A butt join («a tope»): the wall whose end runs through passes to the
+    // outside of the other, which stops at its face.
+    let k = |e: End| if e == End::Start { 0 } else { 1 };
+    let (mine, theirs) = (wall.through[k(end)], other.through[k(other_end)]);
+    if mine || theirs {
+        let passes = if mine && theirs {
+            wall.id < other.id
+        } else {
+            mine
+        };
+        if let Some(cut) = butt(model, wall, end, other, passes) {
+            return cut;
+        }
+    }
     mitre(model, wall, end, other, other_end).unwrap_or(EndCut::Square)
+}
+
+/// A butt join at a corner of two straight walls: `wall` runs to the far
+/// face of `other` (`passes`) or stops at its near face.
+fn butt(model: &Model, wall: &Wall, end: End, other: &Wall, passes: bool) -> Option<EndCut> {
+    if wall.is_curved() || other.is_curved() {
+        return None;
+    }
+    let p = end_point(wall, end, 0.0);
+    let toward = match end {
+        End::Start => wall.start - wall.end,
+        End::End => wall.end - wall.start,
+    }
+    .normalized()?;
+    let axis = Line::new(p, toward);
+    let (a, b) = faces(model, other, true)?;
+    let at = |f: &Line| axis.intersect(f).map(|x| ((x - p).dot(toward), *f));
+    let (ta, fa) = at(&a)?;
+    let (tb, fb) = at(&b)?;
+    let face = if (ta > tb) == passes { fa } else { fb };
+    Some(EndCut::Face(Curve::Line(face)))
 }
 
 /// The face of another wall that an end of `wall` stops at, when a curved
@@ -1290,6 +1326,34 @@ mod tests {
             })
             .collect();
         (m, lvl, ids)
+    }
+
+    /// A butt join: the west wall runs through the north-west corner to
+    /// the outside, the north wall stops at its inner face; the other end
+    /// back to a mitre when neither runs through.
+    #[test]
+    fn a_wall_end_runs_through_its_corner() {
+        let (mut m, _, ids) = rectangle();
+        let ids: Vec<WallId> = ids;
+        m.set_wall_through(ids[0], false, true).unwrap();
+        let west = wall_geometry(&m, ids[0]).unwrap().outline_at(None);
+        let north = wall_geometry(&m, ids[1]).unwrap().outline_at(None);
+        assert!(
+            west.iter().any(|p| p.approx_eq(Point2::new(0.3, 8.0))),
+            "{west:?}"
+        );
+        let min_x = north.iter().map(|p| p.x).fold(f64::INFINITY, f64::min);
+        assert!((min_x - 0.3).abs() < 1e-9, "{north:?}");
+        // The north wall passes instead: the west wall stops under it.
+        m.set_wall_through(ids[1], true, true).unwrap();
+        assert!(!m.wall(ids[0]).unwrap().through[1], "only one passes");
+        let west = wall_geometry(&m, ids[0]).unwrap().outline_at(None);
+        let max_y = west.iter().map(|p| p.y).fold(f64::NEG_INFINITY, f64::max);
+        assert!((max_y - 7.7).abs() < 1e-9, "{west:?}");
+        // Back to a mitre.
+        m.set_wall_through(ids[1], true, false).unwrap();
+        let g = wall_geometry(&m, ids[0]).unwrap();
+        assert!(matches!(g.end_cut, EndCut::Along(_)));
     }
 
     #[test]

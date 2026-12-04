@@ -8,6 +8,14 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+## 0.132.0
+
+- **Uniones de muros como en Revit**: la «T» del extremo de un muro en una esquina va dando la vuelta a las cuatro formas de encontrarse: a inglete, a tope pasando este muro (llega hasta la cara de fuera del otro, que se para en la suya), a tope pasando el otro, y sin unión. Al pasar el ratón por encima dice cuál es.
+- **Unir al soltar**: al estirar el extremo de un muro y soltarlo sobre otro muro (o contra su cara), el extremo llega hasta su línea y se unen en T; soltado junto al extremo del otro, hacen esquina. Mientras se arrastra, el muro con el que se va a unir se marca en verde.
+- **Los ejes ya no tapan los muros**: un clic sobre un muro que tiene un eje encima elige el muro. El eje se elige por su burbuja, por donde corre libre o con Tab.
+- **Avisos de muros**: la Comprobación tiene un apartado «Encuentros de muros» con los muros que quedan uno encima de otro y los extremos que se han quedado a pocos centímetros de otro muro sin llegar a unirse.
+- **Duplicar un tipo de muro lo copia entero**: con su envolvente, sus accesorios, la fachada por piezas, la sección variable y el entramado. Si el tipo tiene varias capas y no envolvía en los extremos, la copia sí lo hace, como los tipos de la plantilla.
+
 ## 0.131.0
 
 - **Cada muro va por su cuenta, como en Revit**: al estirar el extremo de un muro, el que estaba unido a él se queda donde está. Con Ctrl pulsado se arrastra la esquina entera, los dos muros a la vez, como antes.

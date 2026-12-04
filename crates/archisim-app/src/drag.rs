@@ -1050,6 +1050,84 @@ fn stretch_opening(
     }
 }
 
+/// How far outside another wall's faces a wall end let go there still
+/// joins it.
+pub const JOIN_REACH: f64 = 0.05;
+
+/// Where the end of `wall` dragged to `to` joins another wall, and which:
+/// let go on the other wall's body (or against its face, within
+/// [`JOIN_REACH`]), the end goes along its own line to that wall's
+/// line (a T), or to its end when it lands by it (a corner). `None` in the
+/// clear, or when already there.
+pub fn join_target(
+    model: &Model,
+    wall: WallId,
+    start: bool,
+    to: Point2,
+) -> Option<(Point2, WallId)> {
+    let w = model.wall(wall)?;
+    if w.is_curved() || !w.allow_join[if start { 0 } else { 1 }] {
+        return None;
+    }
+    let fixed = if start { w.end } else { w.start };
+    let dir = (to - fixed).normalized()?;
+    // Corners first: by the end of a wall, its end, not its line.
+    let mut best_end: Option<(f64, Point2, WallId)> = None;
+    let mut best: Option<(f64, Point2, WallId)> = None;
+    for o in model.walls_on_level(w.level) {
+        if o.id == wall || o.is_curved() {
+            continue;
+        }
+        let Some(t) = model.wall_type(o.wall_type).map(|t| t.thickness()) else {
+            continue;
+        };
+        let (ext, int) = o.face_offsets(t);
+        let (lo, hi) = (ext.min(int) - JOIN_REACH, ext.max(int) + JOIN_REACH);
+        let len = o.length();
+        let Some(u) = (o.end - o.start).normalized() else {
+            continue;
+        };
+        let n = u.perp_left();
+        let off = (to - o.start).dot(n);
+        let along = (to - o.start).dot(u);
+        if off < lo || off > hi || along < -t - JOIN_REACH || along > len + t + JOIN_REACH {
+            continue;
+        }
+        // By one of its ends: a corner there.
+        for e in [o.start, o.end] {
+            let d = e.distance(to);
+            if d < 1e-6 {
+                return None;
+            }
+            if d <= t + JOIN_REACH && best_end.is_none_or(|b| d < b.0) {
+                best_end = Some((d, e, o.id));
+            }
+        }
+        // On its body: along this wall's line to its line.
+        let across = dir.dot(n);
+        if across.abs() < 0.2 {
+            continue;
+        }
+        let k = (o.start - fixed).dot(n) / across;
+        if k <= 0.0 {
+            continue;
+        }
+        let x = fixed + dir * k;
+        let s = (x - o.start).dot(u);
+        if s < 0.0 || s > len {
+            continue;
+        }
+        let d = x.distance(to);
+        if d < 1e-6 {
+            return None;
+        }
+        if best.is_none_or(|b| d < b.0) {
+            best = Some((d, x, o.id));
+        }
+    }
+    best_end.or(best).map(|(_, p, id)| (p, id))
+}
+
 /// The walls with an end at the same point as the given end of `wall`
 /// (itself included), and which of their ends it is.
 fn joined_at(model: &Model, wall: WallId, start: bool) -> Vec<(WallId, bool)> {
@@ -1159,6 +1237,14 @@ pub fn apply(
             } else {
                 vec![(wall, start)]
             };
+            // Let go near another wall: the end reaches its axis (a T) or
+            // its end (a corner), and they join.
+            let to = if drag.variant {
+                drag.to
+            } else {
+                join_target(model, wall, start, drag.to).map_or(drag.to, |(p, _)| p)
+            };
+            let drag = &Drag { to, ..*drag };
             for (w, at_start) in ends {
                 let wall = model.wall(w).ok_or(ModelError::UnknownWall(w))?;
                 let (s, e) = if at_start {
@@ -3439,13 +3525,21 @@ mod tests {
         apply(&mut m, &sel(&[Element::Wall(w[1])]), &drag).unwrap();
         assert_eq!(m.wall(w[1]).unwrap().end, p(7.0, 5.0));
         assert_eq!(m.wall(w[2]).unwrap().start, p(6.0, 4.0));
-        // Back onto the corner: joined again.
+        // Let go on the east wall's body, near its end: back to the
+        // corner, joined again.
         let back = Drag {
             from: p(7.0, 5.0),
-            to: p(6.0, 4.0),
+            to: p(5.95, 3.97),
             ..drag
         };
+        assert_eq!(
+            join_target(&m, w[1], false, back.to),
+            Some((p(6.0, 4.0), w[2]))
+        );
         apply(&mut m, &sel(&[Element::Wall(w[1])]), &back).unwrap();
+        assert_eq!(m.wall(w[1]).unwrap().end, p(6.0, 4.0));
+        // In the clear: no join.
+        assert_eq!(join_target(&m, w[1], false, p(5.0, 5.0)), None);
         // With Ctrl the corner goes: both walls' ends.
         let corner = Drag {
             variant: true,

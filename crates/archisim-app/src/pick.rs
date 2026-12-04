@@ -215,15 +215,32 @@ pub fn outline<G: Geo + ?Sized>(geo: &G, element: Element) -> Option<Vec<Point2>
     }
 }
 
-/// A band along a grid line, with its bubbles at both ends.
+/// A grid line as it is picked: its bubbles at both ends and a hair along
+/// the line between them (the click's tolerance makes it a line to hit),
+/// so a wall under the grid is still picked by its body.
 fn grid_outline(g: &archisim_core::GridLine) -> Vec<Point2> {
     let r = archisim_plan::grids::BUBBLE_RADIUS * MM();
     let u = (g.end - g.start)
         .normalized()
         .unwrap_or(Point2::new(1.0, 0.0));
     let n = u.perp_left() * r;
-    let (a, b) = (g.start - u * (2.0 * r), g.end + u * (2.0 * r));
-    vec![a - n, b - n, b + n, a + n]
+    let hair = u.perp_left() * 0.001;
+    let (s0, s1) = (g.start - u * (2.0 * r), g.start);
+    let (e0, e1) = (g.end, g.end + u * (2.0 * r));
+    vec![
+        s0 - n,
+        s1 - n,
+        s1 - hair,
+        e0 - hair,
+        e0 - n,
+        e1 - n,
+        e1 + n,
+        e0 + n,
+        e0 + hair,
+        s1 + hair,
+        s1 + n,
+        s0 + n,
+    ]
 }
 
 /// A thin band round a railing's line, there and back.
@@ -458,10 +475,13 @@ pub fn elements_on_level(model: &Model, level: LevelId) -> Vec<Element> {
         v.extend(by_wall.remove(&w.id).unwrap_or_default());
     }
     v.extend(model.sections().map(|s| Element::Section(s.id)));
-    v.extend(model.grids().map(|g| Element::Grid(g.id)));
-    v.extend(model.ref_planes().map(|r| Element::RefPlane(r.id)));
     v.extend(model.columns_on_level(level).map(|c| Element::Column(c.id)));
     v.extend(model.walls_on_level(level).map(|w| Element::Wall(w.id)));
+    // Grids and reference planes after the walls: on top of a wall its
+    // body is picked, the grid by its bubble or where it runs free (Tab
+    // reaches it under the wall).
+    v.extend(model.grids().map(|g| Element::Grid(g.id)));
+    v.extend(model.ref_planes().map(|r| Element::RefPlane(r.id)));
     v.extend(
         model
             .curtain_walls_on_level(level)
@@ -699,10 +719,11 @@ pub fn pick_all<G: Geo + ?Sized>(
         Element::Dimension(_)
         | Element::Mark(_)
         | Element::Section(_)
-        | Element::Grid(_)
-        | Element::RefPlane(_)
         | Element::Draft(_)
         | Element::Tag(_) => 0,
+        // Behind the walls and columns they run over (picked by the
+        // bubble, where they run free, or with Tab), before the slabs.
+        Element::Grid(_) | Element::RefPlane(_) => 3,
         Element::Opening(_) => 1,
         // Columns stand in front of the walls they go through.
         Element::Column(_) => 1,
@@ -1115,6 +1136,38 @@ pub(crate) mod tests {
         })
         .unwrap();
         (m, lvl, lib)
+    }
+
+    /// A grid over a wall's axis does not hide the wall: a click on the
+    /// wall's body takes the wall (Tab reaches the grid), the bubble and
+    /// the line where it runs free take the grid.
+    #[test]
+    fn a_grid_over_a_wall_leaves_the_wall_pickable() {
+        let (mut m, lvl, _) = room();
+        let west = m.walls().next().unwrap().id;
+        let grid = m
+            .add_grid(archisim_core::NewGrid {
+                name: "A".into(),
+                start: Point2::new(0.15, -2.0),
+                end: Point2::new(0.15, 6.0),
+            })
+            .unwrap();
+        let tol = 0.03;
+        let on_wall = Point2::new(0.15, 2.0);
+        assert_eq!(pick(&m, lvl, on_wall, tol), Some(Element::Wall(west)));
+        assert!(pick_all(&m, lvl, on_wall, tol).contains(&Element::Grid(grid)));
+        let r = archisim_plan::grids::BUBBLE_RADIUS * MM();
+        let bubble = Point2::new(0.15, 6.0 + r);
+        assert_eq!(pick(&m, lvl, bubble, tol), Some(Element::Grid(grid)));
+        assert_eq!(
+            pick(&m, lvl, Point2::new(0.15, -1.0), tol),
+            Some(Element::Grid(grid))
+        );
+        // Beside the line, off the walls: not the grid any more.
+        assert_ne!(
+            pick(&m, lvl, Point2::new(0.4, -1.0), tol),
+            Some(Element::Grid(grid))
+        );
     }
 
     /// W2b: a door is taken by its leaf and its swing, in front of the

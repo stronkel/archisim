@@ -168,13 +168,32 @@ impl Editor {
 
     // ---- Wall types -----------------------------------------------------------
 
-    /// A copy of a wall type with a new GlobalId (Revit "Duplicate").
+    /// A copy of a wall type with a new GlobalId (Revit "Duplicate"): its
+    /// layers and all it carries (wrapping, accessories, façade pieces,
+    /// section across and light frame). A type with several layers that
+    /// did not wrap its ends gets them wrapped, as the template's do (a
+    /// free end finished, not showing every layer).
     pub fn duplicate_wall_type(&mut self, id: WallTypeId) -> EditResult<WallTypeId> {
         let m = self.model();
         let src = m.wall_type(id).ok_or("el tipo de muro no existe")?.clone();
+        let framing = m.type_framing(id.0).cloned();
         let name = copy_name(&src.name, &names(m, Names::WallType));
         self.transact("Duplicar tipo de muro", |m| {
-            m.add_wall_type(name, src.function, src.layers)
+            let several = src.layers.len() >= 2;
+            let new = m.add_wall_type(name, src.function, src.layers)?;
+            let ends = if src.wrap_ends == archisim_core::Wrap::None && several {
+                archisim_core::Wrap::Both
+            } else {
+                src.wrap_ends
+            };
+            m.set_wall_type_wrap(new, ends, src.wrap_inserts)?;
+            m.set_wall_type_sweeps(new, src.sweeps)?;
+            m.set_wall_type_facade(new, src.facade)?;
+            m.set_wall_type_section(new, src.section)?;
+            if framing.is_some() {
+                m.set_type_framing(new.0, framing)?;
+            }
+            Ok(new)
         })
     }
 
@@ -557,6 +576,23 @@ mod tests {
         assert_eq!(t.name, format!("{} (copia)", lib_wall.name));
         assert_eq!(t.layers, lib_wall.layers);
         assert_ne!(t.guid, lib_wall.guid, "a duplicate is a new IFC type");
+        // It keeps what the type carries: its wrapping.
+        assert_eq!(t.wrap_ends, lib_wall.wrap_ends);
+        assert_eq!(t.wrap_inserts, lib_wall.wrap_inserts);
+        // A layered type that did not wrap its ends: its copy does.
+        ed.transact("Sin envolver", |m| {
+            m.set_wall_type_wrap(
+                lib_wall.id,
+                archisim_core::Wrap::None,
+                lib_wall.wrap_inserts,
+            )
+        })
+        .unwrap();
+        let copy2 = ed.duplicate_wall_type(lib_wall.id).unwrap();
+        assert_eq!(
+            ed.model().wall_type(copy2).unwrap().wrap_ends,
+            archisim_core::Wrap::Both
+        );
 
         // Rename to an existing name or to nothing: refused.
         let err = ed

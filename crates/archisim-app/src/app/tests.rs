@@ -8394,9 +8394,10 @@ fn kitchen_modules_in_a_row() {
     assert_eq!(n(ids[2]), 3.0);
 }
 
-/// Tab over a grid line lying on a wall: the arrow takes the grid line
-/// first; Tab goes on to the wall, a click selects it; Shift+Tab goes
-/// back. Elsewhere Tab still switches to the Maqueta.
+/// Tab over a grid line lying on a wall: the arrow takes the wall first
+/// (the grid does not hide it); Tab goes on to the grid line, a click
+/// selects it; Shift+Tab goes back. Elsewhere Tab still switches to the
+/// Maqueta.
 #[test]
 fn tab_goes_through_what_overlaps() {
     let mut h = Harness::new(Editor::new_project());
@@ -8418,7 +8419,7 @@ fn tab_goes_through_what_overlaps() {
     h.frame();
     let first = h.app.hover;
     assert!(
-        matches!(first, Some(Element::Grid(_))),
+        matches!(first, Some(Element::Wall(_))),
         "{first:?} {:?}",
         h.app.under_cursor
     );
@@ -8427,7 +8428,7 @@ fn tab_goes_through_what_overlaps() {
     assert!(!h.app.maquette, "Tab over two elements does not switch");
     h.frame();
     assert!(
-        matches!(h.app.hover, Some(Element::Wall(_))),
+        matches!(h.app.hover, Some(Element::Grid(_))),
         "{:?}",
         h.app.hover
     );
@@ -8435,7 +8436,7 @@ fn tab_goes_through_what_overlaps() {
     assert_eq!(h.app.ed.selection.len(), 1);
     assert!(matches!(
         h.app.ed.selection.iter().next(),
-        Some(Element::Wall(_))
+        Some(Element::Grid(_))
     ));
     // Back with Shift+Tab.
     h.set_modifiers(Modifiers::SHIFT);
@@ -8443,7 +8444,7 @@ fn tab_goes_through_what_overlaps() {
     h.set_modifiers(Modifiers::NONE);
     h.frame();
     assert!(
-        matches!(h.app.hover, Some(Element::Grid(_))),
+        matches!(h.app.hover, Some(Element::Wall(_))),
         "{:?}",
         h.app.hover
     );
@@ -14828,16 +14829,29 @@ fn a_wall_end_moves_alone_and_its_join_is_switched_by_its_t() {
     h.app.ed.selection = [Element::Wall(east)].into_iter().collect();
     h.frame();
     // One «T», at the corner; the north end touches nothing.
-    let t_switches = h.app.join_controls(h.app.canvas);
-    assert_eq!(t_switches.len(), 1, "{t_switches:?}");
-    assert!(t_switches[0].2 && t_switches[0].3, "the start, joined");
-    // A click on it: that end no longer joins.
-    h.click_screen(t_switches[0].0);
+    use temp_ui::JoinState as S;
+    let switch = |h: &Harness| {
+        let v = h.app.join_controls(h.app.canvas);
+        assert_eq!(v.len(), 1, "{v:?}");
+        v[0]
+    };
+    let t = switch(&h);
+    assert!(t.start && t.state == S::Mitre, "{t:?}");
+    // Round the corner joins: this one passes, the other, none, mitre.
+    h.click_screen(t.at);
+    assert_eq!(switch(&h).state, S::Passes);
+    assert!(h.model().wall(east).unwrap().through[0]);
+    assert_eq!(h.app.ed.undo_label(), Some("A tope: pasa este muro"));
+    h.click_screen(t.at);
+    assert_eq!(switch(&h).state, S::OtherPasses);
+    assert!(h.model().wall(south).unwrap().through[1]);
+    assert!(!h.model().wall(east).unwrap().through[0]);
+    h.click_screen(t.at);
+    assert_eq!(switch(&h).state, S::Free);
     assert!(!h.model().wall(east).unwrap().allow_join[0]);
-    assert_eq!(h.app.ed.undo_label(), Some("No permitir unión"));
-    let again = h.app.join_controls(h.app.canvas);
-    assert!(!again[0].3, "drawn broken");
-    h.click_screen(again[0].0);
+    assert!(!h.model().wall(south).unwrap().through[1]);
+    h.click_screen(t.at);
+    assert_eq!(switch(&h).state, S::Mitre);
     assert!(h.model().wall(east).unwrap().allow_join[0]);
     // Pulling the corner end of the east wall: the south wall stays.
     h.set_modifiers(Modifiers::SHIFT);
