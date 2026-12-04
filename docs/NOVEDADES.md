@@ -8,6 +8,11 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+## 0.131.0
+
+- **Cada muro va por su cuenta, como en Revit**: al estirar el extremo de un muro, el que estaba unido a él se queda donde está. Con Ctrl pulsado se arrastra la esquina entera, los dos muros a la vez, como antes.
+- **Una «T» en cada extremo unido**: al seleccionar un muro, junto a cada extremo que toca otro muro sale un botón con una T. Un clic la rompe y ese extremo deja de unirse: queda a escuadra y, si el tipo envuelve en los extremos, su acabado lo rodea. Otro clic la vuelve a unir. Es lo mismo que «Permitir unión» y «No permitir unión» del menú del clic derecho.
+
 ## 0.130.0
 
 - **Fachadas de steel frame entre pilares**: el entramado de un muro se para a cada lado de los pilares de la estructura que lo atraviesan, con un panel a cada lado. Los planos de taller, la perfiladora y la compra ya salen así.

@@ -218,7 +218,8 @@ pub struct Drag {
     pub grip: Grip,
     pub from: Point2,
     pub to: Point2,
-    /// Ctrl: copy (body), leave the corner (wall end), add a corner (edge).
+    /// Ctrl: copy (body), take the walls joined there along (wall end),
+    /// add a corner (edge).
     pub variant: bool,
 }
 
@@ -674,10 +675,9 @@ pub fn grip_at<G: Geo + ?Sized>(
 pub fn moving(model: &Model, selection: &BTreeSet<Element>, grip: Grip) -> BTreeSet<Element> {
     match grip {
         Grip::Body => crate::xform::with_box_members(model, selection),
-        Grip::WallEnd { wall, start } => joined_at(model, wall, start)
-            .into_iter()
-            .map(|(w, _)| Element::Wall(w))
-            .collect(),
+        // The end drags alone (each wall is its own, as in Revit), so it
+        // may snap to the ends of the walls it was joined to.
+        Grip::WallEnd { wall, .. } => [Element::Wall(wall)].into_iter().collect(),
         Grip::WallBend { wall } => [Element::Wall(wall)].into_iter().collect(),
         Grip::SlabCorner { slab, .. }
         | Grip::SlabEdge { slab, .. }
@@ -1151,10 +1151,13 @@ pub fn apply(
         Grip::Body => move_selection(model, &crate::xform::with_box_members(model, selection), d)
             .map(|_| None),
         Grip::WallEnd { wall, start } => {
+            // Each wall is its own: its end moves alone, and the join
+            // follows where it lands. With Ctrl the walls with an end at
+            // the same point go along (the corner moves).
             let ends = if drag.variant {
-                vec![(wall, start)]
-            } else {
                 joined_at(model, wall, start)
+            } else {
+                vec![(wall, start)]
             };
             for (w, at_start) in ends {
                 let wall = model.wall(w).ok_or(ModelError::UnknownWall(w))?;
@@ -3419,10 +3422,11 @@ mod tests {
     }
 
     #[test]
-    fn stretching_a_corner_moves_both_walls_unless_ctrl() {
+    fn a_wall_end_moves_alone_and_with_ctrl_the_corner() {
         let (mut m, _, _) = room();
         let w = walls(&m);
-        // The north-east corner (6, 4) pulled to (7, 5).
+        // The north-east corner (6, 4) pulled to (7, 5): only the selected
+        // wall's end goes, as in Revit.
         let drag = Drag {
             grip: Grip::WallEnd {
                 wall: w[1],
@@ -3434,16 +3438,21 @@ mod tests {
         };
         apply(&mut m, &sel(&[Element::Wall(w[1])]), &drag).unwrap();
         assert_eq!(m.wall(w[1]).unwrap().end, p(7.0, 5.0));
-        assert_eq!(m.wall(w[2]).unwrap().start, p(7.0, 5.0));
-        // With Ctrl only the selected wall's end moves.
-        let detach = Drag {
+        assert_eq!(m.wall(w[2]).unwrap().start, p(6.0, 4.0));
+        // Back onto the corner: joined again.
+        let back = Drag {
             from: p(7.0, 5.0),
-            to: p(7.0, 6.0),
+            to: p(6.0, 4.0),
+            ..drag
+        };
+        apply(&mut m, &sel(&[Element::Wall(w[1])]), &back).unwrap();
+        // With Ctrl the corner goes: both walls' ends.
+        let corner = Drag {
             variant: true,
             ..drag
         };
-        apply(&mut m, &sel(&[Element::Wall(w[1])]), &detach).unwrap();
-        assert_eq!(m.wall(w[1]).unwrap().end, p(7.0, 6.0));
+        apply(&mut m, &sel(&[Element::Wall(w[1])]), &corner).unwrap();
+        assert_eq!(m.wall(w[1]).unwrap().end, p(7.0, 5.0));
         assert_eq!(m.wall(w[2]).unwrap().start, p(7.0, 5.0));
     }
 
@@ -3466,8 +3475,8 @@ mod tests {
         apply(&mut m, &sel(&[Element::Wall(w[3])]), &drag).unwrap();
         // Still at x = 3, now 5 m from the new start.
         assert!((m.opening(door).unwrap().along - 5.0).abs() < 1e-12);
-        // The east wall now leans from (8, 0) to (6, 4).
-        assert_eq!(m.wall(w[2]).unwrap().end, p(8.0, 0.0));
+        // The east wall stays where it was.
+        assert_eq!(m.wall(w[2]).unwrap().end, p(6.0, 0.0));
     }
 
     #[test]

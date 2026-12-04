@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::temp_dims::{edit, own_choice, temp_dims_anchored, Anchors, End, Slot, TempDim};
+use archisim_core::WallId;
 
 /// Grab reach of a witness end, in screen points.
 const ANCHOR_REACH: f32 = 7.0;
@@ -14,6 +15,20 @@ const ANCHOR_REACH: f32 = 7.0;
 const TEMP_OFFSET: f32 = 22.0;
 /// Click reach of the flip arrows, in screen points.
 const FLIP_REACH: f32 = 11.0;
+/// More walls selected than this and their ends show no join switches.
+const JOIN_SWITCHES_UP_TO: usize = 30;
+
+/// Distance from `p` to the segment `a`–`b` (a quick first test).
+fn axis_distance(a: Point2, b: Point2, p: Point2) -> f64 {
+    let d = b - a;
+    let l2 = d.x * d.x + d.y * d.y;
+    let t = if l2 > 0.0 {
+        (((p.x - a.x) * d.x + (p.y - a.y) * d.y) / l2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    p.distance(a + d * t)
+}
 
 /// A temporary dimension being typed.
 #[derive(Debug, Clone, PartialEq)]
@@ -269,6 +284,102 @@ impl ArchiSimApp {
         }
     }
 
+    /// The join switches of the selected walls: at each end that touches
+    /// another wall, a small «T» just beyond the end. Whole, the end joins
+    /// (the walls meet in a corner or a T); broken, it stays free and its
+    /// finish turns round the end. Each with its centre and the direction
+    /// the wall leaves the end on screen.
+    pub(super) fn join_controls(&self, rect: Rect) -> Vec<(Pos2, WallId, bool, bool, Vec2)> {
+        if self.drag.is_some() || self.mode != ViewMode::Plan || self.tool != Tool::Arrow {
+            return Vec::new();
+        }
+        let model = self.ed.model();
+        let selected: Vec<WallId> = self
+            .ed
+            .selection
+            .iter()
+            .filter_map(|e| match e {
+                Element::Wall(w) => Some(*w),
+                _ => None,
+            })
+            .collect();
+        if selected.is_empty() || selected.len() > JOIN_SWITCHES_UP_TO {
+            return Vec::new();
+        }
+        let mut v = Vec::new();
+        for id in selected {
+            let Some(w) = model.wall(id) else { continue };
+            let half = model
+                .wall_type(w.wall_type)
+                .map_or(0.1, |t| t.thickness() / 2.0);
+            for start in [true, false] {
+                let (end, inner) = if start {
+                    (w.start, w.point_at(0.05, 0.0))
+                } else {
+                    (w.end, w.point_at(0.95, 0.0))
+                };
+                let touches = model.walls_on_level(w.level).any(|o| {
+                    o.id != id
+                        && axis_distance(o.start, o.end, end) < 2.0
+                        && crate::pick::outline(&self.ed, Element::Wall(o.id)).is_some_and(|poly| {
+                            crate::pick::contains(&poly, end)
+                                || crate::pick::distance_to_outline(&poly, end) <= half + 0.02
+                        })
+                });
+                if !touches {
+                    continue;
+                }
+                let c = self.view.to_screen(rect, end);
+                let back = self.view.to_screen(rect, inner) - c;
+                let out = if back.length() > 0.0 {
+                    -back.normalized()
+                } else {
+                    Vec2::X
+                };
+                let allowed = w.allow_join[if start { 0 } else { 1 }];
+                v.push((c + out * 24.0, id, start, allowed, out));
+            }
+        }
+        v
+    }
+
+    /// The «T» of a wall end: whole when it joins, broken when it is free.
+    pub(super) fn draw_join_controls(&self, painter: &egui::Painter, rect: Rect) {
+        for (c, _, _, allowed, out) in self.join_controls(rect) {
+            let hot = painter
+                .ctx()
+                .input(|i| i.pointer.hover_pos())
+                .is_some_and(|p| p.distance(c) <= FLIP_REACH);
+            let ground = if hot {
+                Color32::from_rgb(225, 236, 250)
+            } else {
+                Color32::WHITE
+            };
+            painter.circle_filled(c, 9.5, ground);
+            painter.circle_stroke(c, 9.5, Stroke::new(1.0, TRACK_LINE));
+            let ink = if allowed {
+                TRACK_LINE
+            } else {
+                Color32::from_gray(120)
+            };
+            let s = Stroke::new(1.8, ink);
+            // The wall is the stem, coming from the end; the bar beyond
+            // is the wall it meets. Broken (a gap and a slash) when free.
+            let across = Vec2::new(-out.y, out.x);
+            let bar = c + out * 4.0;
+            painter.line_segment([bar - across * 5.5, bar + across * 5.5], s);
+            let stem_to = if allowed { bar } else { bar - out * 3.5 };
+            painter.line_segment([c - out * 6.0, stem_to], s);
+            if !allowed {
+                let g = bar - out * 1.75;
+                painter.line_segment(
+                    [g - across * 3.0 + out * 2.0, g + across * 3.0 - out * 2.0],
+                    Stroke::new(1.2, Color32::from_rgb(200, 60, 50)),
+                );
+            }
+        }
+    }
+
     /// Whether `pos` is over a temporary dimension's value or a flip arrow
     /// (the cursor becomes a hand there).
     pub(super) fn over_temp_controls(&self, rect: Rect, pos: Pos2) -> bool {
@@ -277,6 +388,10 @@ impl ArchiSimApp {
                 .flip_controls(rect)
                 .iter()
                 .any(|(c, _, _)| c.distance(pos) <= FLIP_REACH)
+            || self
+                .join_controls(rect)
+                .iter()
+                .any(|(c, ..)| c.distance(pos) <= FLIP_REACH)
             || self
                 .shown_temp_dims()
                 .iter()
@@ -293,6 +408,14 @@ impl ArchiSimApp {
             .find(|(c, _, _)| c.distance(pos) <= FLIP_REACH);
         if let Some((_, control, _)) = flip {
             self.flip_selected(Some(control));
+            return true;
+        }
+        let join = self
+            .join_controls(rect)
+            .into_iter()
+            .find(|(c, ..)| c.distance(pos) <= FLIP_REACH);
+        if let Some((_, wall, start, allowed, _)) = join {
+            self.toggle_wall_join(wall, start, !allowed);
             return true;
         }
         let hit = self

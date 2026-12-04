@@ -1021,14 +1021,15 @@ fn moves_copies_and_stretches_with_the_mouse() {
     h.set_modifiers(Modifiers::NONE);
 
     // Stretch: select the east façade and pull its north end (the corner
-    // at (12, 10)) 2000 mm east. The north wall stretches with it.
+    // at (12, 10)) 2000 mm east. Alone it would leave the north wall where
+    // it is; with Ctrl the corner goes, and the north wall stretches too.
     h.key(Key::Escape);
     h.click_at(p(11.87, 5.0));
     assert_eq!(
         h.app.ed.selection.iter().copied().collect::<Vec<_>>(),
         vec![Element::Wall(east)]
     );
-    h.set_modifiers(Modifiers::SHIFT);
+    h.set_modifiers(Modifiers::SHIFT | Modifiers::COMMAND);
     press_and_move(&mut h, p(12.0, 10.0), p(13.0, 10.02));
     assert!(
         matches!(
@@ -14793,4 +14794,63 @@ fn an_empty_new_project_is_not_listed_as_open() {
     let mut h = Harness::new(Editor::new_project());
     h.frame();
     assert!(h.app.open_projects().is_empty());
+}
+
+/// Each wall is its own, as in Revit: pulling the end of one leaves the
+/// wall joined to it where it was; the «T» beyond the end lets it join or
+/// stay free.
+#[test]
+fn a_wall_end_moves_alone_and_its_join_is_switched_by_its_t() {
+    let mut h = Harness::new(Editor::new_project());
+    let lvl = h.app.ed.level;
+    let t = h.model().wall_types().next().unwrap().id;
+    let add = |h: &mut Harness, a: Point2, b: Point2| {
+        h.app
+            .ed
+            .transact("Muro", |m| {
+                m.add_wall(archisim_core::NewWall {
+                    wall_type: t,
+                    level: lvl,
+                    start: a,
+                    end: b,
+                    bulge: 0.0,
+                    reference: archisim_core::ReferenceLine::Center,
+                    height: 3.0,
+                    base_offset: 0.0,
+                    top: archisim_core::WallTop::Unconnected,
+                })
+            })
+            .unwrap()
+    };
+    let south = add(&mut h, p(0.0, 0.0), p(6.0, 0.0));
+    let east = add(&mut h, p(6.0, 0.0), p(6.0, 4.0));
+    h.app.tool = Tool::Arrow;
+    h.app.ed.selection = [Element::Wall(east)].into_iter().collect();
+    h.frame();
+    // One «T», at the corner; the north end touches nothing.
+    let t_switches = h.app.join_controls(h.app.canvas);
+    assert_eq!(t_switches.len(), 1, "{t_switches:?}");
+    assert!(t_switches[0].2 && t_switches[0].3, "the start, joined");
+    // A click on it: that end no longer joins.
+    h.click_screen(t_switches[0].0);
+    assert!(!h.model().wall(east).unwrap().allow_join[0]);
+    assert_eq!(h.app.ed.undo_label(), Some("No permitir unión"));
+    let again = h.app.join_controls(h.app.canvas);
+    assert!(!again[0].3, "drawn broken");
+    h.click_screen(again[0].0);
+    assert!(h.model().wall(east).unwrap().allow_join[0]);
+    // Pulling the corner end of the east wall: the south wall stays.
+    h.set_modifiers(Modifiers::SHIFT);
+    press_and_move(&mut h, p(6.0, 0.0), p(7.0, 0.02));
+    h.type_text("1000");
+    h.key(Key::Enter);
+    h.button(PointerButton::Primary, false);
+    h.set_modifiers(Modifiers::NONE);
+    let m = h.model();
+    assert!(
+        m.wall(east).unwrap().start.distance(p(7.0, 0.0)) < 1e-6,
+        "{:?}",
+        h.app.message
+    );
+    assert!(m.wall(south).unwrap().end.distance(p(6.0, 0.0)) < 1e-6);
 }

@@ -6,6 +6,14 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-04 (218) · v0.131: muros independientes y la «T» de unión
+
+Rama `bloque/muros-independientes`, sobre la 0.130. Sin cambios de formato (la unión por extremo, `Wall::allow_join`, es de la versión 40).
+
+- **Hecho**: pedido de Antonio («cada muro es independiente aunque físicamente pueda unirse»). El extremo de un muro se estira solo (`drag::apply`, `Grip::WallEnd`); con Ctrl (`Drag::variant`) van también los muros con un extremo en el mismo punto (`joined_at`, la esquina). Mientras se arrastra, el forzado ya no ignora los muros vecinos (`drag::moving`), así que el extremo puede volver a la esquina. Los botones de unión de los muros seleccionados en planta (`temp_ui::join_controls`, `draw_join_controls`; hasta `JOIN_SWITCHES_UP_TO` muros): una T entera si el extremo se une, rota y tachada si no, solo en los extremos que tocan otro muro; el clic va por `ArchiSimApp::toggle_wall_join`, que usa también el menú del clic derecho. Mover un muro entero sigue estirando los vecinos (como Revit). Pruebas `a_wall_end_moves_alone_and_with_ctrl_the_corner` y `a_wall_end_moves_alone_and_its_join_is_switched_by_its_t`.
+- **Pendiente**: lo que proponga Antonio de la lista de la respuesta (tipo de unión por esquina, avisos de muros solapados…).
+- **Qué debe probar Antonio**: dibuja un rectángulo de muros, selecciona uno y arrastra su extremo: el vecino no se mueve. Repite con Ctrl: se mueve la esquina. Pulsa la T de una esquina: el extremo queda a escuadra y libre; púlsala otra vez y vuelve a unirse.
+
 ## 2026-12-03 (217) · v0.130: oferta de fachada de steel frame (Aljaraque), celosías y proyectos abiertos
 
 Rama `bloque/oferta-entramado`, sobre la 0.129. Sin cambios de formato.
