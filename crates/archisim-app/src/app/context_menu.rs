@@ -467,23 +467,35 @@ impl ArchiSimApp {
                 }
             }
             MenuAct::WallJoin { wall, start, allow } => {
-                let label = if allow {
-                    "Permitir unión"
-                } else {
-                    "No permitir unión"
-                };
-                match self
-                    .ed
-                    .transact(label, |m| m.set_wall_join(wall, start, allow))
-                {
-                    Ok(()) => self.say(if allow {
-                        "Unión permitida: el extremo vuelve a unirse con los muros que toca."
-                    } else {
-                        "Unión no permitida: el extremo queda libre aunque toque otro muro."
-                    }),
-                    Err(e) => self.complain(format!("No se puede: {e}.")),
-                }
+                self.toggle_wall_join(wall, start, allow);
             }
+        }
+    }
+}
+
+impl ArchiSimApp {
+    /// Lets the end of a wall join the walls it touches, or not.
+    pub(super) fn toggle_wall_join(
+        &mut self,
+        wall: archisim_core::WallId,
+        start: bool,
+        allow: bool,
+    ) {
+        let label = if allow {
+            "Permitir unión"
+        } else {
+            "No permitir unión"
+        };
+        match self
+            .ed
+            .transact(label, |m| m.set_wall_join(wall, start, allow))
+        {
+            Ok(()) => self.say(if allow {
+                "Unión permitida: el extremo se une a los muros que toca."
+            } else {
+                "Unión no permitida: el extremo queda libre y su acabado lo envuelve si el tipo lo pide."
+            }),
+            Err(e) => self.complain(format!("No se puede: {e}.")),
         }
     }
 }

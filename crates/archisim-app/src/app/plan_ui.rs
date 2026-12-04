@@ -92,7 +92,8 @@ impl ArchiSimApp {
             self.draw_anchor_drag(&painter, rect)
         });
         crate::profile::time("planta: draw_flip_controls", || {
-            self.draw_flip_controls(&painter, rect)
+            self.draw_flip_controls(&painter, rect);
+            self.draw_join_controls(&painter, rect)
         });
         crate::profile::time("planta: draw_hotspots", || {
             self.draw_hotspots(&painter, rect)
