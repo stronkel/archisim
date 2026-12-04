@@ -83,10 +83,12 @@ def codigo_lamina(nombre):
 def capa_lamina(nombre):
     n = nombre.lower()
     if any(k in n for k in ("actores", "personas", "circulación", "interacción", "accesibilidad",
-                            "mascotas")):
+                            "mascotas", "músicos", "niños")):
         return "personas"
     if any(k in n for k in ("objetos", "overlays", "vajilla", "desayuno", "sobremesa", "textiles",
-                            "electrodomésticos", "preparación", "vida exterior", "picnic")):
+                            "electrodomésticos", "preparación", "vida exterior", "picnic",
+                            "producto", "juegos", "herramientas", "accesorios", "música, pintura",
+                            "equipamiento de barra")):
         return "objetos"
     return "mobiliario"
 

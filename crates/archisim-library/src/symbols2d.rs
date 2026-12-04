@@ -1,6 +1,6 @@
 //! The 2D library (Biblioteca 2D): plan symbols drawn by AD5 — furniture,
 //! sanitary ware, kitchens, tableware, people, pets, plants and vehicles,
-//! 464 drawings in eleven rooms — brought from sheets of drawings by
+//! 888 drawings in twenty rooms — brought from sheets of drawings by
 //! `scripts/biblioteca_2d.py` (`docs/BIBLIOTECA_2D.md`).
 //!
 //! Each symbol is real-sized, with a white mask under its lines that hides
@@ -310,6 +310,103 @@ const AS_OBJECTS: &[(&str, &[&str], Changes)] = &[
     ("9A-06", &["Hamaca con bastidor"], &[]),
     // Decoración.
     ("3C-A2-17", &["Frutero"], &[]),
+    // Árboles: el primero que nombra un tipo es su dibujo.
+    ("12A-01", &["Árbol grande 12 m"], &[]),
+    ("12A-03", &["Árbol grande 12 m"], &[]),
+    ("12A-02", &["Olivo 5 m"], &[]),
+    ("12D-01", &["Olivo 5 m"], &[]),
+    ("12E-01", &["Árbol de hoja caduca 6 m"], &[]),
+    ("12C-01", &["Árbol de hoja caduca 6 m"], &[]),
+    ("12C-02", &["Árbol de hoja caduca 6 m"], &[]),
+    ("12C-03", &["Árbol de hoja caduca 6 m"], &[]),
+    ("12E-02", &["Árbol de hoja caduca 6 m"], &[]),
+    ("12E-03", &["Árbol de hoja caduca 6 m"], &[]),
+    ("12A-04", &["Árbol otoñal 8 m"], &[]),
+    ("12D-02", &["Árbol otoñal 8 m"], &[]),
+    ("12D-03", &["Árbol en flor 5 m"], &[]),
+    ("12B-01", &["Palmera"], &[]),
+    ("12B-03", &["Palmera"], &[]),
+    ("12B-02", &["Pino 10 m"], &[]),
+    ("13C-02", &["Seto 3 m"], &[]),
+    // Naturaleza.
+    ("13A-01", &["Grupo de rocas"], &[]),
+    ("13B-02", &["Estanque con surtidor"], &[]),
+    // Urbano.
+    (
+        "14A-01",
+        &["Banco con respaldo", "Banco de hormigón y madera"],
+        &[],
+    ),
+    ("14A-02", &["Banco con respaldo"], &[]),
+    ("14B-01", &["Aparcabicis 5 plazas"], &[]),
+    ("14D-01", &["Farola de vial 9 m"], &[]),
+    ("14B-02", &["Farola de vial 9 m"], &[]),
+    ("14B-03", &["Farola de vial 9 m"], &[]),
+    ("14D-03", &["Farola de vial 9 m"], &[]),
+    ("14D-04", &["Farola de vial 9 m"], &[]),
+    ("14B-04", &["Papelera"], &[]),
+    ("14B-05", &["Papelera doble de reciclaje"], &[]),
+    ("14B-06", &["Bolardo"], &[]),
+    ("14B-07", &["Bolardo de acero"], &[]),
+    ("14B-08", &["Bolardo"], &[]),
+    ("14B-09", &["Fuente de beber"], &[]),
+    ("14B-10", &["Alcorque 120", "Alcorque de pletinas"], &[]),
+    ("14C-02", &["Sombrilla redonda 250"], &[]),
+    // Hostelería.
+    ("15A-01", &["Barra de bar"], &[]),
+    ("15A-02", &["Mesa de bar"], &[]),
+    ("15A-03", &["Mesa de bar"], &[]),
+    ("15A-04", &["Banco corrido"], &[]),
+    ("15A-05", &["Taburete de madera"], &[]),
+    ("15A-06", &["Taburete tapizado"], &[]),
+    ("15A-07", &["Silla de bar"], &[]),
+    ("15A-08", &["Silla de bar"], &[]),
+    ("15B-C-C1", &["Cafetera y tazas"], &[]),
+    // Comercio.
+    ("16A-01", &["Mostrador de tienda"], &[]),
+    ("16A-02", &["Burro de ropa"], &[]),
+    ("16A-03", &["Burro de ropa"], &[]),
+    ("16A-04", &["Mesa expositora"], &[]),
+    ("16A-C1", &["Probador"], &[]),
+    ("16A-05", &["Probador"], &[]),
+    // Deporte.
+    ("17A-01", &["Cinta de correr"], &[]),
+    ("17A-02", &["Bicicleta estática"], &[]),
+    ("17A-04", &["Banco de pesas"], &[]),
+    ("17A-05", &["Mesa de ping-pong"], &[]),
+    ("17B-01", &["Esterilla de yoga"], &[]),
+    // Música.
+    ("18A-01", &["Piano de cola"], &[]),
+    ("18A-C1", &["Piano de cola"], &[]),
+    ("18A-02", &["Piano de pared"], &[]),
+    ("18A-C2", &["Piano de pared"], &[]),
+    // Infantil.
+    ("19A-04", &["Tobogán"], &[]),
+    ("19A-06", &["Columpio"], &[]),
+    ("19D-01", &["Niño"], &[]),
+    ("19D-04", &["Niño"], &[]),
+    ("19D-05", &["Niño"], &[]),
+    ("19E-04", &["Niño"], &[]),
+    ("19D-02", &["Niño"], &[]),
+    // Personas de las estancias nuevas, alternativas de las de siempre.
+    ("15C-01", &["Persona"], &[]),
+    ("15C-02", &["Persona"], &[]),
+    ("15C-04", &["Persona"], &[]),
+    ("15C-C-01", &["Mujer"], &[]),
+    ("15C-C-02", &["Mujer"], &[]),
+    ("15X-02", &["Mujer"], &[]),
+    ("15X-03", &["Mujer"], &[]),
+    ("15X-04", &["Mujer"], &[]),
+    ("16C-01", &["Mujer"], &[]),
+    ("16C-02", &["Persona"], &[]),
+    ("16C-04", &["Persona"], &[]),
+    ("17C-01", &["Mujer"], &[]),
+    ("17C-04", &["Persona"], &[]),
+    ("18E-02", &["Persona"], &[]),
+    ("18E-03", &["Mujer"], &[]),
+    ("20C-01", &["Persona"], &[]),
+    ("20C-02", &["Mujer"], &[]),
+    ("20C-03", &["Mujer"], &[]),
 ];
 
 /// The drawing a type of the catalogue is drawn with in plan, if the 2D
@@ -600,7 +697,7 @@ mod tests {
     #[test]
     fn the_library_reads_whole() {
         let all = symbols();
-        assert_eq!(all.len(), 464);
+        assert_eq!(all.len(), 888);
         let names: std::collections::HashSet<&str> = all.iter().map(|s| s.name.as_str()).collect();
         assert_eq!(names.len(), all.len(), "names are unique");
         let bed = by_id("5A-01").unwrap();
