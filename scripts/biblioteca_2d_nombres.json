@@ -1,0 +1,1948 @@
+{
+ "1B-01": {
+  "nombre": "Mesa redonda de reuniones con cuatro personas",
+  "mm": 1950,
+  "capa": "personas"
+ },
+ "1C-01": {
+  "nombre": "Portátil abierto",
+  "mm": 330
+ },
+ "1C-02": {
+  "nombre": "Monitor de sobremesa",
+  "mm": 540,
+  "pared": "arriba"
+ },
+ "1C-03": {
+  "nombre": "Flexo de brazo articulado",
+  "mm": 460
+ },
+ "1C-04": {
+  "nombre": "Teclado",
+  "mm": 440
+ },
+ "1C-05": {
+  "nombre": "Ratón",
+  "mm": 115
+ },
+ "1C-06": {
+  "nombre": "Tubos y rollos de planos",
+  "mm": 750
+ },
+ "1C-07": {
+  "nombre": "Cuaderno de espiral abierto",
+  "mm": 430
+ },
+ "1C-08": {
+  "nombre": "Gafas",
+  "mm": 140
+ },
+ "1C-09": {
+  "nombre": "Teléfono móvil",
+  "mm": 150
+ },
+ "1C-10": {
+  "nombre": "Taza de café con plato",
+  "mm": 160
+ },
+ "1C-11": {
+  "nombre": "Suculenta en maceta pequeña",
+  "mm": 120
+ },
+ "1C-12": {
+  "fuera": true
+ },
+ "1C-13": {
+  "nombre": "Lápiz",
+  "mm": 180
+ },
+ "1C-C1": {
+  "nombre": "Monitor con teclado"
+ },
+ "1C-C2": {
+  "nombre": "Planos enrollados con lápiz"
+ },
+ "1C-C3": {
+  "nombre": "Cuaderno, gafas y móvil"
+ },
+ "1D-01": {
+  "nombre": "Persona en silla de oficina, manos en la mesa",
+  "mm": 800
+ },
+ "1D-02": {
+  "nombre": "Persona escribiendo en silla de oficina",
+  "mm": 820,
+  "unir": [
+   "03",
+   "04"
+  ]
+ },
+ "1D-C1": {
+  "fuera": true
+ },
+ "1D-05": {
+  "nombre": "Persona en silla de oficina, girada",
+  "mm": 800
+ },
+ "1D-06": {
+  "nombre": "Persona con el móvil en silla de oficina",
+  "mm": 780
+ },
+ "1E-01": {
+  "nombre": "Mesa de trabajo en L con pasacables",
+  "mm": 1600,
+  "pared": "arriba"
+ },
+ "1E-03": {
+  "nombre": "Bench de dos puestos con sillas",
+  "mm": 2150,
+  "unir": [
+   "02"
+  ]
+ },
+ "1E-C1": {
+  "fuera": true
+ },
+ "1E-04": {
+  "nombre": "Mesa con archivador de cajón abierto",
+  "mm": 1400,
+  "pared": "arriba"
+ },
+ "1E-05": {
+  "nombre": "Planero de cajones",
+  "mm": 1350,
+  "pared": "arriba"
+ },
+ "1F-01": {
+  "nombre": "Silla de oficina con brazos y cabecero",
+  "mm": 800
+ },
+ "1F-02": {
+  "nombre": "Silla de oficina sin brazos",
+  "mm": 760
+ },
+ "1F-03": {
+  "nombre": "Butaca de confidente",
+  "mm": 700
+ },
+ "1F-04": {
+  "nombre": "Taburete giratorio de dibujo",
+  "mm": 650
+ },
+ "1F-05": {
+  "nombre": "Sillón de confidente tapizado",
+  "mm": 800
+ },
+ "1F-06": {
+  "nombre": "Cajonera con ruedas",
+  "mm": 560
+ },
+ "1G-01": {
+  "nombre": "Maqueta de urbanización sobre tablero",
+  "mm": 800
+ },
+ "1G-02": {
+  "nombre": "Tapete de corte con regla y cúter",
+  "mm": 650
+ },
+ "1G-03": {
+  "nombre": "Tableta gráfica",
+  "mm": 450
+ },
+ "1G-04": {
+  "nombre": "Lápiz de tableta gráfica",
+  "mm": 160
+ },
+ "1G-C1": {
+  "nombre": "Tableta gráfica con lápiz"
+ },
+ "1G-05": {
+  "nombre": "Impresora A3",
+  "mm": 600,
+  "pared": "arriba"
+ },
+ "1G-06": {
+  "nombre": "Carpeta de anillas abierta con planos",
+  "mm": 640
+ },
+ "1G-07": {
+  "nombre": "Auriculares",
+  "mm": 200
+ },
+ "1G-08": {
+  "nombre": "Taza de café",
+  "mm": 120
+ },
+ "1G-09": {
+  "nombre": "Calendario de sobremesa",
+  "mm": 190
+ },
+ "1H-01": {
+  "nombre": "Persona de pie con rollos de planos",
+  "mm": 900
+ },
+ "1H-02": {
+  "nombre": "Persona caminando con café y carpeta",
+  "mm": 800
+ },
+ "1H-03": {
+  "nombre": "Persona de pie con tableta",
+  "mm": 600
+ },
+ "1H-04": {
+  "nombre": "Persona sentada en silla de oficina, señalando",
+  "mm": 830
+ },
+ "2A-01": {
+  "nombre": "Sofá rinconera en U con chaise longue",
+  "mm": 2800,
+  "pared": "arriba"
+ },
+ "2A-02": {
+  "nombre": "Sofá de tres plazas",
+  "mm": 2200,
+  "pared": "arriba"
+ },
+ "2A-03": {
+  "nombre": "Butaca envolvente",
+  "mm": 850
+ },
+ "2A-04": {
+  "nombre": "Puf cuadrado",
+  "mm": 500
+ },
+ "2A-05": {
+  "nombre": "Butaca redonda",
+  "mm": 1000
+ },
+ "2A-06": {
+  "nombre": "Mesa auxiliar redonda",
+  "mm": 450
+ },
+ "2B-01": {
+  "nombre": "Mueble de TV (vista frontal)",
+  "mm": 1800
+ },
+ "2B-02": {
+  "nombre": "Mesas de centro nido orgánicas (perspectiva)",
+  "mm": 1200
+ },
+ "2B-03": {
+  "nombre": "Mesa de centro rectangular",
+  "mm": 1200
+ },
+ "2B-04": {
+  "nombre": "Mesa auxiliar redonda",
+  "mm": 500
+ },
+ "2B-C1": {
+  "nombre": "Mesa de centro con auxiliar"
+ },
+ "2B-05": {
+  "nombre": "Alfombra con flecos",
+  "mm": 2500
+ },
+ "2B-C-01": {
+  "nombre": "Mueble de TV con televisor",
+  "mm": 1800,
+  "pared": "arriba"
+ },
+ "2B-C-02": {
+  "nombre": "Mesas de centro nido orgánicas",
+  "mm": 1100
+ },
+ "2B-C-03": {
+  "nombre": "Alfombra con flecos",
+  "mm": 2500
+ },
+ "2B-C-04": {
+  "nombre": "Mesa de centro rectangular",
+  "mm": 1100
+ },
+ "2B-C-05": {
+  "nombre": "Mesa auxiliar redonda",
+  "mm": 450
+ },
+ "2C-01": {
+  "nombre": "Manta arrugada",
+  "mm": 1000
+ },
+ "2C-02": {
+  "nombre": "Dos cojines",
+  "mm": 800
+ },
+ "2C-C1": {
+  "nombre": "Manta y cojines"
+ },
+ "2C-03": {
+  "nombre": "Tablero de juego de mesa",
+  "mm": 500
+ },
+ "2C-06": {
+  "nombre": "Dado",
+  "mm": 20
+ },
+ "2C-07": {
+  "nombre": "Dado",
+  "mm": 20
+ },
+ "2C-08": {
+  "nombre": "Fichas de juego",
+  "mm": 40
+ },
+ "2C-C2": {
+  "nombre": "Juego de mesa con dados y fichas"
+ },
+ "2C-04": {
+  "nombre": "Mando de consola",
+  "mm": 160
+ },
+ "2C-09": {
+  "nombre": "Mando de consola",
+  "mm": 160
+ },
+ "2C-05": {
+  "nombre": "Cuenco de palomitas",
+  "mm": 180
+ },
+ "2C-C3": {
+  "nombre": "Mandos de consola con palomitas"
+ },
+ "2C-10": {
+  "nombre": "Vaso",
+  "mm": 80
+ },
+ "2C-11": {
+  "nombre": "Vaso",
+  "mm": 85
+ },
+ "2C-12": {
+  "nombre": "Álbum de fotos abierto",
+  "mm": 450
+ },
+ "2C-13": {
+  "nombre": "Pila de libros",
+  "mm": 300
+ },
+ "2C-14": {
+  "nombre": "Cámara de fotos",
+  "mm": 140
+ },
+ "2C-C4": {
+  "nombre": "Libros y álbum"
+ },
+ "2C-15": {
+  "nombre": "Lámpara de pie de arco",
+  "mm": 1800
+ },
+ "2C-16": {
+  "nombre": "Tocadiscos con vinilos",
+  "mm": 740
+ },
+ "2D-01": {
+  "nombre": "Persona sentada en el suelo con portátil",
+  "mm": 950
+ },
+ "2D-02": {
+  "nombre": "Persona tumbada leyendo",
+  "mm": 1700
+ },
+ "2D-03": {
+  "nombre": "Pareja tumbada",
+  "mm": 1750
+ },
+ "2D-04": {
+  "nombre": "Persona sentada jugando a la consola",
+  "mm": 900
+ },
+ "2E-01": {
+  "nombre": "Sofá curvo modular",
+  "mm": 3000
+ },
+ "2E-02": {
+  "nombre": "Sofá de dos plazas",
+  "mm": 1600,
+  "pared": "arriba"
+ },
+ "2E-03": {
+  "nombre": "Sofá en U",
+  "mm": 3200,
+  "pared": "arriba"
+ },
+ "2E-04": {
+  "nombre": "Sofá chester de tres plazas",
+  "mm": 2200,
+  "pared": "arriba"
+ },
+ "3A-01": {
+  "nombre": "Mesa de comedor rectangular",
+  "mm": 1800
+ },
+ "3A-02": {
+  "nombre": "Mesa de comedor redonda",
+  "mm": 1200
+ },
+ "3A-03": {
+  "nombre": "Mesa de comedor ovalada",
+  "mm": 2000
+ },
+ "3A-04": {
+  "nombre": "Aparador",
+  "mm": 1800,
+  "pared": "arriba"
+ },
+ "3A-05": {
+  "nombre": "Banco",
+  "mm": 1500
+ },
+ "3B-01": {
+  "nombre": "Silla de comedor de varillas",
+  "mm": 560
+ },
+ "3B-02": {
+  "nombre": "Silla de comedor con asiento de cuerda",
+  "mm": 560
+ },
+ "3B-03": {
+  "nombre": "Silla de comedor tapizada envolvente",
+  "mm": 600
+ },
+ "3B-04": {
+  "nombre": "Taburete con respaldo",
+  "mm": 520
+ },
+ "3B-05": {
+  "nombre": "Silla de comedor de madera",
+  "mm": 540
+ },
+ "3B-06": {
+  "nombre": "Silla de comedor tapizada",
+  "mm": 520
+ },
+ "3C-01": {
+  "nombre": "Servilleta con tenedor",
+  "mm": 300
+ },
+ "3C-02": {
+  "nombre": "Plato llano con carne y verduras",
+  "mm": 270
+ },
+ "3C-03": {
+  "nombre": "Vaso",
+  "mm": 80
+ },
+ "3C-05": {
+  "nombre": "Copa",
+  "mm": 90
+ },
+ "3C-04": {
+  "nombre": "Cuchillo",
+  "mm": 230
+ },
+ "3C-06": {
+  "nombre": "Cuchara",
+  "mm": 200
+ },
+ "3C-C2": {
+  "nombre": "Cubierto completo: plato, cubiertos, vaso y copa"
+ },
+ "3C-07": {
+  "nombre": "Ensaladera con cubiertos de servir",
+  "mm": 430
+ },
+ "3C-08": {
+  "nombre": "Cesta de pan",
+  "mm": 260
+ },
+ "3C-C1": {
+  "nombre": "Ensalada y cesta de pan"
+ },
+ "3C-09": {
+  "nombre": "Pizza en tabla",
+  "mm": 440
+ },
+ "3C-10": {
+  "nombre": "Vaso",
+  "mm": 80
+ },
+ "3C-11": {
+  "nombre": "Vaso",
+  "mm": 80
+ },
+ "3C-C3": {
+  "nombre": "Pizza con bebidas"
+ },
+ "3C-12": {
+  "nombre": "Vaso",
+  "mm": 80
+ },
+ "3C-13": {
+  "nombre": "Vaso",
+  "mm": 75
+ },
+ "3C-14": {
+  "nombre": "Fuente ovalada de pasta",
+  "mm": 380
+ },
+ "3C-15": {
+  "nombre": "Vela en platillo",
+  "mm": 130
+ },
+ "3C-C4": {
+  "nombre": "Fuente de pasta con vasos"
+ },
+ "3C-16": {
+  "nombre": "Tabla de quesos y embutidos",
+  "mm": 500
+ },
+ "3C-17": {
+  "nombre": "Tarta en bandeja",
+  "mm": 300
+ },
+ "3C-18": {
+  "nombre": "Tetera",
+  "mm": 230
+ },
+ "3C-19": {
+  "nombre": "Taza de té con plato",
+  "mm": 150
+ },
+ "3C-20": {
+  "nombre": "Taza de té con plato",
+  "mm": 150
+ },
+ "3C-C5": {
+  "nombre": "Tarta y té"
+ },
+ "3C-A1-01": {
+  "nombre": "Plato de desayuno con cruasán y tostada",
+  "mm": 270
+ },
+ "3C-A1-02": {
+  "nombre": "Vaso de zumo",
+  "mm": 75
+ },
+ "3C-A1-03": {
+  "nombre": "Taza de café con plato",
+  "mm": 150
+ },
+ "3C-A1-04": {
+  "nombre": "Cuchillo de mantequilla",
+  "mm": 200
+ },
+ "3C-A1-C1": {
+  "nombre": "Desayuno"
+ },
+ "3C-A1-05": {
+  "nombre": "Plato de espaguetis",
+  "mm": 270
+ },
+ "3C-A1-06": {
+  "nombre": "Tenedor",
+  "mm": 200
+ },
+ "3C-A1-07": {
+  "nombre": "Plato de galletas",
+  "mm": 150
+ },
+ "3C-A1-C2": {
+  "nombre": "Plato de pasta con tenedor y galletas"
+ },
+ "3C-A1-08": {
+  "nombre": "Tabla de sushi",
+  "mm": 360
+ },
+ "3C-A1-09": {
+  "nombre": "Palillos",
+  "mm": 230
+ },
+ "3C-A1-11": {
+  "nombre": "Palillos",
+  "mm": 230
+ },
+ "3C-A1-10": {
+  "nombre": "Cuenco de soja",
+  "mm": 80
+ },
+ "3C-A1-12": {
+  "nombre": "Cuenco de soja",
+  "mm": 80
+ },
+ "3C-A1-C3": {
+  "nombre": "Sushi para dos"
+ },
+ "3C-A1-13": {
+  "nombre": "Cafetera italiana",
+  "mm": 180
+ },
+ "3C-A1-14": {
+  "nombre": "Taza",
+  "mm": 120
+ },
+ "3C-A1-17": {
+  "nombre": "Taza",
+  "mm": 120
+ },
+ "3C-A1-15": {
+  "nombre": "Plato con rollo de canela",
+  "mm": 220
+ },
+ "3C-A1-16": {
+  "nombre": "Jarrita de leche",
+  "mm": 110
+ },
+ "3C-A1-C4": {
+  "nombre": "Café de cafetera italiana"
+ },
+ "3C-A1-18": {
+  "nombre": "Vela",
+  "mm": 70
+ },
+ "3C-A1-20": {
+  "nombre": "Vela",
+  "mm": 70
+ },
+ "3C-A1-19": {
+  "nombre": "Centro de flores",
+  "mm": 300
+ },
+ "3C-A1-C5": {
+  "nombre": "Centro de flores con velas"
+ },
+ "3C-A1-21": {
+  "nombre": "Cuenco de aceitunas",
+  "mm": 140
+ },
+ "3C-A1-22": {
+  "nombre": "Cuenco de pepinillos",
+  "mm": 150
+ },
+ "3C-A1-23": {
+  "nombre": "Vaso con picos de pan",
+  "mm": 130
+ },
+ "3C-A1-24": {
+  "nombre": "Cuenco de frutos secos",
+  "mm": 130
+ },
+ "3C-A1-C6": {
+  "nombre": "Aperitivo"
+ },
+ "3C-A2-01": {
+  "nombre": "Plato usado con servilleta y cubiertos",
+  "mm": 480
+ },
+ "3C-A2-02": {
+  "nombre": "Vaso",
+  "mm": 80
+ },
+ "3C-A2-03": {
+  "nombre": "Vaso",
+  "mm": 75
+ },
+ "3C-A2-04": {
+  "nombre": "Copa",
+  "mm": 90
+ },
+ "3C-A2-C1": {
+  "nombre": "Sobremesa"
+ },
+ "3C-A2-05": {
+  "nombre": "Paellera con paella",
+  "mm": 650
+ },
+ "3C-A2-06": {
+  "nombre": "Jarra de agua",
+  "mm": 220
+ },
+ "3C-A2-07": {
+  "nombre": "Botella de vino",
+  "mm": 300
+ },
+ "3C-A2-08": {
+  "nombre": "Copa de vino",
+  "mm": 90
+ },
+ "3C-A2-10": {
+  "nombre": "Copa de vino",
+  "mm": 90
+ },
+ "3C-A2-09": {
+  "nombre": "Sacacorchos",
+  "mm": 120
+ },
+ "3C-A2-11": {
+  "nombre": "Vaso",
+  "mm": 80
+ },
+ "3C-A2-C2": {
+  "nombre": "Vino y agua"
+ },
+ "3C-A2-12": {
+  "nombre": "Plato de postre",
+  "mm": 200
+ },
+ "3C-A2-13": {
+  "nombre": "Plato pequeño",
+  "mm": 180
+ },
+ "3C-A2-14": {
+  "nombre": "Cazuela con tapa",
+  "mm": 500
+ },
+ "3C-A2-15": {
+  "nombre": "Plato de postre",
+  "mm": 200
+ },
+ "3C-A2-16": {
+  "nombre": "Cucharón",
+  "mm": 300
+ },
+ "3C-A2-C3": {
+  "nombre": "Cazuela con cucharón y platos"
+ },
+ "3C-A2-17": {
+  "nombre": "Frutero con uvas y cítricos",
+  "mm": 380
+ },
+ "3C-A2-18": {
+  "nombre": "Bandeja con aceitera y vinagrera",
+  "mm": 260
+ },
+ "3C-A2-19": {
+  "nombre": "Plato",
+  "mm": 200
+ },
+ "3C-A2-20": {
+  "nombre": "Salero",
+  "mm": 50
+ },
+ "3C-A2-21": {
+  "nombre": "Pimentero",
+  "mm": 50
+ },
+ "3C-A2-C4": {
+  "nombre": "Aceite, vinagre y especias"
+ },
+ "3D-01": {
+  "nombre": "Persona comiendo, sentada a la mesa",
+  "mm": 650
+ },
+ "3D-02": {
+  "nombre": "Persona sirviendo un plato",
+  "mm": 850
+ },
+ "3D-03": {
+  "nombre": "Persona sentada a la mesa con un vaso",
+  "mm": 700
+ },
+ "3D-04": {
+  "nombre": "Persona con una pizza",
+  "mm": 800
+ },
+ "3D-AC-01": {
+  "nombre": "Persona sentada con un vaso",
+  "mm": 750
+ },
+ "3D-AC-02": {
+  "nombre": "Persona sirviendo vino",
+  "mm": 750
+ },
+ "3D-AC-03": {
+  "nombre": "Persona sentada con las piernas cruzadas",
+  "mm": 700
+ },
+ "3D-AC-04": {
+  "nombre": "Persona sentada pensativa",
+  "mm": 700
+ },
+ "3E-01": {
+  "nombre": "Persona sentada brindando",
+  "mm": 750
+ },
+ "3E-02": {
+  "nombre": "Persona sentada con una taza",
+  "mm": 650
+ },
+ "3E-03": {
+  "nombre": "Persona sentada con cubiertos",
+  "mm": 550
+ },
+ "3E-04": {
+  "nombre": "Persona con una bandeja",
+  "mm": 800
+ },
+ "4A-01": {
+  "nombre": "Placa mixta de gas y vitrocerámica",
+  "mm": 900,
+  "pared": "arriba"
+ },
+ "4A-02": {
+  "nombre": "Fregadero de dos senos con escurridor",
+  "mm": 1160,
+  "pared": "arriba"
+ },
+ "4A-03": {
+  "nombre": "Fregadero de un seno cuadrado",
+  "mm": 600,
+  "pared": "arriba"
+ },
+ "4A-04": {
+  "nombre": "Encimera de isla",
+  "mm": 2000
+ },
+ "4A-FR-01": {
+  "nombre": "Fregadero de un seno con grifo",
+  "mm": 800,
+  "pared": "arriba",
+  "unir": [
+   "02"
+  ]
+ },
+ "4A-FR-03": {
+  "nombre": "Fregadero de dos senos con grifo",
+  "mm": 900,
+  "pared": "arriba",
+  "unir": [
+   "04",
+   "05",
+   "06",
+   "07",
+   "08",
+   "09",
+   "10",
+   "11",
+   "12",
+   "13",
+   "14",
+   "15",
+   "16",
+   "17",
+   "18",
+   "19",
+   "20",
+   "21",
+   "22"
+  ]
+ },
+ "4A-FR-C1": {
+  "fuera": true
+ },
+ "4A-FR-23": {
+  "nombre": "Fregadero de un seno con escurridor",
+  "mm": 1000,
+  "pared": "arriba"
+ },
+ "4A-FR-24": {
+  "nombre": "Fregadero redondo con grifo",
+  "mm": 510,
+  "pared": "arriba"
+ },
+ "4B-01": {
+  "nombre": "Tabla de cortar con verduras y cuchillo",
+  "mm": 500
+ },
+ "4B-02": {
+  "nombre": "Wok con salteado",
+  "mm": 380
+ },
+ "4B-03": {
+  "nombre": "Sartén",
+  "mm": 450
+ },
+ "4B-05": {
+  "nombre": "Espátula",
+  "mm": 300
+ },
+ "4B-C1": {
+  "nombre": "Wok, sartén y espátula"
+ },
+ "4B-04": {
+  "nombre": "Olla con tapa",
+  "mm": 550
+ },
+ "4B-06": {
+  "nombre": "Cucharón",
+  "mm": 320
+ },
+ "4B-07": {
+  "nombre": "Cazo",
+  "mm": 350
+ },
+ "4B-C2": {
+  "nombre": "Olla, cazo y cucharón"
+ },
+ "4B-08": {
+  "nombre": "Varillas",
+  "mm": 280
+ },
+ "4B-09": {
+  "nombre": "Espumadera",
+  "mm": 330
+ },
+ "4B-10": {
+  "nombre": "Cuchara de madera",
+  "mm": 300
+ },
+ "4B-C5": {
+  "nombre": "Utensilios de cocina"
+ },
+ "4B-11": {
+  "nombre": "Pinzas de cocina",
+  "mm": 280
+ },
+ "4B-12": {
+  "nombre": "Cuchillo de cocina",
+  "mm": 300
+ },
+ "4B-C6": {
+  "nombre": "Pinzas y cuchillo"
+ },
+ "4B-13": {
+  "nombre": "Bol con masa",
+  "mm": 300
+ },
+ "4B-14": {
+  "nombre": "Rodillo con harina",
+  "mm": 450
+ },
+ "4B-15": {
+  "nombre": "Bol con varillas",
+  "mm": 250
+ },
+ "4B-C3": {
+  "nombre": "Repostería"
+ },
+ "4B-16": {
+  "nombre": "Bote de especias",
+  "mm": 80
+ },
+ "4B-17": {
+  "nombre": "Bote de especias",
+  "mm": 70
+ },
+ "4B-18": {
+  "nombre": "Bote de especias",
+  "mm": 50
+ },
+ "4B-19": {
+  "nombre": "Mortero",
+  "mm": 160
+ },
+ "4B-20": {
+  "nombre": "Bote de especias",
+  "mm": 70
+ },
+ "4B-21": {
+  "nombre": "Salero",
+  "mm": 50
+ },
+ "4B-22": {
+  "nombre": "Molinillo de pimienta",
+  "mm": 55
+ },
+ "4B-23": {
+  "nombre": "Bote de especias",
+  "mm": 55
+ },
+ "4B-24": {
+  "nombre": "Bote de especias",
+  "mm": 55
+ },
+ "4B-C4": {
+  "nombre": "Especias y mortero"
+ },
+ "4C-01": {
+  "nombre": "Cafetera exprés",
+  "mm": 380,
+  "pared": "arriba"
+ },
+ "4C-02": {
+  "nombre": "Taza de café",
+  "mm": 110
+ },
+ "4C-07": {
+  "nombre": "Taza de café",
+  "mm": 110
+ },
+ "4C-C1": {
+  "nombre": "Cafetera exprés con tazas"
+ },
+ "4C-03": {
+  "nombre": "Tostadora",
+  "mm": 300
+ },
+ "4C-05": {
+  "nombre": "Mantequillera",
+  "mm": 180
+ },
+ "4C-04": {
+  "nombre": "Cuchillo",
+  "mm": 220
+ },
+ "4C-C2": {
+  "nombre": "Tostadora, mantequillera y cuchillo"
+ },
+ "4C-06": {
+  "nombre": "Escurreplatos con vajilla",
+  "mm": 500
+ },
+ "4C-08": {
+  "nombre": "Hervidor de agua",
+  "mm": 230
+ },
+ "4C-09": {
+  "nombre": "Bote con tapa",
+  "mm": 120
+ },
+ "4C-C4": {
+  "nombre": "Hervidor y bote"
+ },
+ "4C-13": {
+  "nombre": "Taza",
+  "mm": 120
+ },
+ "4C-10": {
+  "nombre": "Paño de cocina",
+  "mm": 450
+ },
+ "4C-11": {
+  "nombre": "Botella de lavavajillas",
+  "mm": 200
+ },
+ "4C-14": {
+  "nombre": "Estropajo",
+  "mm": 120
+ },
+ "4C-C5": {
+  "nombre": "Paño, lavavajillas y estropajo"
+ },
+ "4C-12": {
+  "nombre": "Batidora amasadora",
+  "mm": 380
+ },
+ "4C-15": {
+  "nombre": "Libro de recetas abierto",
+  "mm": 380
+ },
+ "4C-C3": {
+  "nombre": "Amasadora y recetario"
+ },
+ "4D-01": {
+  "nombre": "Persona cocinando con sartén",
+  "mm": 800
+ },
+ "4D-02": {
+  "nombre": "Persona cortando con cuchillo",
+  "mm": 650
+ },
+ "4D-03": {
+  "nombre": "Persona fregando el suelo",
+  "mm": 1150
+ },
+ "4D-04": {
+  "nombre": "Persona con una olla",
+  "mm": 870
+ },
+ "4E-01": {
+  "nombre": "Hombre fregando con mopa",
+  "mm": 1200
+ },
+ "4E-02": {
+  "nombre": "Hombre barriendo",
+  "mm": 1100
+ },
+ "4E-03": {
+  "nombre": "Mujer limpiando con bayeta",
+  "mm": 950
+ },
+ "4E-04": {
+  "nombre": "Persona con aspiradora escoba",
+  "mm": 1300
+ },
+ "5A-01": {
+  "nombre": "Cama doble",
+  "mm": 2100,
+  "pared": "arriba"
+ },
+ "5A-02": {
+  "nombre": "Cama doble con edredón",
+  "mm": 2100,
+  "pared": "arriba"
+ },
+ "5A-03": {
+  "nombre": "Cama individual",
+  "mm": 2000,
+  "pared": "izquierda"
+ },
+ "5A-04": {
+  "nombre": "Cuna",
+  "mm": 1250
+ },
+ "5B-01": {
+  "nombre": "Armario abierto con ropa (vista frontal)",
+  "mm": 2000
+ },
+ "5B-02": {
+  "nombre": "Mesita de noche (vista frontal)",
+  "mm": 500
+ },
+ "5B-03": {
+  "nombre": "Mesita de noche redonda (vista frontal)",
+  "mm": 450
+ },
+ "5B-04": {
+  "nombre": "Cómoda con cajón abierto (vista frontal)",
+  "mm": 1200
+ },
+ "5B-05": {
+  "nombre": "Banco de pie de cama",
+  "mm": 1400
+ },
+ "5B-06": {
+  "nombre": "Puf redondo",
+  "mm": 450
+ },
+ "5B-C1": {
+  "nombre": "Banco de pie de cama con puf"
+ },
+ "5B-C-01": {
+  "nombre": "Armario con barra y ropa colgada",
+  "mm": 2000,
+  "pared": "arriba"
+ },
+ "5B-C-02": {
+  "nombre": "Mesita de noche cuadrada",
+  "mm": 450
+ },
+ "5B-C-03": {
+  "nombre": "Mesita de noche redonda",
+  "mm": 450
+ },
+ "5B-C-04": {
+  "nombre": "Cómoda con cajón abierto",
+  "mm": 1200,
+  "pared": "arriba"
+ },
+ "5B-C-05": {
+  "nombre": "Banco de pie de cama",
+  "mm": 1400
+ },
+ "5B-C-06": {
+  "nombre": "Puf redondo",
+  "mm": 450
+ },
+ "5C-01": {
+  "nombre": "Chaqueta y bolso",
+  "mm": 700
+ },
+ "5C-02": {
+  "nombre": "Zapatilla",
+  "mm": 280
+ },
+ "5C-03": {
+  "nombre": "Zapatilla",
+  "mm": 280
+ },
+ "5C-04": {
+  "nombre": "Zapatilla de casa",
+  "mm": 270
+ },
+ "5C-05": {
+  "nombre": "Zapatilla de casa",
+  "mm": 270
+ },
+ "5C-C1": {
+  "nombre": "Calzado"
+ },
+ "5C-06": {
+  "nombre": "Joyero redondo",
+  "mm": 220
+ },
+ "5C-07": {
+  "nombre": "Libro",
+  "mm": 240
+ },
+ "5C-08": {
+  "nombre": "Gafas",
+  "mm": 140
+ },
+ "5C-09": {
+  "nombre": "Teléfono móvil",
+  "mm": 150
+ },
+ "5C-C2": {
+  "nombre": "Mesilla: joyero, libro, gafas y móvil"
+ },
+ "5C-10": {
+  "nombre": "Maleta abierta con ropa",
+  "mm": 750
+ },
+ "5C-11": {
+  "nombre": "Cesto de ropa",
+  "mm": 550
+ },
+ "5C-12": {
+  "nombre": "Cepillo de pelo",
+  "mm": 230
+ },
+ "5C-13": {
+  "nombre": "Frasco de perfume",
+  "mm": 70
+ },
+ "5C-15": {
+  "nombre": "Frasco de perfume",
+  "mm": 80
+ },
+ "5C-14": {
+  "nombre": "Platillo con anillos",
+  "mm": 100
+ },
+ "5C-16": {
+  "nombre": "Espejo de mano",
+  "mm": 260
+ },
+ "5C-C3": {
+  "nombre": "Tocador: cepillo, perfumes y espejo"
+ },
+ "5D-01": {
+  "nombre": "Persona dormida de lado",
+  "mm": 1600
+ },
+ "5D-02": {
+  "nombre": "Persona tumbada boca arriba",
+  "mm": 1750
+ },
+ "5D-03": {
+  "nombre": "Persona desperezándose",
+  "mm": 1550
+ },
+ "5D-04": {
+  "nombre": "Persona vistiéndose",
+  "mm": 1050
+ },
+ "5E-01": {
+  "nombre": "Cama doble deshecha",
+  "mm": 2100,
+  "pared": "arriba"
+ },
+ "5E-02": {
+  "nombre": "Cama doble con faldón y cojines",
+  "mm": 2150,
+  "pared": "arriba"
+ },
+ "5E-03": {
+  "nombre": "Cama doble con manta",
+  "mm": 2050,
+  "pared": "arriba"
+ },
+ "5E-04": {
+  "nombre": "Cama doble de madera (perspectiva)",
+  "mm": 2150,
+  "pared": "arriba"
+ },
+ "5E-C-01": {
+  "nombre": "Cama doble deshecha",
+  "mm": 2100,
+  "pared": "arriba"
+ },
+ "5E-C-02": {
+  "nombre": "Cama doble con faldón y cojines",
+  "mm": 2150,
+  "pared": "arriba"
+ },
+ "5E-C-03": {
+  "nombre": "Cama doble con manta",
+  "mm": 2050,
+  "pared": "arriba"
+ },
+ "5E-C-04": {
+  "nombre": "Cama doble con bancada",
+  "mm": 2100,
+  "pared": "arriba"
+ },
+ "5F-01": {
+  "nombre": "Cama individual deshecha",
+  "mm": 2000,
+  "pared": "izquierda"
+ },
+ "5F-02": {
+  "nombre": "Cama individual con faldón",
+  "mm": 2000,
+  "pared": "izquierda"
+ },
+ "5F-03": {
+  "nombre": "Cama king con cabecero capitoné",
+  "mm": 2200,
+  "pared": "arriba"
+ },
+ "5F-04": {
+  "nombre": "Daybed con manta",
+  "mm": 2000,
+  "pared": "arriba"
+ },
+ "5F-C-01": {
+  "nombre": "Cama individual deshecha",
+  "mm": 2000,
+  "pared": "izquierda"
+ },
+ "5F-C-02": {
+  "nombre": "Cama individual con faldón",
+  "mm": 2000,
+  "pared": "izquierda"
+ },
+ "5F-C-03": {
+  "nombre": "Cama king con cabecero capitoné",
+  "mm": 2200,
+  "pared": "arriba"
+ },
+ "5F-C-04": {
+  "nombre": "Daybed con manta",
+  "mm": 2000,
+  "pared": "arriba"
+ },
+ "6A-01": {
+  "nombre": "Inodoro con cisterna",
+  "mm": 650,
+  "pared": "arriba"
+ },
+ "6A-02": {
+  "nombre": "Bidé",
+  "mm": 560,
+  "pared": "arriba"
+ },
+ "6A-03": {
+  "nombre": "Bañera exenta ovalada",
+  "mm": 1700,
+  "pared": "arriba"
+ },
+ "6A-04": {
+  "nombre": "Plato de ducha con desagüe lineal",
+  "mm": 1400,
+  "pared": "arriba"
+ },
+ "6B-01": {
+  "nombre": "Lavabo encastrado en encimera",
+  "mm": 1000,
+  "pared": "arriba"
+ },
+ "6B-02": {
+  "nombre": "Encimera con dos lavabos",
+  "mm": 1200,
+  "pared": "arriba"
+ },
+ "6B-03": {
+  "nombre": "Lavadora con la puerta abierta",
+  "mm": 850,
+  "pared": "arriba"
+ },
+ "6B-04": {
+  "nombre": "Tendedero plegable",
+  "mm": 1200
+ },
+ "6C-01": {
+  "nombre": "Alfombrilla de baño con toalla",
+  "mm": 900
+ },
+ "6C-02": {
+  "nombre": "Toalla doblada",
+  "mm": 450
+ },
+ "6C-09": {
+  "nombre": "Toalla enrollada",
+  "mm": 250
+ },
+ "6C-C1": {
+  "nombre": "Alfombrilla y toallas"
+ },
+ "6C-03": {
+  "nombre": "Dispensador de gel",
+  "mm": 230
+ },
+ "6C-04": {
+  "nombre": "Dispensador de jabón",
+  "mm": 180
+ },
+ "6C-05": {
+  "nombre": "Vaso con cepillos de dientes",
+  "mm": 200
+ },
+ "6C-10": {
+  "nombre": "Jabonera",
+  "mm": 140
+ },
+ "6C-11": {
+  "nombre": "Maquinilla de afeitar",
+  "mm": 150
+ },
+ "6C-C2": {
+  "nombre": "Aseo: gel, jabón y cepillos"
+ },
+ "6C-06": {
+  "nombre": "Secador de pelo",
+  "mm": 280
+ },
+ "6C-08": {
+  "nombre": "Tarro de crema",
+  "mm": 90
+ },
+ "6C-C3": {
+  "nombre": "Secador y crema"
+ },
+ "6C-07": {
+  "nombre": "Cepillo de pelo",
+  "mm": 230
+ },
+ "6C-12": {
+  "nombre": "Rollo de papel higiénico",
+  "mm": 120
+ },
+ "6C-13": {
+  "nombre": "Tabla de planchar con plancha",
+  "mm": 1300
+ },
+ "6C-14": {
+  "nombre": "Robot aspirador",
+  "mm": 350
+ },
+ "6C-20": {
+  "nombre": "Mopa de flecos",
+  "mm": 300
+ },
+ "6C-26": {
+  "nombre": "Esponja",
+  "mm": 130
+ },
+ "6C-C5": {
+  "nombre": "Robot, mopa y esponja"
+ },
+ "6C-15": {
+  "nombre": "Botella de detergente",
+  "mm": 280
+ },
+ "6C-16": {
+  "nombre": "Botella de suavizante",
+  "mm": 260
+ },
+ "6C-21": {
+  "nombre": "Cacito dosificador",
+  "mm": 130
+ },
+ "6C-C4": {
+  "nombre": "Detergente, suavizante y pinzas"
+ },
+ "6C-17": {
+  "nombre": "Pinza de la ropa",
+  "mm": 75
+ },
+ "6C-18": {
+  "nombre": "Pinza de la ropa",
+  "mm": 75
+ },
+ "6C-19": {
+  "nombre": "Pinza de la ropa",
+  "mm": 75
+ },
+ "6C-22": {
+  "nombre": "Pinza de la ropa",
+  "mm": 75
+ },
+ "6C-23": {
+  "nombre": "Pinza de la ropa",
+  "mm": 75
+ },
+ "6C-24": {
+  "nombre": "Pinza de la ropa",
+  "mm": 75
+ },
+ "6C-25": {
+  "nombre": "Pinza de la ropa",
+  "mm": 75
+ },
+ "6D-01": {
+  "nombre": "Persona afeitándose",
+  "mm": 900
+ },
+ "6D-02": {
+  "nombre": "Persona con el cesto de la ropa",
+  "mm": 1200
+ },
+ "6D-03": {
+  "nombre": "Persona doblando una toalla",
+  "mm": 1100
+ },
+ "6D-04": {
+  "nombre": "Persona planchando",
+  "mm": 950
+ },
+ "6E-01": {
+  "nombre": "Inodoro suspendido",
+  "mm": 550,
+  "pared": "arriba"
+ },
+ "6E-02": {
+  "nombre": "Inodoro compacto con cisterna",
+  "mm": 650,
+  "pared": "arriba"
+ },
+ "6E-03": {
+  "nombre": "Inodoro clásico con cisterna",
+  "mm": 750,
+  "pared": "izquierda"
+ },
+ "6E-04": {
+  "nombre": "Inodoro accesible con barras de apoyo",
+  "mm": 700,
+  "pared": "izquierda"
+ },
+ "6F-01": {
+  "nombre": "Ducha semicircular de esquina con mampara",
+  "mm": 900,
+  "pared": "arriba"
+ },
+ "6F-02": {
+  "nombre": "Ducha cuadrada con puerta abatible",
+  "mm": 1200,
+  "pared": "arriba"
+ },
+ "6F-03": {
+  "nombre": "Ducha pentagonal de esquina",
+  "mm": 1000,
+  "pared": "arriba"
+ },
+ "6F-04": {
+  "nombre": "Ducha rectangular con banco",
+  "mm": 1400,
+  "pared": "arriba"
+ },
+ "7A-01": {
+  "nombre": "Persona caminando",
+  "mm": 850
+ },
+ "7A-02": {
+  "nombre": "Mujer caminando con el móvil",
+  "mm": 850
+ },
+ "7A-03": {
+  "nombre": "Persona con bolsas de la compra",
+  "mm": 850
+ },
+ "7A-04": {
+  "nombre": "Repartidor con caja y mochila",
+  "mm": 850
+ },
+ "7B-01": {
+  "nombre": "Mujer conversando",
+  "mm": 770
+ },
+ "7B-02": {
+  "nombre": "Hombre conversando",
+  "mm": 780
+ },
+ "7B-C1": {
+  "nombre": "Dos personas conversando"
+ },
+ "7B-03": {
+  "nombre": "Persona esperando con las manos atrás",
+  "mm": 790
+ },
+ "7B-04": {
+  "nombre": "Persona hablando por teléfono",
+  "mm": 780
+ },
+ "7B-05": {
+  "nombre": "Mujer con bolso",
+  "mm": 780
+ },
+ "7C-01": {
+  "nombre": "Persona en silla de ruedas",
+  "mm": 1100
+ },
+ "7C-02": {
+  "nombre": "Adulto con un niño de la mano",
+  "mm": 750
+ },
+ "7C-03": {
+  "nombre": "Persona con carrito de bebé",
+  "mm": 1600
+ },
+ "7C-04": {
+  "nombre": "Persona mayor con bastón",
+  "mm": 750
+ },
+ "8A-01": {
+  "nombre": "Perro caminando",
+  "mm": 1000
+ },
+ "8A-02": {
+  "nombre": "Perro dormido en su cama",
+  "mm": 900
+ },
+ "8A-03": {
+  "nombre": "Perro pequeño",
+  "mm": 600
+ },
+ "8A-04": {
+  "nombre": "Gato estirado",
+  "mm": 900
+ },
+ "8A-05": {
+  "nombre": "Gato caminando",
+  "mm": 750
+ },
+ "8A-06": {
+  "nombre": "Gato dormido",
+  "mm": 400
+ },
+ "8A-07": {
+  "nombre": "Comedero",
+  "mm": 160
+ },
+ "8A-08": {
+  "nombre": "Bebedero",
+  "mm": 160
+ },
+ "8A-C1": {
+  "nombre": "Comedero y bebedero"
+ },
+ "8B-01": {
+  "nombre": "Monstera en maceta",
+  "mm": 1000,
+  "capa": "mobiliario"
+ },
+ "8B-02": {
+  "nombre": "Agave en maceta",
+  "mm": 700,
+  "capa": "mobiliario"
+ },
+ "8B-03": {
+  "nombre": "Planta de hoja redonda en maceta",
+  "mm": 700,
+  "capa": "mobiliario"
+ },
+ "8B-04": {
+  "nombre": "Aloe en maceta",
+  "mm": 600,
+  "capa": "mobiliario"
+ },
+ "8B-05": {
+  "nombre": "Palmera de interior en maceta",
+  "mm": 1200,
+  "capa": "mobiliario"
+ },
+ "8B-06": {
+  "nombre": "Echeveria",
+  "mm": 160,
+  "capa": "objetos"
+ },
+ "8B-07": {
+  "nombre": "Cactus redondo",
+  "mm": 160,
+  "capa": "objetos"
+ },
+ "8B-08": {
+  "nombre": "Suculenta",
+  "mm": 160,
+  "capa": "objetos"
+ },
+ "8B-09": {
+  "nombre": "Suculenta pequeña",
+  "mm": 120,
+  "capa": "objetos"
+ },
+ "8B-C1": {
+  "nombre": "Grupo de suculentas",
+  "capa": "objetos"
+ },
+ "8C-01": {
+  "nombre": "Árbol de interior en maceta",
+  "mm": 1300,
+  "capa": "mobiliario"
+ },
+ "8C-02": {
+  "nombre": "Jardinera con plantas",
+  "mm": 1200,
+  "capa": "mobiliario"
+ },
+ "8C-03": {
+  "nombre": "Helecho grande en maceta",
+  "mm": 1000,
+  "capa": "mobiliario"
+ },
+ "8C-04": {
+  "nombre": "Potus colgante",
+  "mm": 900,
+  "capa": "mobiliario"
+ },
+ "9A-01": {
+  "nombre": "Tumbona",
+  "mm": 2000
+ },
+ "9A-02": {
+  "nombre": "Sombrilla abierta",
+  "mm": 2500
+ },
+ "9A-03": {
+  "nombre": "Silla de exterior de lamas",
+  "mm": 600
+ },
+ "9A-04": {
+  "nombre": "Mesa redonda de exterior",
+  "mm": 800
+ },
+ "9A-05": {
+  "nombre": "Silla de exterior de lamas",
+  "mm": 600
+ },
+ "9A-C1": {
+  "nombre": "Mesa redonda de exterior con dos sillas"
+ },
+ "9A-06": {
+  "nombre": "Hamaca colgante",
+  "mm": 3000
+ },
+ "9B-01": {
+  "nombre": "Persona tomando el sol en la toalla",
+  "mm": 1900,
+  "capa": "personas"
+ },
+ "9B-02": {
+  "nombre": "Persona en la barbacoa",
+  "mm": 1100,
+  "capa": "personas"
+ },
+ "9B-03": {
+  "nombre": "Sombrero de paja",
+  "mm": 420
+ },
+ "9B-04": {
+  "nombre": "Flotador",
+  "mm": 900
+ },
+ "9B-05": {
+  "nombre": "Protector solar",
+  "mm": 180
+ },
+ "9B-10": {
+  "nombre": "Chancla",
+  "mm": 280
+ },
+ "9B-11": {
+  "nombre": "Chancla",
+  "mm": 280
+ },
+ "9B-C1": {
+  "nombre": "Flotador, sombrero, crema y chanclas"
+ },
+ "9B-06": {
+  "nombre": "Pala de jardín",
+  "mm": 300
+ },
+ "9B-07": {
+  "nombre": "Regadera",
+  "mm": 550
+ },
+ "9B-08": {
+  "nombre": "Guantes de jardín",
+  "mm": 250
+ },
+ "9B-09": {
+  "nombre": "Maceta pequeña",
+  "mm": 150
+ },
+ "9B-12": {
+  "nombre": "Maceta pequeña",
+  "mm": 150
+ },
+ "9B-C2": {
+  "nombre": "Pala y guantes de jardín"
+ },
+ "9B-C3": {
+  "nombre": "Macetas pequeñas"
+ },
+ "9B-A1-02": {
+  "nombre": "Persona nadando",
+  "mm": 2000,
+  "unir": [
+   "01",
+   "03",
+   "04",
+   "05",
+   "06",
+   "07",
+   "09",
+   "10",
+   "11",
+   "12",
+   "13",
+   "14"
+  ]
+ },
+ "9B-A1-C1": {
+  "fuera": true
+ },
+ "9B-A1-08": {
+  "nombre": "Persona estirando en esterilla de yoga",
+  "mm": 1800
+ },
+ "9B-A1-15": {
+  "nombre": "Persona regando",
+  "mm": 1100
+ },
+ "9B-A1-16": {
+  "nombre": "Persona leyendo en la toalla",
+  "mm": 1800
+ },
+ "9B-A2-01": {
+  "nombre": "Cesta de picnic",
+  "mm": 450
+ },
+ "9B-A2-02": {
+  "nombre": "Vaso",
+  "mm": 80
+ },
+ "9B-A2-07": {
+  "nombre": "Vaso",
+  "mm": 80
+ },
+ "9B-A2-06": {
+  "nombre": "Plato de fruta",
+  "mm": 250
+ },
+ "9B-A2-C1": {
+  "nombre": "Cesta de picnic con fruta"
+ },
+ "9B-A2-03": {
+  "fuera": true
+ },
+ "9B-A2-04": {
+  "nombre": "Colchoneta hinchable",
+  "mm": 1800
+ },
+ "9B-A2-09": {
+  "nombre": "Gafas de natación",
+  "mm": 170
+ },
+ "9B-A2-C2": {
+  "fuera": true
+ },
+ "9B-A2-08": {
+  "nombre": "Gafas de sol",
+  "mm": 140
+ },
+ "9B-A2-05": {
+  "nombre": "Hoguera en brasero",
+  "mm": 900
+ },
+ "9B-A2-10": {
+  "nombre": "Bandeja con jarra y vasos",
+  "mm": 500
+ },
+ "9B-A2-11": {
+  "nombre": "Vela de exterior",
+  "mm": 180
+ },
+ "9B-A2-12": {
+  "nombre": "Vela de exterior",
+  "mm": 180
+ },
+ "9B-A2-13": {
+  "nombre": "Vela de exterior",
+  "mm": 180
+ },
+ "9B-A2-19": {
+  "nombre": "Vela pequeña",
+  "mm": 80
+ },
+ "9B-A2-C3": {
+  "nombre": "Velas de exterior"
+ },
+ "9B-A2-14": {
+  "nombre": "Volante de bádminton",
+  "mm": 70
+ },
+ "9B-A2-16": {
+  "nombre": "Volante de bádminton",
+  "mm": 70
+ },
+ "9B-A2-15": {
+  "nombre": "Balón",
+  "mm": 220
+ },
+ "9B-A2-17": {
+  "nombre": "Raqueta de bádminton",
+  "mm": 670
+ },
+ "9B-A2-18": {
+  "nombre": "Esterilla enrollada",
+  "mm": 600
+ },
+ "9B-A2-C4": {
+  "nombre": "Juegos de exterior"
+ },
+ "10A-01": {
+  "nombre": "Consola de entrada con llaves, cartas y planta",
+  "mm": 1200,
+  "pared": "arriba",
+  "capa": "mobiliario"
+ },
+ "10A-02": {
+  "nombre": "Banco zapatero con mochila y calzado",
+  "mm": 1200,
+  "pared": "arriba",
+  "capa": "mobiliario"
+ },
+ "10A-03": {
+  "nombre": "Perchero de pie con abrigos y paraguas",
+  "mm": 750,
+  "capa": "mobiliario"
+ },
+ "10A-04": {
+  "nombre": "Felpudo",
+  "mm": 800,
+  "capa": "mobiliario"
+ },
+ "10A-05": {
+  "nombre": "Zapato",
+  "mm": 280
+ },
+ "10A-06": {
+  "nombre": "Zapato",
+  "mm": 280
+ },
+ "10A-C1": {
+  "nombre": "Felpudo con zapatos"
+ },
+ "11A-01": {
+  "nombre": "Turismo compacto",
+  "mm": 4300
+ },
+ "11A-02": {
+  "nombre": "SUV familiar",
+  "mm": 4600
+ },
+ "11A-03": {
+  "nombre": "Utilitario",
+  "mm": 3700
+ },
+ "11A-04": {
+  "nombre": "Scooter",
+  "mm": 1900
+ },
+ "11B-01": {
+  "nombre": "Bicicleta urbana con cesta",
+  "mm": 1800
+ },
+ "11B-02": {
+  "nombre": "Bicicleta de carretera",
+  "mm": 1750
+ },
+ "11B-03": {
+  "nombre": "Patinete eléctrico",
+  "mm": 1100
+ },
+ "11B-04": {
+  "nombre": "Bicicleta de carga",
+  "mm": 2500
+ }
+}

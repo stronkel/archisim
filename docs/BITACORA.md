@@ -6,6 +6,18 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-04 (220) · v0.133: Biblioteca 2D, láminas de imagen convertidas en símbolos de planta y metidas en el programa
+
+Sin cambios de formato ni de IFC: los tipos nuevos usan familias de objeto que se añaden al proyecto como cualquier familia.
+
+- **Hecho**: pedido de Antonio (pasar su biblioteca de dibujos en planta, 55 láminas JPG en 11 estancias, a ArchiSim; mejorar la receta de Gemini con Illustrator; y después, «que estén dentro del programa, con una categoría de simbología 2D por estancias y poder elegir la visualización»).
+  - `scripts/biblioteca_2d.py`: separa las piezas de cada lámina (componentes tras un cierre; las que quedan dentro de otra se juntan; conjuntos tal como están dibujados; borra los rótulos «(n)»), las traza por el eje del trazo (esqueleto → polilíneas, dos plumillas por el grueso: contorno 0,18 y detalle 0,09), les pone una máscara blanca (silueta exterior) y las escala con `scripts/biblioteca_2d_nombres.json` (nombre, lado mayor en mm, lado de pared, capa, piezas que unir). Escribe DXF por lámina (para AutoCAD o la carpeta «Símbolos de planta»), SVG, `catalogo.json` y `biblioteca_2d.txt` (formato compacto: décimas de mm por diferencias; la pared en `y` = 0).
+  - `archisim_library::symbols2d`: lee `biblioteca2d/biblioteca_2d.txt` (`symbols`, `find`, `rooms`; nombres únicos y apartados de los del catálogo y la flora), `Symbol2d::plan_symbol` (máscara como `Hatch` sólido blanco, líneas con su plumilla), familias `Símbolo 2D`, `Figura 2D` y `Vehículo 2D` (recetas en el módulo; caja en 3D con su `height`), `add_symbol_type` (también desde `add_object_entry`, así que `ObjectPick::Library(nombre)` los carga) y `symbol_library` para las miniaturas.
+  - En la app: categoría `symbols2d::CATEGORY` en `object_gallery::CATEGORIES`, los dibujos que el proyecto no tiene con su estancia como carpeta (`ArchiSimApp::symbol_library`), los tipos del proyecto de esas familias en la misma categoría; «De la Biblioteca 2D…» en el grupo Símbolo de planta (`object_ui::symbol_group`) abre `symbol_pick::pick_from_builtin` (un `SymbolSet` por estancia, abre en la del tipo).
+  - Pruebas: `symbols2d::tests` (lectura entera, cajas a su medida, carga por nombre) y `the_2d_library_is_in_the_gallery_and_the_types` en la app. Comprobado también con `crates/archisim-export/examples/biblioteca_2d.rs` que los DXF los lee `symbols_from_dxf` y que la máscara tapa un pavimento rayado.
+- **Pendiente**: dibujar los objetos de la planta por capas con el `orden` del catálogo (personas encima de las sillas); revisar las medidas puestas a ojo; la lámina 4A (Fregaderos rehechos) trae el fregadero de dos senos con líneas cortadas; en 3D los dibujos son cajas.
+- **Qué debe probar Antonio**: herramienta Objeto → galería → «Simbología 2D» → Dormitorio y Vestidor → «Cama doble»: colócala en un dormitorio con pavimento y mira que el suelo no se ve a través. Coloca una persona de «Personas» y un plato de «Comedor» sobre una mesa. Luego elige una cama de la biblioteca normal, Propiedades → Símbolo de planta → «De la Biblioteca 2D…» → elige una cama: la planta cambia y el 3D sigue siendo el mismo.
+
 ## 2026-12-04 (219) · v0.132: uniones a tope, unir al soltar, ejes detrás de los muros y avisos de muros
 
 Rama `bloque/ejes-y-uniones`, sobre la 0.131. Formato `.archisim` versión 131 (`Wall::through`).

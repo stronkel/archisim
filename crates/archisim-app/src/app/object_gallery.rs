@@ -262,7 +262,7 @@ impl FolderObjects {
 
 /// The gallery's categories: their name and the family categories in
 /// them.
-const CATEGORIES: [(&str, &[&str]); 8] = [
+const CATEGORIES: [(&str, &[&str]); 9] = [
     ("Mobiliario", &["furniture", "kitchen"]),
     ("Sanitarios", &["sanitary"]),
     ("Entorno", &["site"]),
@@ -271,6 +271,8 @@ const CATEGORIES: [(&str, &[&str]); 8] = [
     ("Gente", &["people"]),
     ("Vehículos", &["vehicle"]),
     ("Fachada", &["facade"]),
+    // Its types are told by their family, not by its category.
+    (archisim_library::symbols2d::CATEGORY, &[]),
 ];
 
 /// The gallery category of a family category.
@@ -359,7 +361,14 @@ impl ArchiSimApp {
             {
                 let def = model.family(t.family).map(|f| f.def());
                 let (category, folder) = def.map_or(("Mobiliario", String::new()), |d| {
-                    (category_name(&d.category), d.folder.clone())
+                    // A drawing of the 2D library, in its room.
+                    if archisim_library::symbols2d::is_symbol_family(&d.name) {
+                        let room = archisim_library::symbols2d::find(&t.name)
+                            .map_or(String::new(), |s| s.room.to_string());
+                        (archisim_library::symbols2d::CATEGORY, room)
+                    } else {
+                        (category_name(&d.category), d.folder.clone())
+                    }
                 });
                 let size = model
                     .object_type_box(t.id)
@@ -463,6 +472,47 @@ impl ArchiSimApp {
                     note: format!("{size} · planta generada · {}", e.group),
                     category: "Entorno",
                     folder: e.group.to_string(),
+                    family: String::new(),
+                    thumb,
+                });
+            }
+        }
+        // The 2D library's drawings, not in the project.
+        {
+            let have: std::collections::HashSet<String> = self
+                .ed
+                .model()
+                .object_types()
+                .map(|t| t.name.clone())
+                .collect();
+            let lib = self
+                .symbol_library
+                .get_or_insert_with(|| {
+                    std::sync::Arc::new(archisim_library::symbols2d::symbol_library())
+                })
+                .clone();
+            let thumbs = &mut self.thumbs;
+            for s in archisim_library::symbols2d::symbols() {
+                if have.contains(&s.name) {
+                    continue;
+                }
+                let Some(t) = lib.object_types().find(|t| t.name == s.name) else {
+                    continue;
+                };
+                let size = lib
+                    .object_type_box(t.id)
+                    .map(|(lo, hi)| size_note(lo, hi))
+                    .unwrap_or_default();
+                let thumb = thumbs.get(ctx, format!("sym2d:{}", s.id), || {
+                    crate::type_preview::object_model(&lib, t)
+                });
+                items.push(Item {
+                    pick: ObjectPick::Library(s.name.as_str()),
+                    own_plan: true,
+                    name: s.name.clone(),
+                    note: format!("{size} · Biblioteca 2D · {}", s.id),
+                    category: archisim_library::symbols2d::CATEGORY,
+                    folder: s.room.to_string(),
                     family: String::new(),
                     thumb,
                 });

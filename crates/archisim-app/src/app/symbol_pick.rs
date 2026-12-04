@@ -156,6 +156,46 @@ impl ArchiSimApp {
         self.symbol_picker = Some(SymbolPicker::new(t, fit, sets, purpose));
     }
 
+    /// Opens the choice among the drawings of ArchiSim's 2D library (one
+    /// set per room), opening at the room of the type's family.
+    pub(super) fn pick_from_builtin(&mut self, t: ObjectTypeId) {
+        use archisim_library::symbols2d;
+        let fit = self.symbol_fits(t);
+        let sets: Vec<SymbolSet> = symbols2d::rooms()
+            .into_iter()
+            .map(|(room, list)| SymbolSet {
+                file: room.to_string(),
+                symbols: list
+                    .iter()
+                    .enumerate()
+                    .map(|(i, s)| LibrarySymbol {
+                        block: s.name.clone(),
+                        number: i + 1,
+                        symbol: s.plan_symbol(fit),
+                        size: s.width.max(s.depth),
+                    })
+                    .collect(),
+            })
+            .collect();
+        let model = self.ed.model();
+        let category = model
+            .object_type(t)
+            .and_then(|ty| model.family(ty.family))
+            .map(|f| f.def().category.clone())
+            .unwrap_or_default();
+        let room = match category.as_str() {
+            "sanitary" => "Baño y Lavandería",
+            "kitchen" => "Cocina",
+            "people" => "Personas",
+            "vehicle" => "Vehículos",
+            "site" | "nature" => "Mascotas y Plantas",
+            _ => "",
+        };
+        let mut picker = SymbolPicker::new(t, fit, sets, PickFor::Plan);
+        picker.shown = picker.sets.iter().position(|s| s.file == room).unwrap_or(0);
+        self.symbol_picker = Some(picker);
+    }
+
     /// The window to choose a drawing, while it is open.
     pub(super) fn symbol_pick_window(&mut self, ctx: &egui::Context) {
         let Some(picker) = self.symbol_picker.as_ref() else {

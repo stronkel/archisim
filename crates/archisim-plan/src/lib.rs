@@ -2441,6 +2441,9 @@ fn draw_accessories(
     }
 }
 
+/// Added to the top of people and pets to sort them over everything.
+const PEOPLE_OVER: f64 = 1000.0;
+
 fn draw_objects(
     s: &mut String,
     model: &Model,
@@ -2460,8 +2463,15 @@ fn draw_objects(
     // over them, its white fill hiding them (W3).
     let mut objects: Vec<&archisim_core::Object> = model.objects_on_level(level).collect();
     let mut tops: std::collections::HashMap<archisim_core::ObjectTypeId, f64> = Default::default();
+    // People and pets over everything (a person drawn flat, as those of
+    // the 2D library, is still over the chair and the table).
     let mut top = |o: &archisim_core::Object| {
+        let over = model
+            .object_type(o.object_type)
+            .and_then(|t| model.family(t.family))
+            .is_some_and(|f| f.def().category == "people");
         o.base_offset
+            + if over { PEOPLE_OVER } else { 0.0 }
             + *tops.entry(o.object_type).or_insert_with(|| {
                 model
                     .object_type_box_3d(o.object_type)
@@ -2473,7 +2483,10 @@ fn draw_objects(
     keyed.sort_by(|a, b| a.0.total_cmp(&b.0));
     let tops_of: std::collections::HashMap<archisim_core::ObjectId, f64> = keyed
         .iter()
-        .map(|(t, o)| (o.id, *t - o.base_offset))
+        .map(|(t, o)| {
+            let t = *t - o.base_offset;
+            (o.id, if t >= PEOPLE_OVER { t - PEOPLE_OVER } else { t })
+        })
         .collect();
     let top_of = |o: &archisim_core::Object| tops_of.get(&o.id).copied().unwrap_or(1.0);
     objects = keyed.into_iter().map(|(_, o)| o).collect();
