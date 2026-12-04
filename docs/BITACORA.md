@@ -6,6 +6,21 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-04 (221) · v0.134: la Biblioteca 2D como planta de los muebles, que se estiran sin deformarse
+
+Rama `bloque/biblioteca-2d-3d`. Formato `.archisim` versión 132.
+
+- **Hecho**: pedido de Antonio («muchos pueden aparecer directamente en el elemento 3D como visualización alternativa o principal; yo pondría de principal las versiones que hay ahí; si estiro el objeto, ¿son deformables?»).
+  - Crate nuevo `archisim-symbols` (sin dependencias): los datos (`data/biblioteca_2d.txt`, movidos desde `archisim-library`), `FRONT_TURNS` (sillas, butacas y personas giradas para mirar como las familias), `Drawing::shape` con cuartos de vuelta, `stretch_band` (la franja de cada eje entre el 20 y el 45 % y entre el 55 y el 80 % por donde menos segmentos cruzan) y `stretch` (lo de antes de la franja va con su lado, lo de después con el otro, la franja se alarga; si quedaría a menos de una quinta parte, se escala entero).
+  - `archisim_core::library_symbol(código, fit)`, `PlanSymbol::library` (`5A-01@1`) y `PlanSymbol::stretch` (`SymbolStretch::place`); `archisim-plan::draw_symbol` los estira con `stretched_shape`, y los símbolos llevan la sombra de presentación como los dibujos de las familias. El fichero guarda solo el código y rehace las piezas al abrir (`SymbolOf::library`/`stretch`; versión 132): el proyecto nuevo sigue pesando 1,4 MB (con las piezas serían unos 5 MB más).
+  - `archisim_library::symbols2d`: `AS_OBJECTS` (unos cien dibujos → tipos del catálogo), `main_drawing`, `dress_catalogue_type` (llamada desde `add_object_entry`: la plantilla ya sale con ellos), `symbol_for_type` (gira un cuarto si el lado largo va de través y no va contra la pared; a su tamaño si no se parece al del objeto), `drawings_for` (los de la familia del tipo) y `add_symbol_type`, que con `add_as_object` hace de un dibujo con equivalente un mueble de ArchiSim (con la medida del dibujo si la caja de la familia sale igual; la mesa con `chairs` 0).
+  - App: la pestaña «Para este objeto» (`symbol_pick::FOR_THIS`) en «De la Biblioteca 2D…», la nota de estirado en el grupo Símbolo de planta, y la galería pone en «Simbología 2D» los tipos que se llaman como un dibujo.
+  - El fregadero de dos senos (4A-FR-03) redibujado limpio con `scripts/biblioteca_2d_fregadero.py`.
+  - El orden de dibujo ya era el pedido: por la altura de cada objeto y las personas encima de todo (v0.133), así que platos sobre mesas y personas sobre sillas salen bien.
+  - Pruebas: `archisim-symbols` (lectura, giro, el sofá que guarda los brazos), `the_catalogue_is_drawn_with_the_library` y la de los tipos en la biblioteca, `library_drawings_are_saved_by_their_code` en el fichero. Ejemplo `biblioteca_2d -- --estirados` (sofá, cama, aparador, mueble TV, bañera y lavabo a su medida y estirados).
+- **Pendiente**: el lavabo estirado ensancha también la pila (la pila cae en la franja); repetir piezas (sillas a lo largo de una mesa, plazas de un sofá) en lugar de alargarlas; los comedores con sillas siguen con el dibujo de la familia; los dibujos de alzado de la biblioteca (las láminas «vista frontal») no se usan aún en los alzados.
+- **Qué debe probar Antonio**: proyecto nuevo → coloca «Cama doble 150×200», «Sofá de 3 plazas», un inodoro y una persona: salen con los dibujos del estudio en planta y su 3D de siempre. Selecciona el sofá y cambia su largo a 3,20: los brazos no se ensanchan. Propiedades → Símbolo de planta → «De la Biblioteca 2D…»: se abre en «Para este objeto» con todos los sofás. Abre un proyecto guardado con la 0.133: se abre igual.
+
 ## 2026-12-04 (220) · v0.133: Biblioteca 2D, láminas de imagen convertidas en símbolos de planta y metidas en el programa
 
 Sin cambios de formato ni de IFC: los tipos nuevos usan familias de objeto que se añaden al proyecto como cualquier familia.

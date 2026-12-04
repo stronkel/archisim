@@ -8,6 +8,15 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+## 0.134.0
+
+- **Los muebles se dibujan en planta con la Biblioteca 2D**: camas, sofás, butacas, sillas, mesitas, cómodas, armarios, aparadores, inodoros, bidés, bañeras, duchas, lavabos, lavadora, isla de cocina, escritorios y sillas de oficina, personas, coches, bicicletas, plantas de interior, tumbonas y sombrillas llevan ya el dibujo del estudio como planta, sin perder su 3D. Los comedores con sus sillas siguen con el de ArchiSim.
+- **Se estiran sin deformarse**: al cambiar el ancho de un sofá o de una cama, el dibujo se alarga por el medio y los extremos guardan su tamaño (los brazos del sofá, las almohadas de la cama).
+- **Elegir otro dibujo es más rápido**: «De la Biblioteca 2D…» abre primero «Para este objeto», con los dibujos de los objetos de su clase (todas las camas para una cama). «Quitar» vuelve al dibujo de ArchiSim.
+- **Lo de la Simbología 2D es un mueble de verdad**: una cama, un sofá o un inodoro de la «Simbología 2D» se colocan como la cama, el sofá o el inodoro de ArchiSim, con su 3D; la mesa de comedor, sin sillas.
+- **El fregadero de dos senos, redibujado** sin las líneas cortadas; y en las plantas de presentación los dibujos de la biblioteca llevan sombra.
+- Los proyectos guardan estos dibujos por su código, así que no pesan más (formato 132).
+
 ## 0.133.0
 
 - **Biblioteca 2D dentro del programa**: 464 dibujos en planta del estudio (mobiliario, sanitarios, cocina, vajilla, personas, mascotas, plantas, vehículos), a tamaño real, con una máscara blanca que tapa el pavimento y sus líneas en dos plumillas, contorno y detalle. Están en la galería de objetos, en la categoría nueva «Simbología 2D», con una carpeta por estancia, y se colocan como cualquier objeto.

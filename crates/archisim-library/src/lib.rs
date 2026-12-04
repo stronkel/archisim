@@ -2748,7 +2748,10 @@ pub fn add_object_entry(m: &mut Model, name: &str) -> Result<ObjectTypeId, Model
         return flora::add_flora_entry(m, name)?
             .ok_or_else(|| ModelError::NotAnObject(name.to_string()));
     };
-    m.add_object_type(name, f, values)
+    let t = m.add_object_type(name, f, values)?;
+    // Drawn in plan with its drawing of the 2D library, if it has one.
+    symbols2d::dress_catalogue_type(m, t, name)?;
+    Ok(t)
 }
 
 /// The family and values of an object type of the library (by its name in

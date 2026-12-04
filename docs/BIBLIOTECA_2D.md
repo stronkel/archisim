@@ -2,13 +2,15 @@
 
 ## 0. Dentro de ArchiSim
 
-Los 464 dibujos van dentro del programa (`crates/archisim-library/biblioteca2d/biblioteca_2d.txt`, módulo `archisim_library::symbols2d`), sin copiar nada:
+Los 464 dibujos van dentro del programa (`crates/archisim-symbols/data/biblioteca_2d.txt`, leídos por el crate `archisim-symbols`, sin dependencias), sin copiar nada:
 
-- **Galería de objetos → «Simbología 2D»**, con una carpeta por estancia (Oficina y Estudio, Salón y Ocio, Comedor, Cocina, Dormitorio y Vestidor, Baño y Lavandería, Personas, Mascotas y Plantas, Exterior y Terraza, Recibidor y Entrada, Vehículos). Cada dibujo se coloca como un objeto: en planta su dibujo, a su tamaño real y con su máscara; en 3D, su caja (las personas y mascotas, una lámina en el suelo). Sus familias son «Símbolo 2D» (mobiliario, `IfcFurniture`), «Figura 2D» (personas y mascotas, `IfcBuildingElementProxy`) y «Vehículo 2D» (`IfcVehicle`), y se añaden al proyecto al cargar el primero. Si se estira el objeto, su dibujo se estira con él.
-- **Cualquier tipo de objeto puede tomar uno de estos dibujos como su planta**: Propiedades → «Símbolo de planta» → «De la Biblioteca 2D…». Se abre el mismo selector de dibujos que el de los DXF, con una pestaña por estancia (abre en la del tipo: un sanitario, en Baño), y se puede elegir uno o varios (que se alternan entre los objetos del tipo). Así una cama de la biblioteca 3D se dibuja en planta con la cama de AD5 y sigue teniendo su modelo 3D.
-- Lo lee también el catálogo de la Maqueta.
-
-Los dibujos que van contra la pared tienen la pared en `y` = 0, como las familias de objetos, así que se colocan como los muebles de siempre.
+- **Son la planta de los muebles de ArchiSim** (v0.134). Cada tipo del catálogo que tiene un dibujo equivalente (camas, sofás, butacas, sillas, mesitas, cómodas, armarios, aparadores, sanitarios, lavadora, isla de cocina, sillas de oficina, escritorios, personas, coches, bicicletas, plantas de interior, tumbonas, sombrillas…) se dibuja en planta con el de AD5 en vez del de la familia, y su 3D sigue siendo el suyo. La tabla está en `archisim_library::symbols2d` (`AS_OBJECTS`: dibujo → tipos del catálogo; el primero que nombra un tipo es su dibujo). Los tipos que llevan sillas dibujadas por la familia (comedores, mesas redondas con sillas) siguen con el suyo.
+- **Se estiran sin deformarse**: cada dibujo sabe por dónde se alarga, una franja a lo ancho y otra a lo largo por donde menos líneas cruzan (entre los brazos y el asiento de un sofá, entre las almohadas y el edredón de una cama). Al estirar el objeto en la Maqueta o cambiar su ancho, los extremos guardan su tamaño y lo del medio se alarga o se acorta; si se encoge a menos de una quinta parte, se escala entero. Los dibujos cuyo tamaño no se parece al del objeto (una persona caminando sobre la caja de una persona de pie) se dibujan a su tamaño, centrados.
+- **Se giran solos**: las sillas y butacas con el respaldo abajo, las personas mirando hacia delante, como las familias; y si el lado largo del dibujo va de través respecto al del objeto (un coche), se gira un cuarto.
+- **Se puede elegir otro**: Propiedades → «Símbolo de planta» → «De la Biblioteca 2D…» abre primero la pestaña «Para este objeto», con los dibujos de los objetos de su familia (todas las camas para una cama, todos los inodoros para un inodoro), y después una por estancia. «Quitar» vuelve al dibujo de la familia.
+- **Galería de objetos → «Simbología 2D»**, con una carpeta por estancia. Un dibujo que es un mueble de ArchiSim se coloca como ese mueble (una «Cama doble» de la Simbología es una cama en 3D, con la medida del dibujo si la familia la admite; la mesa de comedor, sin sillas). Los demás (vajilla, utensilios, objetos sueltos, conjuntos) se colocan con las familias «Símbolo 2D» (mobiliario, `IfcFurniture`), «Figura 2D» (personas y mascotas, `IfcBuildingElementProxy`) y «Vehículo 2D» (`IfcVehicle`): en 3D, su caja.
+- **En el fichero `.archisim` van por su código** (`"library": "5A-01@1"`: dibujo y cuartos de vuelta), no por sus líneas: se rehacen al abrirlo (formato versión 132). Un proyecto nuevo pesa lo mismo que antes.
+- En las plantas de presentación llevan la sombra de los muebles, como los dibujos de las familias.
 
 Antonio tiene una biblioteca de dibujos en planta (mobiliario, personas, objetos de la vida diaria, plantas, mascotas, vehículos) hechos como láminas de imagen: varias piezas por lámina, línea negra sobre blanco, ordenadas en carpetas por estancia. `scripts/biblioteca_2d.py` las convierte, sin pasar por Illustrator, en:
 
@@ -36,7 +38,9 @@ python3 scripts/biblioteca_2d.py hojas "<carpeta de láminas>" trabajo/
 # 2. Nombrar y medir: un JSON como scripts/biblioteca_2d_nombres.json
 # 3. Construir la biblioteca
 python3 scripts/biblioteca_2d.py construir "<carpeta de láminas>" nombres.json salida/
-#    → además, salida/biblioteca_2d.txt: cópialo a crates/archisim-library/biblioteca2d/
+#    → además, salida/biblioteca_2d.txt: cópialo a crates/archisim-symbols/data/
+# 4. Rehacer el fregadero de dos senos (la lámina tenía líneas grises que se perdían)
+python3 scripts/biblioteca_2d_fregadero.py crates/archisim-symbols/data/biblioteca_2d.txt
 ```
 
 La carpeta de láminas tiene una subcarpeta por estancia («3. Comedor», «7. Personas»…) con las láminas dentro («3C. Vajilla, comida compartida y sobremesa.jpg»). El código de cada lámina sale de su nombre: «3C», y las versiones entre paréntesis con sus iniciales: «3C (Ampliación 1)» → `3C-A1`, «2B (Corregida)» → `2B-C`. Cada pieza es `<lámina>-<nn>` en orden de lectura y cada conjunto `<lámina>-C<n>`.

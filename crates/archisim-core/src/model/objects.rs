@@ -163,6 +163,90 @@ pub struct PlanSymbol {
     /// own size (its items in metres round the origin).
     pub fit: bool,
     pub items: Vec<SymbolItem>,
+    /// A drawing of ArchiSim's 2D library (`archisim-symbols`), by its
+    /// code and the quarter turns it is given (`5A-01@1`): saved by that
+    /// alone and made again from the library when opened.
+    pub library: Option<String>,
+    /// How it stretches with its object, when stretched (`fit`): its items
+    /// are then in metres at their own size, and the bands between ends
+    /// grow or shrink while the ends keep their size (a longer sofa keeps
+    /// its arms). Without it, a stretched symbol is scaled as a whole.
+    pub stretch: Option<SymbolStretch>,
+}
+
+/// Where a plan symbol stretches: its own size and, along each axis, the
+/// band that takes the difference (centred coordinates, metres).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SymbolStretch {
+    pub size: [f64; 2],
+    pub x: [f64; 2],
+    pub y: [f64; 2],
+}
+
+impl SymbolStretch {
+    /// Where a point of the symbol goes when drawn `size` large.
+    pub fn place(&self, p: Point2, size: [f64; 2]) -> Point2 {
+        Point2::new(
+            archisim_symbols::stretch(p.x, self.size[0], size[0], self.x),
+            archisim_symbols::stretch(p.y, self.size[1], size[1], self.y),
+        )
+    }
+}
+
+/// The plan symbol of a drawing of ArchiSim's 2D library, by its code and
+/// quarter turns (`5A-01`, `5A-01@1`): white outlines under its lines,
+/// with its two pens; stretched with its object (`fit`) or at its own
+/// size.
+pub fn library_symbol(key: &str, fit: bool) -> Option<PlanSymbol> {
+    const OUTLINE_PEN: f64 = 0.18;
+    const DETAIL_PEN: f64 = 0.09;
+    const INK: [u8; 3] = [26, 26, 26];
+    const MASK: [u8; 3] = [255, 255, 255];
+    let (id, q) = match key.split_once('@') {
+        Some((id, q)) => (id, q.parse::<u8>().ok()?),
+        None => (key, 0),
+    };
+    let d = archisim_symbols::by_id(id)?;
+    let shape = d.shape(q);
+    let pts =
+        |v: &[[f64; 2]]| -> Vec<Point2> { v.iter().map(|p| Point2::new(p[0], p[1])).collect() };
+    let mut items = Vec::new();
+    for m in &shape.masks {
+        items.push(SymbolItem {
+            shape: crate::Shape::Hatch(crate::Hatch {
+                loops: vec![crate::Polyline::straight(pts(m), true)],
+                pattern: crate::HatchPattern::Solid,
+                scale: 1.0,
+                angle: 0.0,
+                background: None,
+                opacity: 1.0,
+            }),
+            color: Some(MASK),
+            weight: None,
+        });
+    }
+    for l in &shape.lines {
+        items.push(SymbolItem {
+            shape: crate::Shape::Polyline(crate::Polyline::straight(pts(&l.points), l.closed)),
+            color: Some(INK),
+            weight: Some(if l.outline { OUTLINE_PEN } else { DETAIL_PEN }),
+        });
+    }
+    Some(PlanSymbol {
+        source: format!("Biblioteca 2D · {} · {}", d.id, d.name),
+        fit,
+        items,
+        library: Some(if q == 0 {
+            id.to_string()
+        } else {
+            format!("{id}@{q}")
+        }),
+        stretch: Some(SymbolStretch {
+            size: [shape.width, shape.depth],
+            x: shape.stretch_x,
+            y: shape.stretch_y,
+        }),
+    })
 }
 
 /// One drawn piece of a symbol, with its own colour and line weight if

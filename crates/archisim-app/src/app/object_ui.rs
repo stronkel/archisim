@@ -415,15 +415,17 @@ impl ArchiSimApp {
                     if fit != s.fit {
                         fit_to = Some(fit);
                     }
+                    if s.stretch.is_some() && s.fit {
+                        props::note(
+                            ui,
+                            "Al estirar el objeto el dibujo se alarga por el medio: los extremos (los brazos de un sofá, las almohadas de una cama) guardan su tamaño.",
+                        );
+                    }
                 }
             }
             ui.horizontal(|ui| {
                 if ui
-                    .button(if symbol.is_some() {
-                        "Cambiar…"
-                    } else {
-                        "Importar DXF…"
-                    })
+                    .button("Importar DXF…")
                     .on_hover_text(if users > 1 {
                         format!("Lo dibujarán los {users} objetos de este tipo")
                     } else {
@@ -530,7 +532,15 @@ impl ArchiSimApp {
                 .model()
                 .object_type_box(t)
                 .map_or(1.0, |(lo, hi)| (hi[0] - lo[0]).max(hi[1] - lo[1]).max(0.01));
-            let k = if fit { 1.0 / size } else { size };
+            // A symbol that stretches by bands is at its own size either
+            // way.
+            let k = if s.stretch.is_some() {
+                1.0
+            } else if fit {
+                1.0 / size
+            } else {
+                size
+            };
             let origin = Point2::new(0.0, 0.0);
             let tr = archisim_draft::Transform::scale(origin, k);
             let scaled = |x: &archisim_core::PlanSymbol| archisim_core::PlanSymbol {

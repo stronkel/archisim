@@ -363,6 +363,8 @@ impl ElevationOf {
                     source: String::new(),
                     fit: true,
                     items: items.clone(),
+                    library: None,
+                    stretch: None,
                 })
                 .items,
                 png: None,
@@ -394,6 +396,8 @@ impl ElevationOf {
                     source: String::new(),
                     fit: true,
                     items: self.items,
+                    library: None,
+                    stretch: None,
                 }
                 .into_core(element)?
                 .items,
@@ -423,7 +427,17 @@ pub(crate) struct SymbolOf {
     pub source: String,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub fit: bool,
+    /// Its pieces; none when it is a drawing of the 2D library.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<SymbolItemOf>,
+    /// A drawing of the 2D library by its code and quarter turns
+    /// (version 132), made again from the library when opened.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub library: Option<String>,
+    /// Its own size and the bands that stretch, along `x` and `y`
+    /// (version 132): `[width, depth, x from, x to, y from, y to]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stretch: Option<[f64; 6]>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -438,22 +452,48 @@ pub(crate) struct SymbolItemOf {
 
 impl SymbolOf {
     pub(crate) fn out(s: &core::PlanSymbol) -> Self {
+        // A drawing of the 2D library is saved by its code, when the
+        // library still makes it.
+        let by_code = s
+            .library
+            .as_deref()
+            .is_some_and(|k| core::library_symbol(k, s.fit).is_some());
         SymbolOf {
             source: s.source.clone(),
             fit: s.fit,
-            items: s
-                .items
-                .iter()
-                .map(|i| SymbolItemOf {
-                    shape: crate::drafting::Shape::out(&i.shape),
-                    color: i.color.map(crate::drafting::hex),
-                    weight: i.weight,
-                })
-                .collect(),
+            items: if by_code {
+                Vec::new()
+            } else {
+                s.items
+                    .iter()
+                    .map(|i| SymbolItemOf {
+                        shape: crate::drafting::Shape::out(&i.shape),
+                        color: i.color.map(crate::drafting::hex),
+                        weight: i.weight,
+                    })
+                    .collect()
+            },
+            library: s.library.clone(),
+            stretch: if by_code {
+                None
+            } else {
+                s.stretch
+                    .map(|t| [t.size[0], t.size[1], t.x[0], t.x[1], t.y[0], t.y[1]])
+            },
         }
     }
 
     pub(crate) fn into_core(self, element: &str) -> Result<core::PlanSymbol, FileError> {
+        if self.items.is_empty() {
+            if let Some(mut s) = self
+                .library
+                .as_deref()
+                .and_then(|k| core::library_symbol(k, self.fit))
+            {
+                s.source = self.source;
+                return Ok(s);
+            }
+        }
         let items = self
             .items
             .into_iter()
@@ -472,6 +512,12 @@ impl SymbolOf {
             source: self.source,
             fit: self.fit,
             items,
+            library: self.library,
+            stretch: self.stretch.map(|t| core::SymbolStretch {
+                size: [t[0], t[1]],
+                x: [t[2], t[3]],
+                y: [t[4], t[5]],
+            }),
         })
     }
 }
