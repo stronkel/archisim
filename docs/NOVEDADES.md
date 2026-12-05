@@ -8,6 +8,12 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+## 0.136.0
+
+- **Biblioteca 2D ampliada a 888 dibujos**: árboles, naturaleza, espacio urbano, hostelería, comercio, deporte, cultura y música, infantil y taller. Árboles, mobiliario urbano, barras y mesas de bar, tienda, gimnasio, pianos, tobogán y columpio salen ya en planta con su dibujo.
+- **Galería de objetos nueva**: más limpia (buscador, categorías como pastillas, cuadrícula de tarjetas con su nombre), busca sin tildes y palabra a palabra, e Intro elige el primero.
+- **Elegir objetos es mucho más rápido**: la galería ya no se rehace a cada momento y las imágenes llegan poco a poco solo para lo que se ve.
+
 ## 0.135.0
 
 - **Muros de contención en lugar de talud**: cada plataforma del terreno puede tener su borde sostenido por un muro. El terreno baja en vertical en su contorno, sin talud, y «Poner los muros de contención» dibuja los muros por fuera, cada uno de la plataforma al terreno.

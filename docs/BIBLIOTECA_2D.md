@@ -71,9 +71,11 @@ Dice cuántos símbolos lee de cada DXF, cuántos llevan máscara y su lado mayo
 
 ## 3. La biblioteca de AD5 (4/12/2026)
 
-55 láminas en 11 estancias, 464 símbolos (piezas y conjuntos) en 54 DXF: ArchiSim toma un DXF de un solo bloque como un dibujo suelto, así que la lámina de una sola pieza (1B, la mesa de reuniones con cuatro personas) va en el DXF de la siguiente de su estancia («Oficina y Estudio - 1B y 1C.dxf»). Los nombres y medidas están en `scripts/biblioteca_2d_nombres.json`; son medidas razonables puestas a ojo sobre cada dibujo, para revisar. Las láminas de origen no se suben al repositorio; la biblioteca sí, dentro del programa (decisión de Antonio del 4/12/2026: los dibujos son suyos y quedan públicos con el código).
+55 láminas en 11 estancias, 464 símbolos (piezas y conjuntos) en 54 DXF (ampliada el 5/12/2026 con 38 láminas más en 9 estancias, de Árboles a Garaje y taller: 93 láminas, 888 símbolos en 92 DXF): ArchiSim toma un DXF de un solo bloque como un dibujo suelto, así que la lámina de una sola pieza (1B, la mesa de reuniones con cuatro personas) va en el DXF de la siguiente de su estancia («Oficina y Estudio - 1B y 1C.dxf»). Los nombres y medidas están en `scripts/biblioteca_2d_nombres.json`; son medidas razonables puestas a ojo sobre cada dibujo, para revisar. Las láminas de origen no se suben al repositorio; la biblioteca sí, dentro del programa (decisión de Antonio del 4/12/2026: los dibujos son suyos y quedan públicos con el código).
 
 Lo que conviene saber:
+
+- **Láminas 12 a 20** (5/12/2026): árboles, naturaleza, urbano, hostelería, comercio, deporte, cultura y música, infantil y taller. Sus dibujos pasan a ser la planta de los tipos del catálogo que tienen equivalente (árboles, mobiliario urbano, barra y mesas de bar, tienda, gimnasio, pianos, tobogán y columpio; `AS_OBJECTS`). Las láminas 15B y 20B tienen versión «(Corregida)»: se generan las dos. Los nombres están escritos también en `scripts/biblioteca_2d_nombres.py`, de donde sale el JSON. La lámina sin código «Extra de compensación, actores femeninos» entra como 15X.
 
 - Algunas láminas son **vistas frontales**, no plantas (2B, 5B: mueble de TV, armario, mesitas, cómoda). Sus versiones «(Corregida)» sí son plantas. Se han generado las dos, con «(vista frontal)» en el nombre.
 - **4A (Fregaderos rehechos)**: el fregadero de dos senos tiene líneas cortadas en la lámina misma; el símbolo las conserva cortadas.

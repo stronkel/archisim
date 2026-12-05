@@ -1,6 +1,6 @@
 //! The 2D library (Biblioteca 2D): plan drawings by AD5 — furniture,
 //! sanitary ware, kitchens, tableware, people, pets, plants and vehicles,
-//! 464 drawings in eleven rooms — brought from sheets of drawings by
+//! 888 drawings in twenty rooms — brought from sheets of drawings by
 //! `scripts/biblioteca_2d.py` (`docs/BIBLIOTECA_2D.md`).
 //!
 //! Each drawing is real-sized, in metres, centred on its box, with white
@@ -352,14 +352,17 @@ mod tests {
     #[test]
     fn the_library_reads_whole_and_faces() {
         let all = drawings();
-        assert_eq!(all.len(), 464);
+        assert_eq!(all.len(), 888);
         for d in all {
             assert!(!d.masks.is_empty() && !d.lines.is_empty(), "{}", d.id);
             let xs = d.lines.iter().flat_map(|l| l.points.iter().map(|p| p[0]));
             let (lo, hi) = xs.fold((f64::MAX, f64::MIN), |(a, b), x| (a.min(x), b.max(x)));
-            assert!((lo + hi).abs() < 0.05, "{} centred", d.id);
+            // Within 5 cm, or 1,5 % of the big ones (trees: the mask is a
+            // little wider than the lines).
+            let tol = (d.width * 0.015).max(0.05);
+            assert!((lo + hi).abs() < tol, "{} centred", d.id);
             assert!(
-                ((hi - lo) - d.width).abs() < 0.05,
+                ((hi - lo) - d.width).abs() < tol,
                 "{} as wide as it says",
                 d.id
             );

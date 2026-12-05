@@ -687,6 +687,11 @@ pub struct ArchiSimApp {
     /// The object types of the library folder (the studio's and the
     /// extended library), for the gallery: read again now and then.
     pub folder_objects: Option<object_gallery::FolderObjects>,
+    /// The gallery's list, kept while what it is made from stays.
+    object_items_kept: Option<(
+        object_gallery::ItemsKey,
+        std::rc::Rc<Vec<object_gallery::Item>>,
+    )>,
     pub priorities_all: bool,
     pub priority_drag: Option<(archisim_core::MaterialId, u16)>,
     /// A level waiting for confirmation before being deleted with its
@@ -1137,6 +1142,7 @@ impl ArchiSimApp {
             flora_library: None,
             symbol_library: None,
             folder_objects: None,
+            object_items_kept: None,
             priorities_all: false,
             priority_drag: None,
             level_to_delete: None,

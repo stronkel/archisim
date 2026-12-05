@@ -863,9 +863,9 @@ impl ArchiSimApp {
             }
             _ => {
                 // Objects of the library and the project, by room.
-                let items = self.object_items_pub(ctx);
-                items
-                    .into_iter()
+                let items = self.object_items_pub();
+                let chosen: Vec<&super::object_gallery::Item> = items
+                    .iter()
                     .filter(|i| match group {
                         CatalogGroup::Furnish => {
                             matches!(i.category, "Mobiliario" | "Sanitarios")
@@ -888,12 +888,19 @@ impl ArchiSimApp {
                         },
                         CatalogGroup::Build => false,
                     })
+                    .collect();
+                chosen
+                    .into_iter()
                     .map(|i| Card {
                         act: CatalogAct::Object(i.pick),
                         sub: object_kind(&i.family, &i.folder),
-                        name: i.name,
+                        name: i.name.clone(),
                         glyph: Glyph::Object,
-                        thumb: i.thumb,
+                        thumb: if i.own_plan {
+                            self.item_thumb(ctx, i)
+                        } else {
+                            None
+                        },
                         swatches: Vec::new(),
                     })
                     .collect()

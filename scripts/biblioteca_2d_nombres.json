@@ -1944,5 +1944,1747 @@
  "11B-04": {
   "nombre": "Bicicleta de carga",
   "mm": 2500
+ },
+ "12A-01": {
+  "nombre": "Roble de copa frondosa",
+  "mm": 8000
+ },
+ "12A-02": {
+  "nombre": "Árbol de hoja menuda",
+  "mm": 7000
+ },
+ "12A-03": {
+  "nombre": "Sauce llorón",
+  "mm": 7500
+ },
+ "12A-04": {
+  "nombre": "Castaño de Indias",
+  "mm": 8000
+ },
+ "12B-01": {
+  "nombre": "Palmera datilera",
+  "mm": 7000
+ },
+ "12B-02": {
+  "nombre": "Abeto",
+  "mm": 6000
+ },
+ "12B-03": {
+  "nombre": "Palmera canaria",
+  "mm": 9000
+ },
+ "12B-04": {
+  "nombre": "Palmeras de abanico en grupo",
+  "mm": 6000
+ },
+ "12C-01": {
+  "nombre": "Árbol esquemático de copa lisa",
+  "mm": 6000
+ },
+ "12C-02": {
+  "nombre": "Árbol esquemático de ramas",
+  "mm": 6000
+ },
+ "12C-03": {
+  "nombre": "Árbol esquemático de copa en ondas",
+  "mm": 6000
+ },
+ "12C-04": {
+  "nombre": "Bosquete esquemático de tres árboles",
+  "mm": 7000
+ },
+ "12D-01": {
+  "nombre": "Naranjo con frutos",
+  "mm": 4500
+ },
+ "12D-02": {
+  "nombre": "Arce japonés",
+  "mm": 5000
+ },
+ "12D-03": {
+  "nombre": "Cerezo en flor",
+  "mm": 6000
+ },
+ "12D-04": {
+  "nombre": "Bambú en mata",
+  "mm": 4000,
+  "unir": [
+   "05",
+   "06",
+   "07",
+   "08"
+  ]
+ },
+ "12D-C1": {
+  "fuera": true
+ },
+ "12E-01": {
+  "nombre": "Árbol urbano de ramas",
+  "mm": 7000
+ },
+ "12E-02": {
+  "nombre": "Árbol geométrico de radios",
+  "mm": 7000
+ },
+ "12E-03": {
+  "nombre": "Árbol de parque en anillos",
+  "mm": 7000
+ },
+ "12E-04": {
+  "nombre": "Bosquete de tres árboles de parque",
+  "mm": 7000
+ },
+ "13A-01": {
+  "nombre": "Grupo de rocas",
+  "mm": 3000,
+  "unir": [
+   "03",
+   "09",
+   "10",
+   "11"
+  ]
+ },
+ "13A-02": {
+  "nombre": "Sendero de losas con grava",
+  "mm": 3200,
+  "unir": [
+   "04",
+   "05",
+   "06",
+   "07",
+   "08",
+   "12",
+   "13",
+   "14",
+   "15"
+  ]
+ },
+ "13A-16": {
+  "nombre": "Jardín zen de grava rastrillada",
+  "mm": 3000
+ },
+ "13A-17": {
+  "nombre": "Rocalla con gramíneas",
+  "mm": 4000
+ },
+ "13A-C1": {
+  "fuera": true
+ },
+ "13A-C2": {
+  "fuera": true
+ },
+ "13B-01": {
+  "nombre": "Estanque con nenúfares",
+  "mm": 4000
+ },
+ "13B-02": {
+  "nombre": "Fuente circular con surtidor",
+  "mm": 3000
+ },
+ "13B-03": {
+  "nombre": "Lámina de agua rectangular",
+  "mm": 3500
+ },
+ "13B-04": {
+  "nombre": "Arroyo con cantos rodados",
+  "mm": 4500,
+  "unir": [
+   "05",
+   "06",
+   "07",
+   "08",
+   "09",
+   "10",
+   "11",
+   "12",
+   "13",
+   "14",
+   "15",
+   "16",
+   "17",
+   "18",
+   "19",
+   "20",
+   "21",
+   "22",
+   "23",
+   "24",
+   "25",
+   "26",
+   "27",
+   "28",
+   "29",
+   "30",
+   "31",
+   "32",
+   "33",
+   "34",
+   "35",
+   "36",
+   "37",
+   "38",
+   "39",
+   "40"
+  ]
+ },
+ "13B-C1": {
+  "fuera": true
+ },
+ "13C-01": {
+  "nombre": "Bancal de huerto",
+  "mm": 2400
+ },
+ "13C-02": {
+  "nombre": "Seto recto",
+  "mm": 3000
+ },
+ "13C-03": {
+  "nombre": "Seto en L",
+  "mm": 3000
+ },
+ "13C-04": {
+  "nombre": "Parterre redondo de flores",
+  "mm": 2000
+ },
+ "14A-01": {
+  "nombre": "Banco de listones con respaldo",
+  "mm": 1800
+ },
+ "14A-02": {
+  "nombre": "Banco curvo",
+  "mm": 2200
+ },
+ "14A-03": {
+  "nombre": "Banco circular de alcorque",
+  "mm": 2000
+ },
+ "14A-04": {
+  "nombre": "Mesa de pícnic con bancos",
+  "mm": 1800
+ },
+ "14B-01": {
+  "nombre": "Aparcabicis de cuatro arcos",
+  "mm": 1500
+ },
+ "14B-02": {
+  "nombre": "Farola de brazo",
+  "mm": 1200
+ },
+ "14B-03": {
+  "nombre": "Farola de doble brazo",
+  "mm": 2000
+ },
+ "14B-04": {
+  "nombre": "Papelera circular",
+  "mm": 500
+ },
+ "14B-05": {
+  "nombre": "Papelera doble de reciclaje",
+  "mm": 600
+ },
+ "14B-06": {
+  "nombre": "Bolardo",
+  "mm": 300
+ },
+ "14B-07": {
+  "nombre": "Bolardo de remate",
+  "mm": 300
+ },
+ "14B-08": {
+  "nombre": "Bolardo cuadrado",
+  "mm": 300
+ },
+ "14B-09": {
+  "nombre": "Fuente de beber",
+  "mm": 600
+ },
+ "14B-10": {
+  "nombre": "Rejilla de alcorque",
+  "mm": 1200
+ },
+ "14C-01": {
+  "nombre": "Marquesina de parada de autobús",
+  "mm": 4000
+ },
+ "14C-02": {
+  "nombre": "Sombrilla poligonal de terraza",
+  "mm": 3000
+ },
+ "14C-03": {
+  "nombre": "Pieza de bordillo",
+  "mm": 1000
+ },
+ "14C-04": {
+  "nombre": "Bordillo curvo",
+  "mm": 1000
+ },
+ "14C-05": {
+  "nombre": "Losa de pavimento",
+  "mm": 600
+ },
+ "14C-06": {
+  "nombre": "Adoquín",
+  "mm": 300
+ },
+ "14C-07": {
+  "nombre": "Rigola",
+  "mm": 1000
+ },
+ "14C-08": {
+  "nombre": "Tapa de registro",
+  "mm": 600
+ },
+ "14C-09": {
+  "nombre": "Rejilla de imbornal",
+  "mm": 500
+ },
+ "14C-10": {
+  "nombre": "Franja podotáctil",
+  "mm": 1200
+ },
+ "14C-C1": {
+  "fuera": true
+ },
+ "14D-01": {
+  "nombre": "Farola de brazo (corregida)",
+  "mm": 1200
+ },
+ "14D-02": {
+  "nombre": "Tapa de registro circular",
+  "mm": 600
+ },
+ "14D-03": {
+  "nombre": "Farola de dos brazos",
+  "mm": 2000
+ },
+ "14D-04": {
+  "nombre": "Farola de cuatro brazos",
+  "mm": 1800
+ },
+ "14D-05": {
+  "nombre": "Marquesina con banco",
+  "mm": 4000,
+  "unir": [
+   "06"
+  ]
+ },
+ "14D-07": {
+  "nombre": "Parada con cubierta curva",
+  "mm": 4500,
+  "unir": [
+   "08",
+   "09",
+   "10",
+   "11"
+  ]
+ },
+ "14D-C1": {
+  "fuera": true
+ },
+ "14D-C2": {
+  "fuera": true
+ },
+ "15A-01": {
+  "nombre": "Barra de bar en L",
+  "mm": 4000
+ },
+ "15A-02": {
+  "nombre": "Mesa redonda de cafetería",
+  "mm": 700
+ },
+ "15A-03": {
+  "nombre": "Mesa cuadrada de cafetería",
+  "mm": 700
+ },
+ "15A-04": {
+  "nombre": "Banco corrido de tres plazas",
+  "mm": 2400,
+  "pared": "arriba"
+ },
+ "15A-05": {
+  "nombre": "Taburete redondo",
+  "mm": 380
+ },
+ "15A-06": {
+  "nombre": "Taburete cuadrado",
+  "mm": 380
+ },
+ "15A-07": {
+  "nombre": "Silla de bar redonda con respaldo",
+  "mm": 450
+ },
+ "15A-08": {
+  "nombre": "Silla de bar cuadrada con respaldo",
+  "mm": 450
+ },
+ "15B-01": {
+  "nombre": "Cafetera de dos grupos (vista frontal)",
+  "mm": 750
+ },
+ "15B-02": {
+  "nombre": "Molinillo de café (vista frontal)",
+  "mm": 220
+ },
+ "15B-03": {
+  "nombre": "Vitrina de pastelería (vista frontal)",
+  "mm": 1200
+ },
+ "15B-04": {
+  "nombre": "Caja registradora con datáfono",
+  "mm": 700
+ },
+ "15B-05": {
+  "nombre": "Cubo de posos (vista frontal)",
+  "mm": 200
+ },
+ "15B-06": {
+  "nombre": "Botella",
+  "mm": 300
+ },
+ "15B-07": {
+  "nombre": "Botella de cuello largo",
+  "mm": 300
+ },
+ "15B-08": {
+  "nombre": "Coctelera",
+  "mm": 250
+ },
+ "15B-09": {
+  "nombre": "Salero",
+  "mm": 90
+ },
+ "15B-10": {
+  "nombre": "Vaso de chupito",
+  "mm": 70
+ },
+ "15B-11": {
+  "nombre": "Cubitera con hielo",
+  "mm": 280
+ },
+ "15B-12": {
+  "nombre": "Capuchino con cucharilla",
+  "mm": 200
+ },
+ "15B-13": {
+  "nombre": "Café con leche con dibujo",
+  "mm": 160
+ },
+ "15B-14": {
+  "nombre": "Carta abierta",
+  "mm": 320
+ },
+ "15B-15": {
+  "nombre": "Plato con cruasán",
+  "mm": 220
+ },
+ "15B-16": {
+  "nombre": "Bandeja de servicio con tazas y vasos",
+  "mm": 450
+ },
+ "15B-17": {
+  "nombre": "Tabla con cítricos",
+  "mm": 400
+ },
+ "15B-18": {
+  "nombre": "Copa de cóctel",
+  "mm": 120
+ },
+ "15B-19": {
+  "nombre": "Copa de martini con aceituna",
+  "mm": 120
+ },
+ "15B-20": {
+  "nombre": "Plato con cruasán",
+  "mm": 200
+ },
+ "15B-21": {
+  "nombre": "Teléfono móvil",
+  "mm": 150
+ },
+ "15B-C1": {
+  "nombre": "Cafetera con molinillo"
+ },
+ "15B-C2": {
+  "nombre": "Útiles de coctelería"
+ },
+ "15B-C3": {
+  "nombre": "Café, cruasán y carta"
+ },
+ "15B-C-01": {
+  "nombre": "Cafetera de dos grupos con tazas",
+  "mm": 750,
+  "pared": "arriba"
+ },
+ "15B-C-02": {
+  "nombre": "Molinillo de café",
+  "mm": 220
+ },
+ "15B-C-03": {
+  "nombre": "Vitrina de pastelería",
+  "mm": 1200
+ },
+ "15B-C-04": {
+  "nombre": "Terminal de caja",
+  "mm": 400
+ },
+ "15B-C-05": {
+  "nombre": "Bote de propinas",
+  "mm": 120
+ },
+ "15B-C-06": {
+  "nombre": "Teclado de caja",
+  "mm": 200
+ },
+ "15B-C-07": {
+  "nombre": "Datáfono",
+  "mm": 170
+ },
+ "15B-C-08": {
+  "nombre": "Platillo",
+  "mm": 140
+ },
+ "15B-C-09": {
+  "nombre": "Carta abierta",
+  "mm": 450
+ },
+ "15B-C-10": {
+  "nombre": "Bandeja grande de servicio",
+  "mm": 600
+ },
+ "15B-C-11": {
+  "nombre": "Taza de espresso con plato",
+  "mm": 120
+ },
+ "15B-C-12": {
+  "nombre": "Tabla de cortar con cítricos",
+  "mm": 450
+ },
+ "15B-C-13": {
+  "nombre": "Tartaleta",
+  "mm": 80
+ },
+ "15B-C-14": {
+  "nombre": "Salero",
+  "mm": 100
+ },
+ "15B-C-15": {
+  "nombre": "Cubitera con hielo",
+  "mm": 280
+ },
+ "15B-C-16": {
+  "nombre": "Vaso con pajita",
+  "mm": 100
+ },
+ "15B-C-17": {
+  "nombre": "Café con leche con dibujo",
+  "mm": 160
+ },
+ "15B-C-18": {
+  "nombre": "Capuchino",
+  "mm": 160
+ },
+ "15B-C-19": {
+  "nombre": "Plato con cruasán",
+  "mm": 220
+ },
+ "15B-C-20": {
+  "nombre": "Vaso con pajita",
+  "mm": 100
+ },
+ "15B-C-21": {
+  "nombre": "Teléfono móvil",
+  "mm": 150
+ },
+ "15B-C-C1": {
+  "nombre": "Cafetera con molinillo"
+ },
+ "15B-C-C2": {
+  "nombre": "Puesto de caja"
+ },
+ "15B-C-C3": {
+  "nombre": "Útiles de barra"
+ },
+ "15B-C-C4": {
+  "nombre": "Café, cruasán y carta"
+ },
+ "15C-01": {
+  "nombre": "Camarero con bandeja",
+  "mm": 1300
+ },
+ "15C-02": {
+  "nombre": "Barista sirviendo un café",
+  "mm": 900
+ },
+ "15C-03": {
+  "nombre": "Persona sentada leyendo un libro",
+  "mm": 1000
+ },
+ "15C-04": {
+  "nombre": "Persona con café y móvil",
+  "mm": 800
+ },
+ "15C-C-01": {
+  "nombre": "Camarera con bandeja",
+  "mm": 1300
+ },
+ "15C-C-02": {
+  "nombre": "Barista sirviendo un café",
+  "mm": 900
+ },
+ "15C-C-03": {
+  "nombre": "Persona sentada leyendo la carta",
+  "mm": 1000
+ },
+ "15C-C-04": {
+  "nombre": "Persona con café y móvil",
+  "mm": 800
+ },
+ "15X-01": {
+  "nombre": "Mujer sentada con los brazos al frente",
+  "mm": 1100
+ },
+ "15X-02": {
+  "nombre": "Mujer con planos enrollados",
+  "mm": 1000
+ },
+ "15X-03": {
+  "nombre": "Mujer con bolsas de compras",
+  "mm": 1000
+ },
+ "15X-04": {
+  "nombre": "Mujer con tableta",
+  "mm": 750
+ },
+ "16A-01": {
+  "nombre": "Mostrador de tienda",
+  "mm": 2400
+ },
+ "16A-02": {
+  "nombre": "Burro con perchas",
+  "mm": 1500
+ },
+ "16A-03": {
+  "nombre": "Perchero circular",
+  "mm": 1200
+ },
+ "16A-04": {
+  "nombre": "Mesa expositora con peanas",
+  "mm": 2400
+ },
+ "16A-05": {
+  "nombre": "Probador con cortina",
+  "mm": 1500
+ },
+ "16A-06": {
+  "nombre": "Banqueta de probador",
+  "mm": 400
+ },
+ "16A-C1": {
+  "nombre": "Probador con banqueta"
+ },
+ "16B-01": {
+  "nombre": "Terminal de caja",
+  "mm": 400
+ },
+ "16B-02": {
+  "nombre": "Bolsas de compra",
+  "mm": 500
+ },
+ "16B-03": {
+  "nombre": "Datáfono",
+  "mm": 170
+ },
+ "16B-04": {
+  "nombre": "Camisas dobladas",
+  "mm": 350
+ },
+ "16B-05": {
+  "nombre": "Camisetas dobladas",
+  "mm": 330
+ },
+ "16B-06": {
+  "nombre": "Zapatilla",
+  "mm": 300
+ },
+ "16B-07": {
+  "nombre": "Zapatilla",
+  "mm": 300
+ },
+ "16B-08": {
+  "nombre": "Zapatilla deportiva",
+  "mm": 300
+ },
+ "16B-09": {
+  "nombre": "Zapatilla deportiva",
+  "mm": 300
+ },
+ "16B-10": {
+  "nombre": "Lector de códigos",
+  "mm": 180
+ },
+ "16B-11": {
+  "nombre": "Jerséis doblados",
+  "mm": 380
+ },
+ "16B-12": {
+  "nombre": "Vaqueros doblados",
+  "mm": 380
+ },
+ "16B-13": {
+  "nombre": "Mocasín",
+  "mm": 290
+ },
+ "16B-14": {
+  "nombre": "Mocasín",
+  "mm": 290
+ },
+ "16B-15": {
+  "nombre": "Mocasín",
+  "mm": 290
+ },
+ "16B-16": {
+  "nombre": "Mocasín",
+  "mm": 290
+ },
+ "16B-17": {
+  "nombre": "Joyero redondo",
+  "mm": 90
+ },
+ "16B-18": {
+  "nombre": "Anillo en estuche",
+  "mm": 90
+ },
+ "16B-19": {
+  "nombre": "Pulsera",
+  "mm": 70
+ },
+ "16B-20": {
+  "nombre": "Gafas de sol",
+  "mm": 150
+ },
+ "16B-21": {
+  "nombre": "Reloj en estuche",
+  "mm": 80
+ },
+ "16B-22": {
+  "nombre": "Pañuelo",
+  "mm": 600
+ },
+ "16B-23": {
+  "nombre": "Gafas de sol",
+  "mm": 150
+ },
+ "16B-24": {
+  "nombre": "Caja de regalo con lazo",
+  "mm": 300
+ },
+ "16B-25": {
+  "nombre": "Caja de regalo grande",
+  "mm": 400
+ },
+ "16B-26": {
+  "nombre": "Caja de regalo con lazo",
+  "mm": 300
+ },
+ "16B-27": {
+  "nombre": "Rollo de papel de regalo",
+  "mm": 700
+ },
+ "16B-28": {
+  "nombre": "Libro abierto",
+  "mm": 400
+ },
+ "16B-29": {
+  "nombre": "Taza",
+  "mm": 110
+ },
+ "16B-30": {
+  "nombre": "Revistas",
+  "mm": 300
+ },
+ "16B-31": {
+  "nombre": "Taza con asa",
+  "mm": 120
+ },
+ "16B-32": {
+  "nombre": "Bandeja de anillos",
+  "mm": 300
+ },
+ "16B-33": {
+  "nombre": "Tijeras",
+  "mm": 200
+ },
+ "16B-34": {
+  "nombre": "Libro abierto ilustrado",
+  "mm": 400
+ },
+ "16B-C1": {
+  "nombre": "Ropa doblada"
+ },
+ "16B-C2": {
+  "nombre": "Par de zapatillas y mocasines"
+ },
+ "16B-C3": {
+  "nombre": "Par de zapatillas deportivas y mocasines"
+ },
+ "16B-C4": {
+  "nombre": "Joyería y complementos"
+ },
+ "16B-C5": {
+  "nombre": "Regalos y papel"
+ },
+ "16B-C6": {
+  "nombre": "Tazas"
+ },
+ "16B-C7": {
+  "nombre": "Libros y revistas"
+ },
+ "16C-01": {
+  "nombre": "Persona mirando un expositor",
+  "mm": 900
+ },
+ "16C-02": {
+  "nombre": "Hombre con bolsas de compras",
+  "mm": 1000
+ },
+ "16C-03": {
+  "nombre": "Dependienta doblando ropa",
+  "mm": 900
+ },
+ "16C-04": {
+  "nombre": "Hombre eligiendo una prenda",
+  "mm": 900
+ },
+ "17A-01": {
+  "nombre": "Cinta de correr",
+  "mm": 1900
+ },
+ "17A-02": {
+  "nombre": "Bicicleta estática",
+  "mm": 1100
+ },
+ "17A-03": {
+  "nombre": "Máquina de remo",
+  "mm": 2200
+ },
+ "17A-04": {
+  "nombre": "Banco de press con barra",
+  "mm": 2000
+ },
+ "17A-05": {
+  "nombre": "Mesa de ping-pong",
+  "mm": 2740
+ },
+ "17B-01": {
+  "nombre": "Esterilla de yoga",
+  "mm": 1800
+ },
+ "17B-02": {
+  "nombre": "Bloque de yoga",
+  "mm": 230
+ },
+ "17B-03": {
+  "nombre": "Banda elástica",
+  "mm": 350
+ },
+ "17B-04": {
+  "nombre": "Mancuerna",
+  "mm": 350
+ },
+ "17B-05": {
+  "nombre": "Mancuerna",
+  "mm": 350
+ },
+ "17B-06": {
+  "nombre": "Pesa rusa",
+  "mm": 250
+ },
+ "17B-07": {
+  "nombre": "Pesa rusa",
+  "mm": 250
+ },
+ "17B-08": {
+  "nombre": "Fitball",
+  "mm": 650
+ },
+ "17B-09": {
+  "nombre": "Rodillo de masaje",
+  "mm": 450
+ },
+ "17B-10": {
+  "nombre": "Bloque de yoga",
+  "mm": 230
+ },
+ "17B-11": {
+  "nombre": "Pesa rusa grande",
+  "mm": 300
+ },
+ "17B-12": {
+  "nombre": "Comba",
+  "mm": 400
+ },
+ "17B-13": {
+  "nombre": "Bolsa de deporte",
+  "mm": 600
+ },
+ "17B-14": {
+  "nombre": "Pala de ping-pong",
+  "mm": 260
+ },
+ "17B-15": {
+  "nombre": "Pala de ping-pong",
+  "mm": 260
+ },
+ "17B-16": {
+  "nombre": "Pelota de ping-pong",
+  "mm": 40
+ },
+ "17B-17": {
+  "nombre": "Zapatilla de correr",
+  "mm": 300
+ },
+ "17B-18": {
+  "nombre": "Zapatilla de correr",
+  "mm": 300
+ },
+ "17B-19": {
+  "nombre": "Banda de resistencia",
+  "mm": 400
+ },
+ "17B-20": {
+  "nombre": "Toalla de deporte",
+  "mm": 400
+ },
+ "17B-21": {
+  "nombre": "Botella de agua",
+  "mm": 90
+ },
+ "17B-22": {
+  "nombre": "Pelota de ping-pong",
+  "mm": 40
+ },
+ "17B-23": {
+  "nombre": "Cinta del pelo",
+  "mm": 220
+ },
+ "17B-24": {
+  "nombre": "Pelota de masaje",
+  "mm": 90
+ },
+ "17B-C1": {
+  "nombre": "Esterilla, bloques y banda"
+ },
+ "17B-C2": {
+  "nombre": "Mancuernas, pesas rusas y comba"
+ },
+ "17B-C3": {
+  "nombre": "Bolsa con toalla"
+ },
+ "17B-C4": {
+  "nombre": "Palas y pelota de ping-pong"
+ },
+ "17B-C5": {
+  "nombre": "Zapatillas con cinta"
+ },
+ "17B-C6": {
+  "nombre": "Banda y pelota de masaje"
+ },
+ "17C-01": {
+  "nombre": "Mujer corriendo",
+  "mm": 1100
+ },
+ "17C-02": {
+  "nombre": "Hombre haciendo una plancha",
+  "mm": 1800
+ },
+ "17C-03": {
+  "nombre": "Mujer estirando sentada",
+  "mm": 1200
+ },
+ "17C-04": {
+  "nombre": "Hombre con mancuernas",
+  "mm": 800
+ },
+ "18A-01": {
+  "nombre": "Piano de cola",
+  "mm": 1900
+ },
+ "18A-02": {
+  "nombre": "Piano vertical",
+  "mm": 1500,
+  "pared": "arriba"
+ },
+ "18A-03": {
+  "nombre": "Banqueta de piano",
+  "mm": 550
+ },
+ "18A-04": {
+  "nombre": "Banqueta de piano",
+  "mm": 550
+ },
+ "18A-05": {
+  "nombre": "Estantería de discos y libros",
+  "mm": 1800,
+  "pared": "derecha"
+ },
+ "18A-06": {
+  "nombre": "Caballete de pintura",
+  "mm": 1000
+ },
+ "18A-07": {
+  "nombre": "Mesita auxiliar con objetos",
+  "mm": 450
+ },
+ "18A-08": {
+  "nombre": "Escultura sobre peana",
+  "mm": 450
+ },
+ "18A-C1": {
+  "nombre": "Piano de cola con banqueta"
+ },
+ "18A-C2": {
+  "nombre": "Piano vertical con banqueta"
+ },
+ "18A-C3": {
+  "nombre": "Caballete con mesita"
+ },
+ "18B-01": {
+  "nombre": "Guitarra acústica",
+  "mm": 1000
+ },
+ "18B-02": {
+  "nombre": "Tocadiscos",
+  "mm": 450
+ },
+ "18B-03": {
+  "nombre": "Partitura abierta",
+  "mm": 450
+ },
+ "18B-04": {
+  "nombre": "Paleta de pintor",
+  "mm": 350
+ },
+ "18B-05": {
+  "nombre": "Pincel",
+  "mm": 300
+ },
+ "18B-06": {
+  "nombre": "Pincel",
+  "mm": 300
+ },
+ "18B-07": {
+  "nombre": "Tubo de pintura",
+  "mm": 120
+ },
+ "18B-08": {
+  "nombre": "Tubo de pintura",
+  "mm": 120
+ },
+ "18B-09": {
+  "nombre": "Tubo de pintura",
+  "mm": 120
+ },
+ "18B-10": {
+  "nombre": "Funda de disco con vinilo",
+  "mm": 400
+ },
+ "18B-11": {
+  "nombre": "Disco de vinilo en su funda",
+  "mm": 310
+ },
+ "18B-12": {
+  "nombre": "Pincel",
+  "mm": 250
+ },
+ "18B-13": {
+  "nombre": "Pincel",
+  "mm": 250
+ },
+ "18B-14": {
+  "nombre": "Pincel",
+  "mm": 250
+ },
+ "18B-15": {
+  "nombre": "Pincel",
+  "mm": 250
+ },
+ "18B-16": {
+  "nombre": "Pincel",
+  "mm": 250
+ },
+ "18B-17": {
+  "nombre": "Cuaderno de dibujo",
+  "mm": 400
+ },
+ "18B-18": {
+  "nombre": "Fila de libros",
+  "mm": 500
+ },
+ "18B-19": {
+  "nombre": "Cámara de fotos",
+  "mm": 160
+ },
+ "18B-20": {
+  "nombre": "Fotos instantáneas",
+  "mm": 150
+ },
+ "18B-21": {
+  "nombre": "Tapa de objetivo",
+  "mm": 70
+ },
+ "18B-22": {
+  "nombre": "Plato de torno con pieza de barro",
+  "mm": 450
+ },
+ "18B-23": {
+  "nombre": "Útil de modelar",
+  "mm": 200
+ },
+ "18B-24": {
+  "nombre": "Útil de modelar",
+  "mm": 200
+ },
+ "18B-25": {
+  "nombre": "Libro abierto",
+  "mm": 400
+ },
+ "18B-26": {
+  "nombre": "Gafas",
+  "mm": 140
+ },
+ "18B-27": {
+  "nombre": "Gafas",
+  "mm": 140
+ },
+ "18B-28": {
+  "nombre": "Útil de modelar",
+  "mm": 200
+ },
+ "18B-29": {
+  "nombre": "Útil de modelar",
+  "mm": 200
+ },
+ "18B-30": {
+  "nombre": "Cuenco de barro",
+  "mm": 200
+ },
+ "18B-C1": {
+  "nombre": "Guitarra con partitura"
+ },
+ "18B-C2": {
+  "nombre": "Tocadiscos con vinilos"
+ },
+ "18B-C3": {
+  "nombre": "Paleta y pinceles"
+ },
+ "18B-C4": {
+  "nombre": "Tubos de pintura y cuaderno"
+ },
+ "18B-C5": {
+  "nombre": "Pinceles"
+ },
+ "18B-C6": {
+  "nombre": "Libros y gafas"
+ },
+ "18B-C7": {
+  "nombre": "Torno de alfarero con útiles"
+ },
+ "18B-C8": {
+  "nombre": "Cámara con tapa"
+ },
+ "18C-01": {
+  "nombre": "Mujer sentada con los brazos al frente",
+  "mm": 1100
+ },
+ "18C-02": {
+  "nombre": "Hombre sentado de espaldas",
+  "mm": 800
+ },
+ "18C-03": {
+  "nombre": "Pintora con paleta",
+  "mm": 1000
+ },
+ "18C-04": {
+  "nombre": "Guitarrista sentado",
+  "mm": 1200
+ },
+ "18D-01": {
+  "nombre": "Batería",
+  "mm": 1700
+ },
+ "18D-02": {
+  "nombre": "Teclado electrónico",
+  "mm": 1300
+ },
+ "18D-03": {
+  "nombre": "Charles de batería",
+  "mm": 450
+ },
+ "18D-04": {
+  "nombre": "Banqueta de batería",
+  "mm": 400
+ },
+ "18D-05": {
+  "nombre": "Amplificador",
+  "mm": 500
+ },
+ "18D-06": {
+  "nombre": "Violonchelo",
+  "mm": 1250
+ },
+ "18D-07": {
+  "nombre": "Arco de violonchelo",
+  "mm": 720
+ },
+ "18D-08": {
+  "nombre": "Violín",
+  "mm": 600
+ },
+ "18D-09": {
+  "nombre": "Arco de violín",
+  "mm": 750
+ },
+ "18D-10": {
+  "nombre": "Controlador de DJ",
+  "mm": 700
+ },
+ "18D-11": {
+  "nombre": "Auriculares",
+  "mm": 200
+ },
+ "18D-C1": {
+  "nombre": "Batería con banqueta"
+ },
+ "18D-C2": {
+  "nombre": "Violonchelo con arco"
+ },
+ "18D-C3": {
+  "nombre": "Violín con arco"
+ },
+ "18D-C4": {
+  "nombre": "Mesa de DJ con auriculares"
+ },
+ "18E-01": {
+  "nombre": "Batería tocando",
+  "mm": 1100
+ },
+ "18E-02": {
+  "nombre": "Violinista",
+  "mm": 1000
+ },
+ "18E-03": {
+  "nombre": "Saxofonista",
+  "mm": 900
+ },
+ "18E-04": {
+  "nombre": "Violonchelista",
+  "mm": 1100
+ },
+ "19A-01": {
+  "nombre": "Pupitre infantil",
+  "mm": 600
+ },
+ "19A-02": {
+  "nombre": "Pupitre infantil",
+  "mm": 600
+ },
+ "19A-03": {
+  "nombre": "Tienda de juegos hexagonal",
+  "mm": 1600
+ },
+ "19A-04": {
+  "nombre": "Tobogán",
+  "mm": 2400
+ },
+ "19A-05": {
+  "nombre": "Arenero",
+  "mm": 1800
+ },
+ "19A-06": {
+  "nombre": "Columpio doble",
+  "mm": 2500
+ },
+ "19B-01": {
+  "nombre": "Alfombra de juegos con bloques",
+  "mm": 1500
+ },
+ "19B-02": {
+  "nombre": "Circuito de tren de juguete",
+  "mm": 1400
+ },
+ "19B-03": {
+  "nombre": "Cuaderno de espiral",
+  "mm": 300
+ },
+ "19B-04": {
+  "nombre": "Regla",
+  "mm": 300
+ },
+ "19B-05": {
+  "nombre": "Mochila escolar",
+  "mm": 400
+ },
+ "19B-06": {
+  "nombre": "Estuche",
+  "mm": 220
+ },
+ "19B-07": {
+  "nombre": "Lápiz",
+  "mm": 180
+ },
+ "19B-08": {
+  "nombre": "Estuche",
+  "mm": 220
+ },
+ "19B-09": {
+  "nombre": "Lápiz",
+  "mm": 180
+ },
+ "19B-10": {
+  "nombre": "Lápiz",
+  "mm": 180
+ },
+ "19B-11": {
+  "nombre": "Lápiz",
+  "mm": 180
+ },
+ "19B-12": {
+  "nombre": "Dibujos infantiles",
+  "mm": 400
+ },
+ "19B-13": {
+  "nombre": "Cajón de arena con juguetes",
+  "mm": 1000
+ },
+ "19B-14": {
+  "nombre": "Cuento y osito de peluche",
+  "mm": 600
+ },
+ "19B-15": {
+  "nombre": "Cera de colores",
+  "mm": 90
+ },
+ "19B-16": {
+  "nombre": "Cera de colores",
+  "mm": 90
+ },
+ "19B-17": {
+  "nombre": "Cera de colores",
+  "mm": 90
+ },
+ "19B-18": {
+  "nombre": "Cera de colores",
+  "mm": 90
+ },
+ "19B-19": {
+  "nombre": "Cera de colores",
+  "mm": 90
+ },
+ "19B-20": {
+  "nombre": "Tijeras infantiles",
+  "mm": 140
+ },
+ "19B-21": {
+  "nombre": "Cera de colores",
+  "mm": 90
+ },
+ "19B-22": {
+  "nombre": "Cera de colores",
+  "mm": 90
+ },
+ "19B-23": {
+  "nombre": "Cera de colores",
+  "mm": 90
+ },
+ "19B-24": {
+  "nombre": "Cera de colores",
+  "mm": 90
+ },
+ "19B-25": {
+  "nombre": "Cera de colores",
+  "mm": 90
+ },
+ "19B-26": {
+  "nombre": "Caja de acuarelas",
+  "mm": 250
+ },
+ "19B-27": {
+  "nombre": "Cuento abierto",
+  "mm": 400
+ },
+ "19B-28": {
+  "nombre": "Balón de fútbol",
+  "mm": 220
+ },
+ "19B-C1": {
+  "nombre": "Material escolar con mochila"
+ },
+ "19B-C2": {
+  "nombre": "Dibujos, ceras y acuarelas"
+ },
+ "19B-C3": {
+  "nombre": "Cuentos, peluche y balón"
+ },
+ "19C-01": {
+  "nombre": "Niña jugando con bloques",
+  "mm": 900
+ },
+ "19C-02": {
+  "nombre": "Niño tumbado dibujando",
+  "mm": 1300
+ },
+ "19C-03": {
+  "nombre": "Bloque de juguete",
+  "mm": 80
+ },
+ "19C-04": {
+  "nombre": "Bloque de juguete",
+  "mm": 60
+ },
+ "19C-05": {
+  "nombre": "Bloques de juguete",
+  "mm": 120
+ },
+ "19C-06": {
+  "nombre": "Maestra con cuaderno",
+  "mm": 900
+ },
+ "19C-07": {
+  "nombre": "Niño sentado escribiendo",
+  "mm": 800
+ },
+ "19C-C1": {
+  "nombre": "Niña con bloques"
+ },
+ "19D-01": {
+  "nombre": "Niña corriendo",
+  "mm": 800
+ },
+ "19D-02": {
+  "nombre": "Niño jugando al fútbol",
+  "mm": 800
+ },
+ "19D-03": {
+  "nombre": "Balón de fútbol",
+  "mm": 220
+ },
+ "19D-04": {
+  "nombre": "Niña con mochila",
+  "mm": 700
+ },
+ "19D-05": {
+  "nombre": "Niño con avión de papel",
+  "mm": 800
+ },
+ "19D-C1": {
+  "nombre": "Niño con balón"
+ },
+ "19E-01": {
+  "nombre": "Niña en bicicleta sin pedales",
+  "mm": 1000
+ },
+ "19E-02": {
+  "nombre": "Niño jugando con un coche",
+  "mm": 800
+ },
+ "19E-03": {
+  "nombre": "Mujer leyendo un cuento",
+  "mm": 900
+ },
+ "19E-04": {
+  "nombre": "Niño pequeño andando",
+  "mm": 600
+ },
+ "20A-01": {
+  "nombre": "Banco de trabajo con tornillo",
+  "mm": 1800,
+  "pared": "arriba",
+  "capa": "mobiliario"
+ },
+ "20A-02": {
+  "nombre": "Estantería metálica",
+  "mm": 1000,
+  "capa": "mobiliario"
+ },
+ "20A-03": {
+  "nombre": "Armario de herramientas de tres cajones",
+  "mm": 1000,
+  "capa": "mobiliario"
+ },
+ "20A-04": {
+  "nombre": "Carro de herramientas",
+  "mm": 900,
+  "capa": "mobiliario"
+ },
+ "20A-05": {
+  "nombre": "Palé",
+  "mm": 1200,
+  "capa": "mobiliario"
+ },
+ "20A-06": {
+  "nombre": "Caja de almacenaje",
+  "mm": 600,
+  "capa": "mobiliario"
+ },
+ "20B-01": {
+  "nombre": "Tabla de paddle surf",
+  "mm": 3200
+ },
+ "20B-02": {
+  "nombre": "Martillo",
+  "mm": 330
+ },
+ "20B-03": {
+  "nombre": "Llave inglesa",
+  "mm": 250
+ },
+ "20B-04": {
+  "nombre": "Destornillador",
+  "mm": 220
+ },
+ "20B-05": {
+  "nombre": "Cinta métrica",
+  "mm": 100
+ },
+ "20B-06": {
+  "nombre": "Cinta métrica",
+  "mm": 100
+ },
+ "20B-07": {
+  "nombre": "Caja de cartón cerrada (perspectiva)",
+  "mm": 500
+ },
+ "20B-08": {
+  "nombre": "Caja de cartón abierta (perspectiva)",
+  "mm": 600
+ },
+ "20B-09": {
+  "nombre": "Tabla de surf",
+  "mm": 1900
+ },
+ "20B-10": {
+  "nombre": "Remo de paddle surf",
+  "mm": 2100
+ },
+ "20B-11": {
+  "nombre": "Taladro",
+  "mm": 250
+ },
+ "20B-12": {
+  "nombre": "Guantes de trabajo",
+  "mm": 280
+ },
+ "20B-13": {
+  "nombre": "Caja de cartón cerrada",
+  "mm": 500
+ },
+ "20B-14": {
+  "nombre": "Caja de cartón (perspectiva)",
+  "mm": 500
+ },
+ "20B-15": {
+  "nombre": "Esquí",
+  "mm": 1700
+ },
+ "20B-16": {
+  "nombre": "Esquí",
+  "mm": 1700
+ },
+ "20B-17": {
+  "nombre": "Tabla de snowboard",
+  "mm": 1550
+ },
+ "20B-18": {
+  "nombre": "Saco de dormir enrollado",
+  "mm": 700
+ },
+ "20B-19": {
+  "nombre": "Manguera enrollada",
+  "mm": 500
+ },
+ "20B-20": {
+  "nombre": "Bastón de esquí",
+  "mm": 1250
+ },
+ "20B-21": {
+  "nombre": "Bastón de esquí",
+  "mm": 1250
+ },
+ "20B-22": {
+  "nombre": "Esterilla enrollada",
+  "mm": 600
+ },
+ "20B-23": {
+  "nombre": "Mochila de montaña",
+  "mm": 700
+ },
+ "20B-24": {
+  "nombre": "Rueda de coche",
+  "mm": 650
+ },
+ "20B-25": {
+  "nombre": "Caja de herramientas",
+  "mm": 500
+ },
+ "20B-C1": {
+  "nombre": "Cajas de cartón abiertas"
+ },
+ "20B-C2": {
+  "nombre": "Tablas de surf y paddle"
+ },
+ "20B-C3": {
+  "nombre": "Martillo y llave inglesa"
+ },
+ "20B-C4": {
+  "nombre": "Cajas de cartón cerradas"
+ },
+ "20B-C5": {
+  "nombre": "Taladro y guantes"
+ },
+ "20B-C6": {
+  "nombre": "Esquís y snowboard"
+ },
+ "20B-C7": {
+  "nombre": "Acampada"
+ },
+ "20B-C8": {
+  "nombre": "Manguera y rueda"
+ },
+ "20B-C-01": {
+  "nombre": "Tabla de paddle surf",
+  "mm": 3200
+ },
+ "20B-C-02": {
+  "nombre": "Martillo",
+  "mm": 330
+ },
+ "20B-C-03": {
+  "nombre": "Llave inglesa",
+  "mm": 250
+ },
+ "20B-C-04": {
+  "nombre": "Destornillador",
+  "mm": 220
+ },
+ "20B-C-05": {
+  "nombre": "Cinta métrica",
+  "mm": 100
+ },
+ "20B-C-06": {
+  "nombre": "Cinta métrica",
+  "mm": 100
+ },
+ "20B-C-07": {
+  "nombre": "Caja de cartón cerrada",
+  "mm": 500
+ },
+ "20B-C-08": {
+  "nombre": "Caja de cartón abierta",
+  "mm": 800
+ },
+ "20B-C-09": {
+  "nombre": "Tabla de surf",
+  "mm": 1900
+ },
+ "20B-C-10": {
+  "nombre": "Remo de paddle surf",
+  "mm": 2100
+ },
+ "20B-C-11": {
+  "nombre": "Taladro",
+  "mm": 250
+ },
+ "20B-C-12": {
+  "nombre": "Guantes de trabajo",
+  "mm": 280
+ },
+ "20B-C-13": {
+  "nombre": "Caja de cartón cerrada",
+  "mm": 500
+ },
+ "20B-C-14": {
+  "nombre": "Caja de cartón cerrada (otro lado)",
+  "mm": 500
+ },
+ "20B-C-15": {
+  "nombre": "Esquí",
+  "mm": 1700
+ },
+ "20B-C-16": {
+  "nombre": "Esquí",
+  "mm": 1700
+ },
+ "20B-C-17": {
+  "nombre": "Tabla de snowboard",
+  "mm": 1550
+ },
+ "20B-C-18": {
+  "nombre": "Saco de dormir enrollado",
+  "mm": 700
+ },
+ "20B-C-19": {
+  "nombre": "Manguera enrollada",
+  "mm": 500
+ },
+ "20B-C-20": {
+  "nombre": "Bastón de esquí",
+  "mm": 1250
+ },
+ "20B-C-21": {
+  "nombre": "Bastón de esquí",
+  "mm": 1250
+ },
+ "20B-C-22": {
+  "nombre": "Esterilla enrollada",
+  "mm": 600
+ },
+ "20B-C-23": {
+  "nombre": "Mochila de montaña",
+  "mm": 700
+ },
+ "20B-C-24": {
+  "nombre": "Rueda de coche",
+  "mm": 650
+ },
+ "20B-C-25": {
+  "nombre": "Caja de herramientas",
+  "mm": 500
+ },
+ "20B-C-C1": {
+  "nombre": "Cajas de cartón"
+ },
+ "20B-C-C2": {
+  "nombre": "Tablas de surf y paddle"
+ },
+ "20B-C-C3": {
+  "nombre": "Martillo y llave inglesa"
+ },
+ "20B-C-C4": {
+  "nombre": "Taladro y guantes"
+ },
+ "20B-C-C5": {
+  "nombre": "Esquís y snowboard"
+ },
+ "20B-C-C6": {
+  "nombre": "Acampada"
+ },
+ "20B-C-C7": {
+  "nombre": "Manguera y rueda"
+ },
+ "20C-01": {
+  "nombre": "Hombre cargando una caja",
+  "mm": 900
+ },
+ "20C-02": {
+  "nombre": "Mujer con taladro",
+  "mm": 900
+ },
+ "20C-03": {
+  "nombre": "Mujer midiendo con cinta métrica",
+  "mm": 1100
+ },
+ "20C-04": {
+  "nombre": "Hombre agachado con llave",
+  "mm": 800
  }
 }

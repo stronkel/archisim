@@ -2559,8 +2559,13 @@ fn draw_objects(
             overrides::close(s);
             continue;
         }
-        // A symbol brought from a DXF, drawn instead of the family's.
-        let symbol = model.object_symbol(o.id).filter(|_| marks.is_ok());
+        // A symbol brought from a DXF, drawn instead of the family's (but a
+        // plant in a view with a presentation style is drawn as the style
+        // says: its see-through canopy, its colours).
+        let styled_plant = presentation_view() && category == archisim_core::Category::Vegetation;
+        let symbol = model
+            .object_symbol(o.id)
+            .filter(|_| marks.is_ok() && !styled_plant);
         let drawn_marks = marks.is_ok();
         if let Some(sym) = symbol {
             dim::element(s, o.id.0, |s| draw_symbol(s, model, o, sym, k));

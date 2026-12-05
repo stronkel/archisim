@@ -6,6 +6,18 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-05 (223) · v0.136: Biblioteca 2D ampliada (888 dibujos) y galería de objetos nueva
+
+Rama `bloque/biblioteca-2d-ampliada`, sobre la 0.135. Sin cambios de formato.
+
+- **Hecho** (pedido de Antonio: «he añadido un montón de nuevos elementos… hay que mejorar la UI de los menús de selección de objetos… y hacer más fluida la elección»):
+  - **38 láminas nuevas** (12 Árboles a 20 Garaje, taller y almacén; 15B y 20B con su versión corregida; la «Extra de compensación» como 15X): 424 dibujos más, 888 en total. Nombres, medidas, pared y capa puestos a ojo en `scripts/biblioteca_2d_nombres.py` (sale el JSON); las piezas partidas se unen («unir»). Los dibujos de antes no cambian.
+  - **Planta principal de su objeto** (`AS_OBJECTS`): árboles (roble, castaño, olivo, cerezo, palmeras, abeto), seto, rocas, estanque, bancos, farolas, papeleras, bolardos, aparcabicis, fuente, alcorque, barra en L, mesas, taburetes y sillas de bar, banco corrido, mostrador, burros, mesa expositora, probador, cinta, bicicleta estática, banco de pesas, ping-pong, esterilla, pianos, tobogán y columpio; niños y personas nuevas como alternativas. En una vista con estilo de presentación los árboles siguen con el dibujo del estilo (copa transparente, colores); en las demás, con el de la biblioteca.
+  - **Galería de objetos nueva** (al estilo del panel de recursos de las capturas): tarjeta del objeto limpia (imagen, nombre y su carpeta; un clic abre la galería), y en la galería un buscador que ignora tildes y busca palabra a palabra (Intro coge el primero), las categorías como pastillas con su cuenta, las carpetas de la elegida en texto ligero, y una cuadrícula de tarjetas con la imagen sobre blanco, el nombre y su carpeta en gris, sin marcos salvo al pasar o elegido.
+  - **Más rápida**: la lista de la galería se guarda mientras no cambia el proyecto (antes se rehacía en cada fotograma, con ~1.300 tipos y búsquedas lineales); las imágenes solo se hacen para las tarjetas que se ven (`show_rows`) y unas pocas por fotograma (`Thumbs::get_soon`, `peek`); la carpeta de la biblioteca se vuelve a leer al abrir la galería, no cada 30 s mientras se ve; se guardan hasta 256 imágenes.
+- **Pendiente**: revisar con Antonio nombres y medidas de las láminas nuevas; llevar el mismo estilo a las galerías de tipos de muro, puerta y material; leer la carpeta de la biblioteca en otro hilo.
+- **Qué debe probar Antonio**: herramienta Objeto → clic en la tarjeta: escribe «sofa» (sin tilde) y mira los resultados; pulsa las pastillas de categorías; baja rápido por «Simbología 2D»: las imágenes llegan solas sin que se trabe. Pon un árbol de la biblioteca y una farola: en planta salen con los dibujos nuevos. Cambia la vista a un estilo de presentación: el árbol pasa a la copa del estilo.
+
 ## 2026-12-04 (222) · v0.135: muros de contención, esponjamiento, zanjas en IFC y remates de muros
 
 Rama `bloque/muros-remates`, sobre la 0.134. Formato `.archisim` versión 133.

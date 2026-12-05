@@ -14,7 +14,7 @@ use crate::type_preview::draw;
 const POINTS_PER_M: f64 = 460.0;
 
 /// Pictures kept although not shown (switching selections is instant).
-const KEEP: usize = 64;
+const KEEP: usize = 256;
 
 /// A picture ready to paint: its texture and its natural size in points.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -31,16 +31,52 @@ impl Thumb {
     }
 }
 
+/// Pictures made in a frame by [`Thumbs::get_soon`]: the gallery's
+/// pictures come a few at a time, and the window keeps moving.
+const SOON_PER_FRAME: usize = 6;
+
 #[derive(Default)]
 pub struct Thumbs {
     cache: HashMap<String, (TextureHandle, Vec2)>,
     used: HashSet<String>,
+    /// Made by `get_soon` in this frame.
+    made: usize,
 }
 
 impl Thumbs {
     /// Whether the picture for `key` is already made.
     pub fn has(&self, key: &str) -> bool {
         self.cache.contains_key(key)
+    }
+
+    /// The picture for `key` if it is made (and kept for this frame).
+    pub fn peek(&mut self, key: &str) -> Option<Thumb> {
+        let (tex, size) = self.cache.get(key)?;
+        let t = Thumb {
+            tex: tex.id(),
+            size: *size,
+        };
+        self.used.insert(key.to_string());
+        Some(t)
+    }
+
+    /// As [`Thumbs::get`], but making no more than a few pictures a frame:
+    /// past them it answers `None` and asks for another frame.
+    pub fn get_soon(
+        &mut self,
+        ctx: &egui::Context,
+        key: String,
+        build: impl FnOnce() -> Option<(Model, LevelId)>,
+    ) -> Option<Thumb> {
+        if let Some(t) = self.peek(&key) {
+            return Some(t);
+        }
+        if self.made >= SOON_PER_FRAME {
+            ctx.request_repaint();
+            return None;
+        }
+        self.made += 1;
+        self.get(ctx, key, build)
     }
 
     /// The picture for `key`, drawn from the model `build` gives the first
@@ -115,6 +151,7 @@ impl Thumbs {
     /// Keeps the cache small: past `KEEP` pictures, forgets those not
     /// shown in this frame.
     pub fn end_frame(&mut self) {
+        self.made = 0;
         let used = std::mem::take(&mut self.used);
         if self.cache.len() > KEEP {
             self.cache.retain(|k, _| used.contains(k));
