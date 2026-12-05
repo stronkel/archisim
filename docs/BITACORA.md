@@ -6,6 +6,20 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-05 (225) · v0.137: interfaz centrada en el dibujo, ID1 e ID2
+
+Rama `bloque/interfaz-dibujo`, sobre la 0.136. Sin cambios de formato.
+
+- **Hecho** (decisiones de Antonio del 05/12/2026: ID1 e ID2 juntas; la clásica se quita en ID8 si la nueva va mejor):
+  - **La ventana nueva** (`app/drawing_frame`): el dibujo ocupa toda la ventana y encima van la barra de arriba, el carril de disciplinas (con dos botones abajo para el navegador y Propiedades, que de momento son tarjetas que se abren y se cierran) y la barra de herramientas. Vista → «Interfaz clásica» devuelve la de antes.
+  - **Barra de arriba (ID1)**: el logo abre Inicio y los menús (Archivo, Edición, Vista, Colaboración, Ayuda); el nombre del proyecto con un punto si hay cambios sin guardar; Deshacer y Rehacer, y el historial al mantener pulsado o con el botón derecho (un clic deshace hasta ese paso); la planta con sus flechas y su lista, también con RePág y AvPág, cambiando en la misma pestaña; la escala; «Aspecto» (lo que había en la parte «Vista» de la barra inferior, estilos de presentación y el tema); las vistas abiertas como pastillas; Buscar (Ctrl K); Técnica / Maqueta; Entregar.
+  - **Barra de herramientas (ID2)** (`app/dock`): Elegir y Modificar, las herramientas de la disciplina (las de varias variantes abren su bandeja) y Pintar, Cota y Más (línea, relleno, texto y cota del dibujo 2D, y buscar). Lo que hay en la mano añade encima un piso: sus formas de dibujar o sus órdenes propias, los forzados si pide puntos (también con Mover, Esquina…) y sus opciones. La fila tiene siempre el mismo alto y el piso va aparte, así que ningún botón se mueve al elegir. Modificar abre todas las órdenes de la cinta en columnas con su nombre; con nada elegido, las que eligen sus elementos funcionan igual (la orden primero); la última usada ocupa el sitio del grupo y un clic la repite (la flecha o el botón derecho abren la bandeja); sobre Modificar, en azul, cuántas valen para lo elegido.
+  - **Esc**: cierra primero la bandeja o el historial; luego, como antes, termina la orden y suelta la selección.
+  - Pruebas `tests::drawing_interface` (el dibujo es la ventana, la barra no salta ni en el fotograma en que se elige, el orden de Esc, Modificar con la orden primero y repetir, la planta en la misma pestaña, el historial). Las 490 pruebas de la app pasan; las de siempre siguen con la interfaz clásica.
+  - Vista con la app de verdad (Xvfb) a 1440 × 900 y a 1366 × 768.
+- **Pendiente**: ID3 (carril con Vistas, Recursos y Capas en panel), ID4 (inspector suelto o fijado), ID5 a ID8 (`docs/INTERFAZ_DIBUJO.md` §5); la campana de avisos pasa a ID7; la versión compacta de la barra (solo dibujos) sale por debajo de 1.400 px de ancho, falta juntar herramientas en grupos si aun así no cabe; las misiones de iniciación siguen apuntando a la cinta en algunos pasos.
+- **Qué debe probar Antonio**: abrir la 0.137 (se abre ya con la interfaz nueva) y trabajar un rato con la casa de prueba: dibujar muros desde la barra de abajo (mira el piso con Dibujar, Forzados, altura y referencia), elegir un muro (la barra no se mueve; mira el número azul sobre Modificar), Modificar → Esquina y clic en varias parejas de muros, Esc, y otro clic en «Esquina» para repetirla. Cambia de planta con las flechas de arriba y con RePág/AvPág. Mantén pulsado Deshacer. Prueba Aspecto. Y dime qué echas en falta de la cinta: Vista → «Interfaz clásica» la devuelve si algo te para.
+
 ## 2026-12-05 (224) · Diseño: interfaz centrada en el dibujo
 
 Sin código ni cambios de formato; solo documentación y el lienzo de diseño.

@@ -399,21 +399,31 @@ impl ArchiSimApp {
 
     /// The strip of tabs over the drawing, with a button to open views.
     pub(super) fn tab_strip(&mut self, ui: &mut Ui) {
+        self.tab_strip_styled(ui, false);
+    }
+
+    /// The tabs as folders over the drawing, or (`pills`, the top bar of
+    /// the drawing-centred interface) as soft pills on the bar.
+    pub(super) fn tab_strip_styled(&mut self, ui: &mut Ui, pills: bool) {
         let p = Palette::current(ui.ctx());
-        let height = 34.0;
+        let height = if pills { 30.0 } else { 34.0 };
         let (strip, _) =
             ui.allocate_exact_size(Vec2::new(ui.available_width(), height), Sense::hover());
-        ui.painter()
-            .rect_filled(strip, CornerRadius::ZERO, p.ground);
+        if !pills {
+            ui.painter()
+                .rect_filled(strip, CornerRadius::ZERO, p.ground);
+        }
         // Bottom line of the strip; the active tab opens over it.
-        ui.painter().line_segment(
-            [
-                Pos2::new(strip.left(), strip.bottom() - 0.5),
-                Pos2::new(strip.right(), strip.bottom() - 0.5),
-            ],
-            Stroke::new(1.0, p.line),
-        );
-        let mut x = strip.left() + 6.0;
+        if !pills {
+            ui.painter().line_segment(
+                [
+                    Pos2::new(strip.left(), strip.bottom() - 0.5),
+                    Pos2::new(strip.right(), strip.bottom() - 0.5),
+                ],
+                Stroke::new(1.0, p.line),
+            );
+        }
+        let mut x = strip.left() + if pills { 0.0 } else { 6.0 };
         let mut activate = None;
         let mut close = None;
         let closable = self.tabs.len() > 1;
@@ -453,8 +463,11 @@ impl ArchiSimApp {
                 .painter()
                 .layout_no_wrap(scale, FontId::monospace(10.5), p.muted);
             let w = 12.0 + 18.0 + galley.size().x + 8.0 + note.size().x + 30.0;
-            let rect =
-                Rect::from_min_size(Pos2::new(x, strip.top() + 5.0), Vec2::new(w, height - 5.0));
+            let rect = if pills {
+                Rect::from_min_size(Pos2::new(x, strip.top()), Vec2::new(w, height))
+            } else {
+                Rect::from_min_size(Pos2::new(x, strip.top() + 5.0), Vec2::new(w, height - 5.0))
+            };
             x += w + 4.0;
             let id = ui.make_persistent_id(("tab", i));
             let resp = ui
@@ -471,7 +484,13 @@ impl ArchiSimApp {
                 super::missions_ui::mark(ui.ctx(), "tab:plan", rect);
             }
             let painter = ui.painter();
-            if active {
+            if active && pills {
+                painter.rect_filled(
+                    rect.shrink2(Vec2::new(0.0, 1.0)),
+                    CornerRadius::same(8),
+                    p.accent_soft,
+                );
+            } else if active {
                 painter.rect(
                     rect,
                     CornerRadius {
@@ -555,10 +574,17 @@ impl ArchiSimApp {
             }
         }
         // "+": open a view.
-        let plus = Rect::from_min_size(
-            Pos2::new(x + 2.0, strip.top() + 7.0),
-            Vec2::new(26.0, height - 11.0),
-        );
+        let plus = if pills {
+            Rect::from_min_size(
+                Pos2::new(x + 2.0, strip.top() + 3.0),
+                Vec2::new(26.0, height - 6.0),
+            )
+        } else {
+            Rect::from_min_size(
+                Pos2::new(x + 2.0, strip.top() + 7.0),
+                Vec2::new(26.0, height - 11.0),
+            )
+        };
         let presp = ui
             .interact(plus, ui.make_persistent_id("tab-plus"), Sense::click())
             .on_hover_text("Abrir una vista");

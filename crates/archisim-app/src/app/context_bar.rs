@@ -1162,7 +1162,7 @@ impl ArchiSimApp {
     }
 
     /// The order running, if it is one of «Modificar».
-    fn running(&self) -> Option<&'static str> {
+    pub(super) fn running(&self) -> Option<&'static str> {
         if self.tool != Tool::Cad {
             return None;
         }
@@ -1805,7 +1805,7 @@ impl ArchiSimApp {
     }
 
     /// Does what was clicked in the ribbon.
-    fn ribbon_act(&mut self, act: Act) {
+    pub(super) fn ribbon_act(&mut self, act: Act) {
         match act {
             Act::Method(m) => self.apply_method(m),
             Act::Order(c) => {
@@ -1874,10 +1874,14 @@ impl ArchiSimApp {
     pub(super) fn options_bar(&mut self, ui: &mut Ui) {
         let p = Palette::current(ui.ctx());
         // The button that folds the ribbon, at the right.
-        let fold = Rect::from_center_size(
-            ui.max_rect().right_center() - Vec2::new(14.0, 0.0),
-            Vec2::new(26.0, 22.0),
-        );
+        let fold = if self.prefs.interface_classic {
+            Rect::from_center_size(
+                ui.max_rect().right_center() - Vec2::new(14.0, 0.0),
+                Vec2::new(26.0, 22.0),
+            )
+        } else {
+            Rect::from_center_size(ui.max_rect().right_center(), Vec2::ZERO)
+        };
         // What does not fit is cut before the button, not under it.
         let inner = Rect::from_min_max(
             ui.max_rect().min,
@@ -1975,7 +1979,11 @@ impl ArchiSimApp {
                 self.tool_step(ui);
             });
         });
-        // Fold and unfold the ribbon.
+        // Fold and unfold the ribbon (there is none in the
+        // drawing-centred interface).
+        if !self.prefs.interface_classic {
+            return;
+        }
         let compact = self.prefs.ribbon_compact;
         let resp = ui.interact(fold, ui.scope_id().with("fold-ribbon"), Sense::click());
         if resp.hovered() {

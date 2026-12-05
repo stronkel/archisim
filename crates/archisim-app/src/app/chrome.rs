@@ -189,7 +189,7 @@ impl ArchiSimApp {
 
     /// Entregar: every output of the project in one menu (§12.3), the same
     /// orders as in Archivo.
-    fn deliver_button(&mut self, ui: &mut Ui) {
+    pub(super) fn deliver_button(&mut self, ui: &mut Ui) {
         let p = Palette::current(ui.ctx());
         let button = egui::Button::new(
             egui::RichText::new("      Entregar")
@@ -409,7 +409,7 @@ impl ArchiSimApp {
             });
     }
 
-    fn menus(&mut self, ui: &mut Ui) {
+    pub(super) fn menus(&mut self, ui: &mut Ui) {
         ui.menu_button("Archivo", |ui| {
             if ui.add(shortcut_button("Nuevo", "Ctrl+N")).clicked() {
                 self.guarded(Pending::New);
@@ -738,6 +738,16 @@ impl ArchiSimApp {
             ui.switch(&mut self.show_reference_lines, "Líneas de referencia");
             ui.switch(&mut self.show_grid, "Rejilla");
             if ui
+                .switch(&mut self.prefs.interface_classic, "Interfaz clásica")
+                .on_hover_text("La ventana de antes: cinta, fichas de herramientas, navegador y propiedades a los lados. Apagado, la interfaz centrada en el dibujo")
+                .changed()
+            {
+                self.prefs.save();
+                self.dock.tray = None;
+                self.fit_requested = true;
+            }
+            if self.prefs.interface_classic
+                && ui
                 .switch(&mut self.prefs.floating_panels, "Paneles flotantes")
                 .on_hover_text("El dibujo ocupa toda la ventana y las barras y paletas flotan encima; apagado, van a los lados del dibujo")
                 .changed()
@@ -935,180 +945,103 @@ impl ArchiSimApp {
         // shown faint, not taken away.
         let mut body = |ui: &mut Ui| {
             ui.horizontal(|ui| {
-            ui.set_min_height(30.0);
-            ui.spacing_mut().item_spacing.x = 6.0;
-            let caption = |ui: &mut Ui, text: &str| {
-                ui.label(egui::RichText::new(text).size(10.5).color(p.muted));
-            };
-            caption(ui, "Vista");
-            self.finger_chip(ui);
-            match self.mode {
-                ViewMode::Plan | ViewMode::Section => {
-                    self.scale_and_zoom(ui);
-                    self.thin_lines_chip(ui);
-                    if self.mode == ViewMode::Plan && self.view_style.presentation.is_some() {
-                        self.presented_chip(ui);
-                    }
-                }
-                ViewMode::Sheet(id) => {
-                    let paper = self
-                        .ed
-                        .model()
-                        .sheet(id)
-                        .map(|s| format!("Papel {} · 1:1", s.size_name()))
-                        .unwrap_or_default();
-                    ui.label(egui::RichText::new(paper).small().color(p.muted));
-                }
-                ViewMode::Drafting(id) => {
-                    let scale = self
-                        .ed
-                        .model()
-                        .draft_view(id)
-                        .map(|v| format!("Vista de dibujo · 1:{}", v.scale))
-                        .unwrap_or_default();
-                    ui.label(egui::RichText::new(scale).small().color(p.muted));
-                    self.thin_lines_chip(ui);
-                }
-                ViewMode::Schedule => {
+                ui.set_min_height(30.0);
+                ui.spacing_mut().item_spacing.x = 6.0;
+                let caption = |ui: &mut Ui, text: &str| {
+                    ui.label(egui::RichText::new(text).size(10.5).color(p.muted));
+                };
+                caption(ui, "Vista");
+                self.view_controls(ui);
+                let drawn = matches!(
+                    self.mode,
+                    ViewMode::Plan | ViewMode::Sheet(_) | ViewMode::Drafting(_)
+                );
+                ui.separator();
+                let at = ui.cursor().min;
+                caption(ui, "Anotar");
+                super::missions_ui::mark(
+                    ui.ctx(),
+                    "bar:Anotar",
+                    Rect::from_min_size(at, Vec2::new(40.0, 20.0)),
+                );
+                if drawn {
+                    self.drawing_segments(ui);
+                } else {
+                    // Shown faint and short where nothing is drawn on the view.
                     ui.label(
-                        egui::RichText::new("Tabla · se rehace sola al cambiar el modelo")
+                        egui::RichText::new("Línea · Relleno · Texto · Cota")
                             .small()
-                            .color(p.muted),
+                            .color(p.faint),
+                    )
+                    .on_hover_text(
+                        "Se dibuja y se anota en las plantas, los planos y las vistas de dibujo",
                     );
                 }
-                ViewMode::ThreeD => {
-                    let cam = &mut self.v3d.camera;
-                    let mut persp = cam.perspective;
-                    ui.allocate_ui(Vec2::new(190.0, 26.0), |ui| {
-                        widgets::segmented(
-                            ui,
-                            "bar-projection",
-                            &mut persp,
-                            &[
-                                (true, "Perspectiva", ""),
-                                (false, "Axonometría", "Proyección paralela"),
-                            ],
-                        );
+                ui.separator();
+                caption(ui, "Ayudas");
+                ui.add_enabled_ui(drawn, |ui| {
+                    if self.mode == ViewMode::Plan {
+                        self.guide_segment(ui);
+                    }
+                    self.snap_toggles(ui);
+                });
+                // The coordinates, at the right (not when it slides sideways).
+                if !crate::touch::large() {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let level = self
+                            .ed
+                            .model()
+                            .level(self.ed.level)
+                            .map(|l| format!("{} {}", l.name, fmt_level(l.elevation)))
+                            .unwrap_or_default();
+                        if let ViewMode::Sheet(_) = self.mode {
+                            if let Some(c) = self.cursor {
+                                ui.label(
+                                    egui::RichText::new(format!(
+                                        "X {:.1}   Y {:.1} mm",
+                                        c.point.x * 1000.0,
+                                        c.point.y * 1000.0
+                                    ))
+                                    .monospace()
+                                    .color(p.text),
+                                );
+                                if c.kind != crate::snap::SnapKind::Free {
+                                    ui.label(
+                                        egui::RichText::new(c.kind.label()).small().color(p.accent),
+                                    );
+                                }
+                            }
+                        } else if self.mode == ViewMode::Plan {
+                            ui.label(egui::RichText::new(level).small().color(p.muted));
+                            if let Some(c) = self.cursor {
+                                ui.separator();
+                                let kind = c.kind.label();
+                                ui.label(
+                                    egui::RichText::new(format!(
+                                        "X {}   Y {}",
+                                        fmt_m(c.point.x),
+                                        fmt_m(c.point.y)
+                                    ))
+                                    .monospace()
+                                    .color(p.text),
+                                );
+                                if c.kind != crate::snap::SnapKind::Free {
+                                    ui.label(egui::RichText::new(kind).small().color(p.accent));
+                                }
+                            }
+                        } else if !matches!(self.mode, ViewMode::Schedule | ViewMode::ThreeD) {
+                            ui.label(
+                                egui::RichText::new(format!(
+                                    "{} elementos seleccionados",
+                                    self.ed.selection.len()
+                                ))
+                                .small()
+                                .color(p.muted),
+                            );
+                        }
                     });
-                    cam.perspective = persp;
-                    if icon_button(ui, Icon::Fit, "Ajustar (Inicio)", false).clicked() {
-                        self.v3d.fit_requested = true;
-                    }
-                    let mut on = self.v3d.section.is_some();
-                    chip(
-                        ui,
-                        &mut on,
-                        "Caja de sección",
-                        "Recorta el modelo con una caja: arrastra las flechas azules de sus caras para ver interiores o una sección en perspectiva. Medidas exactas en Propiedades",
-                    );
-                    if on != self.v3d.section.is_some() {
-                        self.v3d.toggle_section();
-                    }
-                    // Light frames (steel frame, timber frame): their bare
-                    // studs, joists and rafters in place of their layers.
-                    if self.ed.model().framings().next().is_some() {
-                        let mut bare = self.v3d.frames;
-                        chip(
-                            ui,
-                            &mut bare,
-                            "Entramado a la vista",
-                            "Los muros, forjados y cubiertas de entramado ligero (steel frame o madera) se ven por su esqueleto: montantes, canales, dinteles, viguetas y cabios",
-                        );
-                        if bare != self.v3d.frames {
-                            self.v3d.frames = bare;
-                            self.v3d.reset_scene();
-                        }
-                    }
-                    self.cutaway_combo(ui);
-                    self.navigation_button(ui);
-                }
-            }
-            let drawn = matches!(
-                self.mode,
-                ViewMode::Plan | ViewMode::Sheet(_) | ViewMode::Drafting(_)
-            );
-            ui.separator();
-            let at = ui.cursor().min;
-            caption(ui, "Anotar");
-            super::missions_ui::mark(
-                ui.ctx(),
-                "bar:Anotar",
-                Rect::from_min_size(at, Vec2::new(40.0, 20.0)),
-            );
-            if drawn {
-                self.drawing_segments(ui);
-            } else {
-                // Shown faint and short where nothing is drawn on the view.
-                ui.label(
-                    egui::RichText::new("Línea · Relleno · Texto · Cota")
-                        .small()
-                        .color(p.faint),
-                )
-                .on_hover_text("Se dibuja y se anota en las plantas, los planos y las vistas de dibujo");
-            }
-            ui.separator();
-            caption(ui, "Ayudas");
-            ui.add_enabled_ui(drawn, |ui| {
-                if self.mode == ViewMode::Plan {
-                    self.guide_segment(ui);
-                }
-                self.snap_toggles(ui);
-            });
-            // The coordinates, at the right (not when it slides sideways).
-            if !crate::touch::large() {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let level = self
-                    .ed
-                    .model()
-                    .level(self.ed.level)
-                    .map(|l| format!("{} {}", l.name, fmt_level(l.elevation)))
-                    .unwrap_or_default();
-                if let ViewMode::Sheet(_) = self.mode {
-                    if let Some(c) = self.cursor {
-                        ui.label(
-                            egui::RichText::new(format!(
-                                "X {:.1}   Y {:.1} mm",
-                                c.point.x * 1000.0,
-                                c.point.y * 1000.0
-                            ))
-                            .monospace()
-                            .color(p.text),
-                        );
-                        if c.kind != crate::snap::SnapKind::Free {
-                            ui.label(egui::RichText::new(c.kind.label()).small().color(p.accent));
-                        }
-                    }
-                } else if self.mode == ViewMode::Plan {
-                    ui.label(egui::RichText::new(level).small().color(p.muted));
-                    if let Some(c) = self.cursor {
-                        ui.separator();
-                        let kind = c.kind.label();
-                        ui.label(
-                            egui::RichText::new(format!(
-                                "X {}   Y {}",
-                                fmt_m(c.point.x),
-                                fmt_m(c.point.y)
-                            ))
-                            .monospace()
-                            .color(p.text),
-                        );
-                        if c.kind != crate::snap::SnapKind::Free {
-                            ui.label(egui::RichText::new(kind).small().color(p.accent));
-                        }
-                    }
-                } else if !matches!(self.mode, ViewMode::Schedule | ViewMode::ThreeD) {
-                    ui.label(
-                        egui::RichText::new(format!(
-                            "{} elementos seleccionados",
-                            self.ed.selection.len()
-                        ))
-                        .small()
-                        .color(p.muted),
-                    );
                 }
             });
-            }
-        });
         };
         // With the touch size it may not fit: it slides sideways.
         if crate::touch::large() {
@@ -1118,6 +1051,95 @@ impl ArchiSimApp {
                 .show(ui, body);
         } else {
             body(ui);
+        }
+    }
+
+    /// What the bottom bar's «Vista» shows for the active view: the
+    /// scale, thin lines and, in 3D, projection, section box and the rest.
+    /// The drawing-centred interface shows it under «Aspecto».
+    pub(super) fn view_controls(&mut self, ui: &mut Ui) {
+        let p = Palette::current(ui.ctx());
+        self.finger_chip(ui);
+        match self.mode {
+            ViewMode::Plan | ViewMode::Section => {
+                self.scale_and_zoom(ui);
+                self.thin_lines_chip(ui);
+                if self.mode == ViewMode::Plan && self.view_style.presentation.is_some() {
+                    self.presented_chip(ui);
+                }
+            }
+            ViewMode::Sheet(id) => {
+                let paper = self
+                    .ed
+                    .model()
+                    .sheet(id)
+                    .map(|s| format!("Papel {} · 1:1", s.size_name()))
+                    .unwrap_or_default();
+                ui.label(egui::RichText::new(paper).small().color(p.muted));
+            }
+            ViewMode::Drafting(id) => {
+                let scale = self
+                    .ed
+                    .model()
+                    .draft_view(id)
+                    .map(|v| format!("Vista de dibujo · 1:{}", v.scale))
+                    .unwrap_or_default();
+                ui.label(egui::RichText::new(scale).small().color(p.muted));
+                self.thin_lines_chip(ui);
+            }
+            ViewMode::Schedule => {
+                ui.label(
+                    egui::RichText::new("Tabla · se rehace sola al cambiar el modelo")
+                        .small()
+                        .color(p.muted),
+                );
+            }
+            ViewMode::ThreeD => {
+                let cam = &mut self.v3d.camera;
+                let mut persp = cam.perspective;
+                ui.allocate_ui(Vec2::new(190.0, 26.0), |ui| {
+                    widgets::segmented(
+                        ui,
+                        "bar-projection",
+                        &mut persp,
+                        &[
+                            (true, "Perspectiva", ""),
+                            (false, "Axonometría", "Proyección paralela"),
+                        ],
+                    );
+                });
+                cam.perspective = persp;
+                if icon_button(ui, Icon::Fit, "Ajustar (Inicio)", false).clicked() {
+                    self.v3d.fit_requested = true;
+                }
+                let mut on = self.v3d.section.is_some();
+                chip(
+                    ui,
+                    &mut on,
+                    "Caja de sección",
+                    "Recorta el modelo con una caja: arrastra las flechas azules de sus caras para ver interiores o una sección en perspectiva. Medidas exactas en Propiedades",
+                );
+                if on != self.v3d.section.is_some() {
+                    self.v3d.toggle_section();
+                }
+                // Light frames (steel frame, timber frame): their bare
+                // studs, joists and rafters in place of their layers.
+                if self.ed.model().framings().next().is_some() {
+                    let mut bare = self.v3d.frames;
+                    chip(
+                        ui,
+                        &mut bare,
+                        "Entramado a la vista",
+                        "Los muros, forjados y cubiertas de entramado ligero (steel frame o madera) se ven por su esqueleto: montantes, canales, dinteles, viguetas y cabios",
+                    );
+                    if bare != self.v3d.frames {
+                        self.v3d.frames = bare;
+                        self.v3d.reset_scene();
+                    }
+                }
+                self.cutaway_combo(ui);
+                self.navigation_button(ui);
+            }
         }
     }
 

@@ -14945,3 +14945,188 @@ fn a_wall_end_moves_alone_and_its_join_is_switched_by_its_t() {
     );
     assert!(m.wall(south).unwrap().end.distance(p(6.0, 0.0)) < 1e-6);
 }
+
+/// The drawing-centred interface (`docs/INTERFAZ_DIBUJO.md`, ID1 and ID2).
+mod drawing_interface {
+    use super::*;
+    use crate::app::dock::Tray;
+    use crate::app::missions_ui::marked;
+
+    fn new_ui() -> Harness {
+        let mut h = Harness::new(Editor::new_project());
+        h.app.prefs.interface_classic = false;
+        h.app.show_navigator = false;
+        h.app.fit_requested = true;
+        for _ in 0..4 {
+            h.frame();
+        }
+        h
+    }
+
+    fn click_mark(h: &mut Harness, key: &str) {
+        let r = marked(&h.ctx, key).unwrap_or_else(|| panic!("no control marked «{key}»"));
+        h.click_screen(r.center());
+        h.frame();
+    }
+
+    /// The drawing takes the whole window; the bars leave the middle free
+    /// and the model is framed there.
+    #[test]
+    fn the_drawing_is_the_window() {
+        let mut h = new_ui();
+        let free = h.app.free_area.expect("the pieces leave a part free");
+        assert_eq!(
+            h.app.canvas.width(),
+            SCREEN.0,
+            "the plan takes the whole window"
+        );
+        assert!(free.width() > 600.0 && free.height() > 500.0, "{free:?}");
+        assert!(h.app.dock.top_h > 20.0 && h.app.dock.dock_h > 40.0);
+        let c = h.screen(p(0.0, 0.0));
+        assert!(free.contains(c), "{c:?} outside {free:?}");
+        // The tools are in the bar at the bottom, and draw.
+        for key in [
+            "dock:Elegir",
+            "dock:Modificar",
+            "tile:Muro",
+            "bar:Aspecto",
+            "bar:Planta",
+        ] {
+            assert!(marked(&h.ctx, key).is_some(), "{key}");
+        }
+        click_mark(&mut h, "tile:Muro");
+        assert_eq!(h.app.tool, Tool::Wall);
+        h.click_at(p(0.0, 0.0));
+        h.click_at(p(6.0, 0.0));
+        h.key(Key::Escape);
+        assert_eq!(h.model().walls().count(), 1);
+    }
+
+    /// Choosing something adds the tier, and lights the count over
+    /// Modificar, but no button of the bar moves.
+    #[test]
+    fn the_bar_does_not_jump() {
+        let mut h = new_ui();
+        let keys = ["dock:Elegir", "dock:Modificar", "tile:Muro", "tile:Local"];
+        let before: Vec<Rect> = keys.iter().map(|k| marked(&h.ctx, k).unwrap()).collect();
+        assert!(!h.app.dock_has_tier());
+        click_mark(&mut h, "tile:Muro");
+        h.click_at(p(0.0, 0.0));
+        h.click_at(p(6.0, 0.0));
+        h.key(Key::Escape);
+        h.key(Key::Escape);
+        assert_eq!(h.app.tool, Tool::Arrow);
+        h.click_at(p(3.0, 0.0));
+        // Not even in the frame where it is chosen.
+        let first: Vec<Rect> = keys.iter().map(|k| marked(&h.ctx, k).unwrap()).collect();
+        for (k, (a, b)) in keys.iter().zip(before.iter().zip(&first)) {
+            assert!(
+                (a.center() - b.center()).length() < 0.5,
+                "{k} moved: {a:?} → {b:?}"
+            );
+        }
+        h.frame();
+        assert_eq!(h.app.ed.selection.len(), 1, "the wall is chosen");
+        assert!(h.app.dock_has_tier());
+        assert!(
+            h.app.valid_orders() > 3,
+            "the orders for a wall are counted"
+        );
+        h.frame();
+        let after: Vec<Rect> = keys.iter().map(|k| marked(&h.ctx, k).unwrap()).collect();
+        for (k, (a, b)) in keys.iter().zip(before.iter().zip(&after)) {
+            assert!(
+                (a.center().x - b.center().x).abs() < 0.5,
+                "{k} moved: {a:?} → {b:?}"
+            );
+            assert!(
+                (a.center().y - b.center().y).abs() < 0.5,
+                "{k} moved: {a:?} → {b:?}"
+            );
+        }
+    }
+
+    /// Esc closes what is open over the bar first, then ends the order,
+    /// then lets go of the selection.
+    #[test]
+    fn escape_from_the_nearest() {
+        let mut h = new_ui();
+        click_mark(&mut h, "tile:Muro");
+        h.app.dock.tray = Some(Tray::Modify);
+        h.frame();
+        h.key(Key::Escape);
+        assert_eq!(h.app.dock.tray, None, "the tray closes first");
+        assert_eq!(h.app.tool, Tool::Wall, "the tool goes on");
+        h.key(Key::Escape);
+        assert_eq!(h.app.tool, Tool::Arrow, "then the tool ends");
+    }
+
+    /// Modificar: the order first. With nothing chosen the orders that pick
+    /// their elements are there; the one taken stays in the group's place,
+    /// and the snaps are in the tier while it asks for points.
+    #[test]
+    fn modify_with_the_order_first() {
+        let mut h = new_ui();
+        let panels = h.app.modify_tray_panels();
+        let modify = panels.iter().find(|p| p.title == "Modificar").unwrap();
+        for name in ["Mover", "Copiar", "Girar", "Esquina", "Recortar", "Alargar"] {
+            let it = modify.items.iter().find(|i| i.name == name).unwrap();
+            assert!(it.enabled, "{name} with nothing chosen");
+        }
+        click_mark(&mut h, "dock:Modificar");
+        assert_eq!(h.app.dock.tray, Some(Tray::Modify));
+        h.frame();
+        // The tray as the mouse would use it: Esquina.
+        let it = modify.items.iter().find(|i| i.name == "Esquina").unwrap();
+        h.app.dock.last = Some((it.name.clone(), it.mark, it.act));
+        h.app.dock.tray = None;
+        h.app.ribbon_act(it.act);
+        h.frame();
+        assert_eq!(h.app.running(), Some("ESQUINA"));
+        assert!(h.app.asks_for_points(), "the snaps are in the tier");
+        h.key(Key::Escape);
+        assert_eq!(h.app.running(), None);
+        // A click on the group runs it again.
+        click_mark(&mut h, "dock:Modificar");
+        assert_eq!(h.app.running(), Some("ESQUINA"));
+        assert_eq!(h.app.dock.tray, None);
+    }
+
+    /// The level changes in the same tab, by the arrows or RePág.
+    #[test]
+    fn the_level_changes_in_place() {
+        let mut h = new_ui();
+        let ground = h.app.ed.level;
+        let above = h.app.ed.add_level("Planta primera", 3.0).unwrap();
+        h.app.show_level_here(ground);
+        h.frame();
+        assert_eq!(h.app.ed.level, ground);
+        let tabs = h.app.tabs.len();
+        h.app.step_level(1);
+        h.frame();
+        assert_eq!(h.app.ed.level, above);
+        assert_eq!(h.app.tabs.len(), tabs, "no new tab");
+        h.key(Key::PageDown);
+        assert_eq!(h.app.ed.level, ground);
+        assert_eq!(h.app.tabs.len(), tabs);
+    }
+
+    /// Deshacer keeps its history: undoing down to a step.
+    #[test]
+    fn undo_down_to_a_step() {
+        let mut h = new_ui();
+        click_mark(&mut h, "tile:Muro");
+        h.click_at(p(0.0, 0.0));
+        h.click_at(p(4.0, 0.0));
+        h.click_at(p(4.0, 4.0));
+        h.key(Key::Escape);
+        h.key(Key::Escape);
+        assert_eq!(h.model().walls().count(), 2);
+        assert!(h.app.ed.undo_history().len() >= 2);
+        h.app.dock.history = true;
+        h.frame();
+        assert!(h.app.dock.history);
+        h.key(Key::Escape);
+        assert!(!h.app.dock.history, "Esc closes the history");
+    }
+}

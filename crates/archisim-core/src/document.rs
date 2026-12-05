@@ -108,6 +108,11 @@ impl Document {
     pub fn redo_label(&self) -> Option<&str> {
         self.redo.last().map(|(l, _)| l.as_str())
     }
+
+    /// The names of the steps that can be undone, the last first.
+    pub fn undo_labels(&self) -> Vec<&str> {
+        self.undo.iter().rev().map(|s| s.label.as_str()).collect()
+    }
 }
 
 #[cfg(test)]

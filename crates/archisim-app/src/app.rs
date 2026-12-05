@@ -891,6 +891,8 @@ pub struct ArchiSimApp {
     /// The floating cards (W10): their heights in the last frame, and
     /// what they leave of the drawing free (None, side by side).
     pub floating: floating::Measured,
+    /// The tool bar of the drawing-centred interface.
+    pub dock: dock::DockState,
     pub free_area: Option<Rect>,
     /// Counts messages, to know when the last one appeared.
     message_serial: u64,
@@ -1228,7 +1230,7 @@ impl ArchiSimApp {
             show_properties: true,
             side_tab: SideTab::Properties,
             tools_folded: false,
-            show_navigator: true,
+            show_navigator: prefs.interface_classic,
             thumbs: thumbs::Thumbs::default(),
             symbol_picker: None,
             thumbs3d: Default::default(),
@@ -1243,6 +1245,7 @@ impl ArchiSimApp {
             command_search: None,
             side_width: SIDE_WIDTH,
             floating: floating::Measured::default(),
+            dock: dock::DockState::default(),
             free_area: None,
             message_serial: 0,
             message_seen: (0, 0.0),
@@ -2580,6 +2583,8 @@ impl ArchiSimApp {
         // Texts are measured and drawn in the project's lettering.
         archisim_draft::font::set_font(self.ed.model().graphics.font);
         crate::profile::time("cerrar", || self.handle_close(&ctx));
+        // Esc closes first what is open over the new interface's bars.
+        self.drawing_keys(&ctx);
         // Escape with the right click's menu open only closes it (the
         // selection stays).
         if self.context_menu.is_some()
@@ -2645,6 +2650,10 @@ impl ArchiSimApp {
     /// The window of the technical environment: disciplines, tools and
     /// Properties on the left, the navigator on the right, tabs of views.
     fn technical_frame(&mut self, ui: &mut Ui) {
+        if !self.prefs.interface_classic {
+            self.drawing_frame(ui);
+            return;
+        }
         if self.prefs.floating_panels {
             self.floating_frame(ui);
             return;
@@ -3626,9 +3635,11 @@ mod curtain_types_ui;
 mod curtain_ui;
 mod decal_ui;
 pub(crate) mod discipline_ui;
+mod dock;
 mod draft_props;
 mod drafting_view_ui;
 mod drain_ui;
+mod drawing_frame;
 mod dxf_import_ui;
 mod electrical_ui;
 mod elevator_ui;

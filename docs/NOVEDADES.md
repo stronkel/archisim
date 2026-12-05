@@ -8,6 +8,12 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+## 0.137.0
+
+- **Interfaz centrada en el dibujo, primera parte**: el dibujo ocupa toda la ventana y alrededor solo quedan una barra fina arriba, el carril de disciplinas a la izquierda y la barra de herramientas abajo. La de antes sigue en Vista → «Interfaz clásica».
+- **Barra de arriba**: el logo abre Archivo y los demás menús; Deshacer y Rehacer junto al proyecto (con historial al mantener pulsado o con el botón derecho); la planta con sus flechas (también RePág y AvPág) y la escala; «Aspecto»; las vistas abiertas; Buscar (Ctrl K), Técnica / Maqueta y Entregar.
+- **Barra de herramientas abajo, que no salta**: Elegir y Modificar, las herramientas de la disciplina y Pintar, Cota y Más. Lo que hay en la mano añade encima un piso con sus formas de dibujar, sus opciones y los forzados, sin mover ningún botón. Modificar abre todas las órdenes; la última usada se queda en su sitio y un clic la repite. Esc cierra primero lo abierto, luego termina la orden y luego suelta la selección.
+
 ## 0.136.0
 
 - **Biblioteca 2D ampliada a 888 dibujos**: árboles, naturaleza, espacio urbano, hostelería, comercio, deporte, cultura y música, infantil y taller. Árboles, mobiliario urbano, barras y mesas de bar, tienda, gimnasio, pianos, tobogán y columpio salen ya en planta con su dibujo.
