@@ -69,14 +69,16 @@ Cada fase se publica sola y deja el programa usable. Mientras dure el cambio, **
 
 | Fase | Qué | Qué se toca | Tamaño |
 |---|---|---|---|
-| **ID1** | Barra de arriba única: proyecto, Deshacer y Rehacer con historial, planta con flechas, escala, pestañas, buscador, campana, modo y Entregar (este último, de momento, abre el Exportar de siempre) | `chrome`, `tabs`, `levels_ui`, `search_ui` | M |
-| **ID2** | Barra de herramientas abajo, con el piso y el grupo Modificar con bandeja; la regla de Esc; forzados en el piso con cualquier orden de puntos; Intro repite. Sustituye a la cinta y a la barra de opciones | `context_bar`, `ribbon`, `bottom_segments`, `toolbox`, `cad` | L |
+| **ID1** ✅ 0.137 | Barra de arriba única: proyecto, Deshacer y Rehacer con historial, planta con flechas, escala, Aspecto (de momento, lo que había en la barra inferior), pestañas, buscador (Ctrl K), modo y Entregar. La campana pasa a ID7, con los avisos | `drawing_frame`, `tabs` | M |
+| **ID2** ✅ 0.137 | Barra de herramientas abajo, con el piso y el grupo Modificar con bandeja; la regla de Esc; forzados en el piso con cualquier orden de puntos; Intro repite. Sustituye a la cinta y a la barra de opciones | `dock` (sobre `context_bar`, `ribbon`, `bottom_segments`, `toolbox`) | L |
 | **ID3** | Carril de disciplinas con Vistas, Recursos y Capas en panel; desaparecen las fichas y el navegador fijo | `toolbox`, `navigator`, `discipline_ui` | M |
 | **ID4** | Inspector suelto y fijado, también con varios elegidos (en lugar del panel de Propiedades fijo) | `properties`, `props` | M |
 | **ID5** | Vistas: el cambiador, dos vistas en una pestaña, la lista de planos al componer un plano | `tabs`, `views_ui`, `sheet_ui`, `plan_ui` | L |
 | **ID6** | Aspecto en un solo panel: estilos de presentación, Representación (VG), atenuación por disciplina y aspecto del 3D | `presentation_ui`, `views_ui`, `view_cube`, `discipline_ui` | M |
 | **ID7** | Documentos y tipos como pestañas, Archivo en el logo, Entregar completo y avisos en la campana | `schedule_ui`, `types_ui`, `cte_ui`, los `*_ui` de cálculo, `chrome` | L |
 | **ID8** | Maqueta con las mismas piezas, versión compacta de portátil, tema oscuro repasado; misiones de iniciación (`docs/INICIACION.md`) y atajos apuntando a los sitios nuevos; se quita la interfaz clásica | `maquette_ui`, `theme`, `missions_ui`, `revit_keys` | M |
+
+**Cómo está hecho (ID1 e ID2).** `app/drawing_frame.rs` (la ventana: el dibujo entero debajo, las piezas como áreas encima, `free_area` para encuadrar; barra de arriba `drawing_top_bar`, teclas `drawing_keys` —Esc cierra primero lo abierto, RePág y AvPág, Ctrl K—, `show_level_here`/`step_level` cambian de planta en la misma pestaña, historial de Deshacer con `Editor::undo_history`) y `app/dock.rs` (`DockState`, `Tray`; la fila `dock_row_ui` de alto fijo y el piso `dock_tier_ui` como pieza aparte encima, para que la fila no se mueva; el piso son los grupos `contextual` de `ribbon_panels`, los forzados con `asks_for_points` y la `options_bar`; la bandeja de Modificar son los grupos fijos de la cinta, con las órdenes que eligen sus elementos activas sin selección, `modify_tray_panels`). `Prefs::interface_classic` (`interfaz_clasica`) devuelve la de antes; las pruebas de siempre la usan y las de `tests::drawing_interface` usan la nueva. Mientras llegan ID3 e ID4, el navegador y Propiedades son tarjetas que se abren desde el carril.
 
 Las pruebas de la app manejan la ventana con clics simulados: en cada fase se rehacen las que pulsan botones de la cinta o de las fichas, y se añaden las de las reglas (la barra no salta al elegir, el orden de Esc, Intro repite, forzados con Mover).
 
@@ -86,8 +88,8 @@ Las pruebas de la app manejan la ventana con clics simulados: en cada fase se re
 - «Fijar en la barra» con el clic derecho, para que cada uno tenga sus órdenes a mano.
 - Un equivalente táctil de lo que hoy sale al pasar el ratón, para el iPad (`docs/IPAD.md`).
 
-## 7. Por decidir con Antonio
+## 7. Decisiones de Antonio (05/12/2026)
 
-- ¿Empezamos por ID1 y ID2 juntas (lo que más se nota) o una a una?
-- ¿La interfaz clásica se queda como opción para siempre o se quita en ID8, como propone el plan?
-- Nombres de los grupos con bandeja de Instalaciones y Urbanismo (los de la tabla son una propuesta).
+- ID1 e ID2 se hacen juntas.
+- La interfaz clásica se quita en ID8 si la nueva gusta, funciona y se ve que va mejor.
+- Los nombres de los grupos de Instalaciones y Urbanismo de la tabla del §4 valen.

@@ -90,6 +90,11 @@ pub struct Prefs {
     /// floating on it (W10, as Synaps and 1to10); off (by default, as
     /// Antonio preferred on 27/11/2026), side by side.
     pub floating_panels: bool,
+    /// The window of before the drawing-centred interface
+    /// (`docs/INTERFAZ_DIBUJO.md`): ribbon, tiles, navigator and
+    /// Properties side by side. Off by default; it goes when the new one is
+    /// done (ID8).
+    pub interface_classic: bool,
     /// Look for a new version on GitHub when ArchiSim opens.
     pub check_updates: bool,
     /// A version the user chose not to be told about again.
@@ -167,6 +172,7 @@ impl Default for Prefs {
             draw_aside: true,
             ribbon_compact: false,
             floating_panels: false,
+            interface_classic: false,
             check_updates: true,
             skipped_version: None,
             finger_draws: None,
@@ -224,6 +230,7 @@ impl Prefs {
             "dibujar_aparte": self.draw_aside,
             "cinta_recogida": self.ribbon_compact,
             "paneles_flotantes": self.floating_panels,
+            "interfaz_clasica": self.interface_classic,
             "buscar_actualizaciones": self.check_updates,
             "version_saltada": self.skipped_version,
             "dedo_dibuja": self.finger_draws,
@@ -315,6 +322,7 @@ impl Prefs {
             draw_aside: flag("dibujar_aparte", d.draw_aside),
             ribbon_compact: flag("cinta_recogida", d.ribbon_compact),
             floating_panels: flag("paneles_flotantes", d.floating_panels),
+            interface_classic: flag("interfaz_clasica", d.interface_classic),
             check_updates: flag("buscar_actualizaciones", d.check_updates),
             skipped_version: v["version_saltada"].as_str().map(str::to_string),
             finger_draws: v["dedo_dibuja"].as_bool(),
@@ -333,6 +341,7 @@ impl Prefs {
                 units: crate::units::LengthUnit::Millimetre,
                 // The tests click where the plan was drawn side by side.
                 floating_panels: false,
+                interface_classic: true,
                 ..Default::default()
             };
         }
@@ -410,6 +419,7 @@ mod tests {
             draw_aside: true,
             ribbon_compact: true,
             floating_panels: false,
+            interface_classic: true,
             check_updates: false,
             skipped_version: Some("0.81.0".into()),
             finger_draws: Some(true),

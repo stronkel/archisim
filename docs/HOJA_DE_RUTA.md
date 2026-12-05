@@ -356,8 +356,8 @@ Pedido de Antonio: «un cambio más grande, como Synaps: más elegante, la panta
 
 | Bloque | Qué | Estado |
 |---|---|---|
-| ID1 | Barra de arriba única (proyecto, deshacer con historial, planta, escala, pestañas, buscador, avisos, modo, Entregar) | Pendiente de que Antonio dé el visto bueno |
-| ID2 | Barra de herramientas abajo con piso y grupo Modificar; regla de Esc; forzados con toda orden de puntos; Intro repite | Pendiente |
+| ID1 | Barra de arriba única (proyecto, deshacer con historial, planta, escala, pestañas, buscador, avisos, modo, Entregar) | Hecho en 0.137 (la campana, con ID7) |
+| ID2 | Barra de herramientas abajo con piso y grupo Modificar; regla de Esc; forzados con toda orden de puntos; Intro repite | Hecho en 0.137 |
 | ID3 | Carril de disciplinas con Vistas, Recursos y Capas | Pendiente |
 | ID4 | Inspector suelto o fijado, también con varios | Pendiente |
 | ID5 | Cambiador de vistas, dos vistas en una pestaña, lista de planos | Pendiente |

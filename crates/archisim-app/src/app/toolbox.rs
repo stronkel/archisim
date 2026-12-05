@@ -1602,7 +1602,7 @@ pub(super) fn raft_type(model: &archisim_core::Model) -> Option<archisim_core::S
 
 impl ArchiSimApp {
     /// Whether a tile is the tool in use (`None`: not there yet).
-    fn picked(&self, pick: Pick) -> Option<bool> {
+    pub(super) fn picked(&self, pick: Pick) -> Option<bool> {
         let level_marks = self.dim_settings.mode == DimMode::LevelMark;
         let holes = self.slab_settings.hole;
         let ceiling = self.slab_settings.ceiling;
@@ -1868,7 +1868,7 @@ impl ArchiSimApp {
     }
 
     /// Whether a tile, or one of its variants, is the tool in use.
-    fn tile_picked(&self, t: &Tile) -> Option<bool> {
+    pub(super) fn tile_picked(&self, t: &Tile) -> Option<bool> {
         if t.variants.is_empty() {
             self.picked(t.pick)
         } else {
@@ -2025,39 +2025,44 @@ impl ArchiSimApp {
         }
         ui.add_space(8.0);
         if self.show_properties {
-            // Tabs of text, as Synaps: Properties of what is chosen, or
-            // the drawing layers.
-            let mut tab = self.side_tab;
-            super::widgets::text_tabs(
-                ui,
-                "side-tab",
-                &mut tab,
-                &[
-                    (
-                        super::SideTab::Properties,
-                        "Propiedades",
-                        "Lo elegido, o la vista si no hay nada elegido",
-                    ),
-                    (
-                        super::SideTab::Layers,
-                        "Capas",
-                        "Las capas del dibujo 2D: la actual, mostrar y bloquear",
-                    ),
-                ],
-                full,
-            );
-            self.side_tab = tab;
-            egui::ScrollArea::vertical()
-                .id_salt("properties")
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    match self.side_tab {
-                        super::SideTab::Properties => self.properties(ui),
-                        super::SideTab::Layers => self.layers_list(ui),
-                    }
-                    ui.add_space(12.0);
-                });
+            self.properties_panel(ui, full);
         }
+    }
+
+    /// Properties (or the drawing layers), with their two tabs of text.
+    pub(super) fn properties_panel(&mut self, ui: &mut Ui, full: f32) {
+        // Tabs of text, as Synaps: Properties of what is chosen, or
+        // the drawing layers.
+        let mut tab = self.side_tab;
+        super::widgets::text_tabs(
+            ui,
+            "side-tab",
+            &mut tab,
+            &[
+                (
+                    super::SideTab::Properties,
+                    "Propiedades",
+                    "Lo elegido, o la vista si no hay nada elegido",
+                ),
+                (
+                    super::SideTab::Layers,
+                    "Capas",
+                    "Las capas del dibujo 2D: la actual, mostrar y bloquear",
+                ),
+            ],
+            full,
+        );
+        self.side_tab = tab;
+        egui::ScrollArea::vertical()
+            .id_salt("properties")
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                match self.side_tab {
+                    super::SideTab::Properties => self.properties(ui),
+                    super::SideTab::Layers => self.layers_list(ui),
+                }
+                ui.add_space(12.0);
+            });
     }
 
     /// The variants of a tile, in a strip over what is below it.

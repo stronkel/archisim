@@ -721,6 +721,11 @@ impl Editor {
         self.doc.redo_label()
     }
 
+    /// The steps that can be undone, the last first.
+    pub fn undo_history(&self) -> Vec<&str> {
+        self.doc.undo_labels()
+    }
+
     pub fn undo(&mut self) -> Option<String> {
         let label = self.doc.undo()?;
         self.changed();
