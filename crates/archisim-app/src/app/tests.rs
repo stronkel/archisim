@@ -3428,8 +3428,7 @@ fn the_2d_library_is_in_the_gallery_and_the_types() {
     use super::object_gallery::ObjectPick;
     use archisim_library::symbols2d;
     let mut h = Harness::new(Editor::new_project());
-    let ctx = h.ctx.clone();
-    let items = h.app.object_items_pub(&ctx);
+    let items = h.app.object_items_pub();
     let drawn: Vec<_> = items
         .iter()
         .filter(|i| i.category == symbols2d::CATEGORY)
@@ -3465,7 +3464,7 @@ fn the_2d_library_is_in_the_gallery_and_the_types() {
         "the mask is drawn"
     );
     // Back in the gallery, it is the project's, still in its room.
-    let items = h.app.object_items_pub(&ctx);
+    let items = h.app.object_items_pub();
     let mine = items
         .iter()
         .find(|i| i.pick == ObjectPick::Project(t))
@@ -7487,6 +7486,8 @@ fn object_types_take_plan_symbols_from_dxf() {
 0\nLINE\n8\nCOPA\n10\n-1500\n20\n500\n30\n0\n11\n2500\n21\n500\n31\n0\n0\nENDSEC\n0\nEOF\n",
     )
     .unwrap();
+    // (A tree of the library is drawn with its drawing of the 2D library.)
+    let had = h.model().object_type(t).and_then(|x| x.symbol.clone());
     h.app.set_symbol_from(t, &path);
     let sym = h
         .model()
@@ -7502,7 +7503,7 @@ fn object_types_take_plan_symbols_from_dxf() {
     let file = h.app.ed.save(Some(&dir.join("s.archisim"))).unwrap();
     assert_eq!(Editor::open(&file).unwrap().model(), h.model());
     h.app.ed.undo();
-    assert!(h.model().object_type(t).unwrap().symbol.is_none());
+    assert_eq!(h.model().object_type(t).unwrap().symbol, had);
     let _ = id;
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -8605,6 +8606,12 @@ fn a_tree_is_chosen_from_a_library_dxf() {
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("arboles.dxf");
     std::fs::write(&path, dxf).unwrap();
+    // (The library's trees come with a drawing of the 2D library: this one
+    // without it.)
+    h.app
+        .ed
+        .transact("Sin dibujo", |m| m.set_object_type_symbol(t, None))
+        .unwrap();
     h.app.set_symbol_from(t, &path);
     // Not yet: first, the choice.
     assert!(h.model().object_type(t).unwrap().symbol.is_none());
