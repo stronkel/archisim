@@ -391,7 +391,7 @@ const CARD_PIC: f32 = 112.0;
 const CARD_TEXT: f32 = 34.0;
 const CARD_GAP: f32 = 8.0;
 const GALLERY_WIDTH: f32 = 600.0;
-const GALLERY_HEIGHT: f32 = 460.0;
+const GALLERY_HEIGHT: f32 = 620.0;
 
 impl ArchiSimApp {
     /// The model with the whole library, for the pictures of the types the
@@ -895,7 +895,12 @@ impl ArchiSimApp {
             .data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
         let mut picked = None;
         let mut is_open = false;
+        // Beside the card and from the top of the window: all the height
+        // there is for the pictures.
+        let top = ui.ctx().content_rect().top() + 52.0;
         egui::Popup::menu(button)
+            .at_position(egui::pos2(button.rect.right() + 8.0, top))
+            .align(egui::RectAlign::BOTTOM_START)
             .width(GALLERY_WIDTH)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| {
@@ -968,11 +973,12 @@ impl ArchiSimApp {
                         .filter(|i| i.category == cat && !i.folder.is_empty())
                         .map(|i| i.folder.as_str())
                         .collect();
-                    folders.sort_unstable();
+                    folders.sort_unstable_by_key(|f| plain(f));
                     folders.dedup();
                     if folders.len() > 1 {
                         ui.horizontal_wrapped(|ui| {
-                            ui.spacing_mut().item_spacing = Vec2::new(12.0, 4.0);
+                            ui.spacing_mut().item_spacing = Vec2::new(12.0, 2.0);
+                            ui.spacing_mut().interact_size.y = 15.0;
                             for f in folders {
                                 let on = place.folder.as_deref() == Some(f);
                                 let text = egui::RichText::new(f).size(11.5).color(if on {
@@ -982,6 +988,7 @@ impl ArchiSimApp {
                                 });
                                 let r = ui.add(
                                     egui::Label::new(if on { text.strong() } else { text })
+                                        .wrap_mode(egui::TextWrapMode::Extend)
                                         .sense(egui::Sense::click()),
                                 );
                                 let r = r.on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -1018,9 +1025,14 @@ impl ArchiSimApp {
                 let card_w = (width - CARD_GAP * (columns - 1) as f32) / columns as f32;
                 let row_h = card_w.min(CARD_PIC + 20.0) + CARD_TEXT;
                 let rows = shown.len().div_ceil(columns);
+                let room = ui.ctx().content_rect().bottom() - ui.cursor().top() - 28.0;
+                let height = room
+                    .clamp(200.0, GALLERY_HEIGHT)
+                    .min(rows as f32 * row_h + 4.0);
                 egui::ScrollArea::vertical()
-                    .max_height(GALLERY_HEIGHT)
-                    .auto_shrink([false, true])
+                    .max_height(height)
+                    .min_scrolled_height(height)
+                    .auto_shrink([false, false])
                     .show_rows(ui, row_h, rows, |ui, range| {
                         ui.spacing_mut().item_spacing = Vec2::new(CARD_GAP, CARD_GAP);
                         for r in range {
@@ -1232,4 +1244,35 @@ fn gallery_card(
         pic.bottom() + 20.0,
     );
     resp
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_search_ignores_accents_and_takes_every_word() {
+        assert_eq!(plain("Sofá Árbol"), "sofa arbol");
+        let item = Item {
+            pick: ObjectPick::Library("Sofá de 3 plazas"),
+            own_plan: false,
+            name: "Sofá de 3 plazas".into(),
+            note: "2,10 × 0,90 · Sofá".into(),
+            category: "Mobiliario",
+            folder: "Sofás y sillones".into(),
+            family: String::new(),
+            src: Src::Catalogue("Sofá de 3 plazas"),
+            thumb_key: String::new(),
+        };
+        let words = |q: &str| {
+            plain(q)
+                .split_whitespace()
+                .map(String::from)
+                .collect::<Vec<_>>()
+        };
+        assert!(matches(&item, &words("sofa")));
+        assert!(matches(&item, &words("SOFA 3 mobiliario")));
+        assert!(!matches(&item, &words("sofa cama")));
+        assert!(matches(&item, &words("")));
+    }
 }
