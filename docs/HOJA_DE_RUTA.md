@@ -349,3 +349,18 @@ Pedido de Antonio: traer un terreno a la realidad con todas las opciones de urba
 | N8 | Área grande | Hecho en 0.102 (recuadro hasta 2 × 2 km, conexiones con fuera, vista de mapa) |
 | N9 | Tráfico de ilustración | Hecho en 0.103 (coches por los carriles siguiendo las conexiones de N3, semáforos y stop; personas por las aceras; en la vista 3D y en el render) |
 | N0-4 | Cuarta vuelta de fluidez y repaso de §7 | Hecho en 0.104 (nudos, tramos y piezas ocultas rehacen solo lo de alrededor; cruces sin choques, semáforos encendidos, volver a parcelar, mapa con leyenda y para guardar) |
+
+## 15. Interfaz centrada en el dibujo (05/12/2026)
+
+Pedido de Antonio: «un cambio más grande, como Synaps: más elegante, la pantalla mucho más limpia y centrada en el dibujo». Diseño, reglas y plan en `docs/INTERFAZ_DIBUJO.md`; pantallas en el lienzo «ArchiSim — propuesta de interfaz centrada en el dibujo» (página Definitiva). Mientras dure, Vista → «Interfaz clásica» deja la de ahora.
+
+| Bloque | Qué | Estado |
+|---|---|---|
+| ID1 | Barra de arriba única (proyecto, deshacer con historial, planta, escala, pestañas, buscador, avisos, modo, Entregar) | Pendiente de que Antonio dé el visto bueno |
+| ID2 | Barra de herramientas abajo con piso y grupo Modificar; regla de Esc; forzados con toda orden de puntos; Intro repite | Pendiente |
+| ID3 | Carril de disciplinas con Vistas, Recursos y Capas | Pendiente |
+| ID4 | Inspector suelto o fijado, también con varios | Pendiente |
+| ID5 | Cambiador de vistas, dos vistas en una pestaña, lista de planos | Pendiente |
+| ID6 | Aspecto de la vista en un solo panel | Pendiente |
+| ID7 | Documentos y tipos como pestañas, Archivo, Entregar y avisos | Pendiente |
+| ID8 | Maqueta con las mismas piezas, portátil, tema oscuro, misiones; fuera la interfaz clásica | Pendiente |

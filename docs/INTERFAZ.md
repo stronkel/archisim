@@ -1,5 +1,7 @@
 # ArchiSim — Interfaz por disciplinas (diseño)
 
+> **5 de diciembre de 2026:** la disposición de la ventana (§2, §12 y §13) se sustituirá por la interfaz centrada en el dibujo de `docs/INTERFAZ_DIBUJO.md` (bloques ID1–ID8). Las disciplinas y lo demás de este documento siguen valiendo.
+
 > 20 de octubre de 2026 · Diseño acordado con Antonio en conversación, a partir de su boceto de hace unos años. **Sin código todavía**: este documento es lo que se programará en los bloques del §10, y Antonio lo revisa antes.
 > Sustituye a la caja de herramientas por secciones de la v0.16 (Selección, Modelado, Documentación, Dibujo, Edición, Vistas), que con la fase 2 y 3 ha llegado a unas 50 herramientas en una sola lista.
 > Los iconos acordados están dibujados en `docs/interfaz/iconos.svg`.

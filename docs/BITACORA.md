@@ -6,6 +6,14 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-05 (224) · Diseño: interfaz centrada en el dibujo
+
+Sin código ni cambios de formato; solo documentación y el lienzo de diseño.
+
+- **Hecho** (pedido de Antonio: «un cambio más grande como Synaps… mucho más limpia y centrada en el dibujo»): propuesta dibujada en el lienzo «ArchiSim — propuesta de interfaz centrada en el dibujo» en varias vueltas con Antonio y cerrada en una página **Definitiva** (20 pantallas, las reglas y la tabla de cada orden de la cinta con su sitio); las vueltas anteriores, en la página «Cómo se llegó». Escrito `docs/INTERFAZ_DIBUJO.md`: las tres piezas (barra de arriba, carril, barra de herramientas con piso), dónde va cada cosa, 13 reglas (la barra no salta, Modificar con la orden o la selección primero e Intro repite, orden de Esc, forzados con toda orden de puntos, deshacer arriba, Aspecto en un sitio…), las herramientas de cada disciplina y el plan ID1–ID8 con «Interfaz clásica» mientras dure. Enlazado desde `docs/INTERFAZ.md` y en `docs/HOJA_DE_RUTA.md` §15.
+- **Pendiente**: que Antonio decida lo del §7 de `INTERFAZ_DIBUJO.md` (empezar por ID1 e ID2 juntas o una a una; si la interfaz clásica se queda para siempre; nombres de los grupos de Instalaciones y Urbanismo). Para después: paneles en otro monitor, «Fijar en la barra» y el equivalente táctil del iPad.
+- **Qué debe probar Antonio**: nada en el programa; leer `docs/INTERFAZ_DIBUJO.md` y repasar el lienzo, página Definitiva.
+
 ## 2026-12-05 (223) · v0.136: Biblioteca 2D ampliada (888 dibujos) y galería de objetos nueva
 
 Rama `bloque/biblioteca-2d-ampliada`, sobre la 0.135. Sin cambios de formato.
