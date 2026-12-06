@@ -15129,4 +15129,73 @@ mod drawing_interface {
         h.key(Key::Escape);
         assert!(!h.app.dock.history, "Esc closes the history");
     }
+
+    /// ID3: Vistas, Recursos and Capas open as a panel against the rail,
+    /// one at a time, and the drawing is framed in what is left.
+    #[test]
+    fn the_rail_opens_its_panels() {
+        let mut h = new_ui();
+        let before = h.app.free_area.unwrap();
+        click_mark(&mut h, "rail:Vistas");
+        h.frame();
+        assert_eq!(
+            h.app.dock.rail_panel,
+            Some(crate::app::inspector::RailPanel::Views)
+        );
+        let after = h.app.free_area.unwrap();
+        assert!(
+            after.left() > before.left() + 200.0,
+            "{before:?} → {after:?}"
+        );
+        click_mark(&mut h, "rail:Capas");
+        assert_eq!(
+            h.app.dock.rail_panel,
+            Some(crate::app::inspector::RailPanel::Layers)
+        );
+        click_mark(&mut h, "rail:Capas");
+        h.frame();
+        assert_eq!(h.app.dock.rail_panel, None);
+        assert!((h.app.free_area.unwrap().left() - before.left()).abs() < 1.0);
+    }
+
+    /// ID4: loose, the inspector comes up beside what is chosen, without
+    /// covering it, and goes when nothing is; pinned, it takes the right
+    /// side and shows the view.
+    #[test]
+    fn the_inspector_comes_and_goes() {
+        let mut h = new_ui();
+        assert!(!h.app.prefs.inspector_pinned);
+        assert!(
+            marked(&h.ctx, "inspector").is_none(),
+            "nothing chosen, no inspector"
+        );
+        click_mark(&mut h, "tile:Muro");
+        h.click_at(p(0.0, 0.0));
+        h.click_at(p(3.0, 0.0));
+        h.key(Key::Escape);
+        h.key(Key::Escape);
+        h.click_at(p(1.5, 0.0));
+        h.frame();
+        h.frame();
+        assert_eq!(h.app.ed.selection.len(), 1);
+        let ins = marked(&h.ctx, "inspector").expect("the inspector is shown");
+        let wall = h.app.selection_on_screen().unwrap();
+        assert!(!ins.intersects(wall), "beside the wall: {ins:?} {wall:?}");
+        h.key(Key::Escape);
+        h.frame();
+        assert!(h.app.ed.selection.is_empty());
+        assert!(
+            marked(&h.ctx, "inspector").is_none(),
+            "gone with the selection"
+        );
+        // Pinned: on the right, the drawing framed in what is left.
+        let before = h.app.free_area.unwrap();
+        h.app.set_inspector_pinned(true);
+        h.frame();
+        h.frame();
+        let ins = marked(&h.ctx, "inspector").expect("pinned, with the view");
+        assert!(ins.right() > SCREEN.0 - 30.0);
+        assert!(h.app.free_area.unwrap().right() < before.right() - 200.0);
+        h.app.prefs.inspector_pinned = false;
+    }
 }

@@ -58,6 +58,12 @@ pub struct DockState {
     pub row_w: f32,
     /// The width of the Modificar tray in the last frame.
     pub tray_w: f32,
+    /// The panel of the rail that is open (Vistas, Recursos, Capas).
+    pub rail_panel: Option<super::inspector::RailPanel>,
+    /// Where the loose inspector is, for what it is about.
+    pub inspector_at: Option<(u64, Pos2)>,
+    /// The loose inspector was closed for this selection.
+    pub inspector_closed: Option<u64>,
     /// Where Deshacer is, for its history.
     pub undo_rect: Option<Rect>,
 }

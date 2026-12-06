@@ -22,11 +22,12 @@ const EDGE: f32 = 10.0;
 /// Air between two pieces.
 const GAP: f32 = 8.0;
 /// The width of the Properties and navigator cards.
-const SIDE: f32 = 300.0;
+pub(super) const SIDE: f32 = 300.0;
 
 /// The ids of the pieces, to keep the dialogs over them.
-const PIECES: [&str; 7] = [
+const PIECES: [&str; 8] = [
     "d-top",
+    "d-inspector",
     "d-tier",
     "d-rail",
     "d-nav",
@@ -35,7 +36,7 @@ const PIECES: [&str; 7] = [
     "d-command",
 ];
 
-fn piece_frame(p: &Palette) -> egui::Frame {
+pub(super) fn piece_frame(p: &Palette) -> egui::Frame {
     egui::Frame::new()
         .fill(p.panel)
         .corner_radius(CornerRadius::same(14))
@@ -49,7 +50,7 @@ fn piece_frame(p: &Palette) -> egui::Frame {
         .inner_margin(egui::Margin::symmetric(8, 5))
 }
 
-fn show_piece(
+pub(super) fn show_piece(
     ctx: &egui::Context,
     id: &str,
     at: Pos2,
@@ -174,14 +175,12 @@ impl ArchiSimApp {
         let rail_w = RAIL_WIDTH + 12.0;
         let nav_x = left0 + rail_w + GAP;
         let mut left_edge = nav_x;
-        if self.show_navigator {
+        if self.dock.rail_panel.is_some() {
             left_edge += SIDE + GAP;
         }
-        let right_edge = if self.show_properties {
-            right0 - SIDE - GAP
-        } else {
-            right0
-        };
+        // The inspector, pinned, takes the right side; loose, it floats.
+        let pinned = self.prefs.inspector_pinned;
+        let right_edge = if pinned { right0 - SIDE - GAP } else { right0 };
         let free = Rect::from_min_max(
             Pos2::new(left_edge, body_top),
             Pos2::new(
@@ -226,11 +225,11 @@ impl ArchiSimApp {
             |ui| {
                 ui.set_width(RAIL_WIDTH + 4.0);
                 crate::profile::time("disciplinas", || self.discipline_rail(ui));
-                self.rail_panels(ui);
+                self.rail_buttons(ui);
             },
         );
         let body_h = (body_bottom - body_top).max(80.0);
-        if self.show_navigator {
+        if let Some(panel) = self.dock.rail_panel {
             show_piece(
                 &ctx,
                 "d-nav",
@@ -241,40 +240,15 @@ impl ArchiSimApp {
                     let size = Vec2::new(SIDE - 16.0, body_h - 12.0);
                     ui.set_min_size(size);
                     ui.set_max_size(size);
-                    crate::profile::time("navegador", || self.navigator(ui));
+                    crate::profile::time("panel del carril", || self.rail_panel_ui(ui, panel));
                 },
             );
         }
-        if self.show_properties {
-            show_piece(
-                &ctx,
-                "d-props",
-                Pos2::new(right0 - SIDE, body_top),
-                Align2::LEFT_TOP,
-                frame,
-                |ui| {
-                    let size = Vec2::new(SIDE - 16.0, body_h - 12.0);
-                    ui.set_min_size(size);
-                    ui.set_max_size(size);
-                    ui.horizontal(|ui| {
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if super::widgets::icon_button(
-                                ui,
-                                Icon::Close,
-                                "Cerrar las propiedades",
-                                false,
-                            )
-                            .clicked()
-                            {
-                                self.show_properties = false;
-                            }
-                        });
-                    });
-                    crate::profile::time("propiedades", || self.properties_panel(ui, SIDE - 16.0));
-                },
-            );
-        }
-        // The tool bar, centred on the free room.
+        let lower = Rect::from_min_max(
+            Pos2::new(left_edge, body_top),
+            Pos2::new(right0, body_bottom.max(body_top + 80.0)),
+        );
+        crate::profile::time("inspector", || self.inspector(&ctx, frame, lower, SIDE));
         // The tool bar, centred on the drawing but never past the
         // window's edges; its row has always the same height, so it does
         // not move when the tier over it comes and goes.
@@ -342,43 +316,6 @@ impl ArchiSimApp {
         if matches!(self.mode, ViewMode::Plan | ViewMode::ThreeD) {
             self.street_bar(&ctx, free);
         }
-    }
-
-    /// Under the disciplines: the navigator and Properties, which come and
-    /// go (until ID3 and ID4 give them their places).
-    fn rail_panels(&mut self, ui: &mut Ui) {
-        let p = Palette::current(ui.ctx());
-        ui.add_space(6.0);
-        let (line, _) = ui.allocate_exact_size(Vec2::new(RAIL_WIDTH, 9.0), Sense::hover());
-        ui.painter()
-            .hline(line.x_range(), line.center().y, Stroke::new(1.0, p.line));
-        ui.vertical_centered(|ui| {
-            ui.spacing_mut().item_spacing.y = 4.0;
-            let blue = super::toolbox::Hue {
-                main: p.accent,
-                soft: p.accent_soft,
-                ink: p.accent,
-            };
-            let r =
-                super::toolbox::rail_button(ui, self.show_navigator, blue, p.text, |pa, r, c| {
-                    icons::paint(pa, r, Icon::Folder, c)
-                });
-            super::missions_ui::mark(ui.ctx(), "rail:Vistas", r.rect);
-            if r.on_hover_text("Vistas, planos, tipos y módulos: el navegador del proyecto")
-                .clicked()
-            {
-                self.show_navigator = !self.show_navigator;
-            }
-            let r =
-                super::toolbox::rail_button(ui, self.show_properties, blue, p.text, |pa, r, c| {
-                    icons::paint(pa, r, Icon::SidebarRight, c)
-                });
-            if r.on_hover_text("Propiedades de lo elegido (o de la vista) y capas del dibujo")
-                .clicked()
-            {
-                self.show_properties = !self.show_properties;
-            }
-        });
     }
 
     /// The top bar: menu, project, Deshacer, the level and the scale,
@@ -470,6 +407,15 @@ impl ArchiSimApp {
                     ui.label(egui::RichText::new("Esta vista").size(10.5).color(p.muted));
                     ui.horizontal_wrapped(|ui| self.view_controls(ui));
                     ui.separator();
+                    if ui
+                        .button("Propiedades de la vista…")
+                        .on_hover_text("Fija el inspector a la derecha: con nada elegido enseña la vista")
+                        .clicked()
+                    {
+                        self.ed.selection.clear();
+                        self.set_inspector_pinned(true);
+                        ui.close();
+                    }
                     if ui.button("Estilos de presentación…").clicked() {
                         self.pick(super::toolbox::Pick::Action(super::toolbox::Action::Styles));
                         ui.close();
