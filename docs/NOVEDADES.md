@@ -8,6 +8,12 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+## 0.138.0
+
+- **El carril con Vistas, Recursos y Capas**: bajo las disciplinas, tres botones abren un panel pegado al carril (uno cada vez) y el dibujo se encuadra en lo que queda. Vistas: plantas, secciones, alzados, 3D, planos y tablas. Recursos: lo construido por tipos, las disciplinas, los módulos, Tipos y materiales y la Biblioteca. Capas: las del dibujo 2D. Ya no hay navegador fijo.
+- **El inspector**: al elegir algo, o al coger una herramienta, sale un inspector junto a lo elegido, sin taparlo, y se va al soltar la selección; se puede arrastrar o cerrar. Con la chincheta queda fijo a la derecha, de arriba abajo, y con nada elegido enseña la vista (también desde Aspecto → «Propiedades de la vista…»). El programa recuerda si lo quieres fijo.
+- **Varios elegidos**: el inspector cuenta lo elegido por clases y «Solo estos» deja elegidos solo los de una clase.
+
 ## 0.137.0
 
 - **Interfaz centrada en el dibujo, primera parte**: el dibujo ocupa toda la ventana y alrededor solo quedan una barra fina arriba, el carril de disciplinas a la izquierda y la barra de herramientas abajo. La de antes sigue en Vista → «Interfaz clásica».

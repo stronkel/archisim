@@ -6,6 +6,18 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-06 (226) · v0.138: interfaz centrada en el dibujo, ID3 e ID4
+
+Rama `bloque/interfaz-id3-id4`, sobre la 0.137. Sin cambios de formato.
+
+- **Hecho** (Antonio, 06/12/2026: «de momento va bien, ponte con ID3 e ID4»):
+  - **ID3, el carril** (`app/inspector.rs`): bajo las disciplinas, Vistas, Recursos y Capas. Cada uno abre un panel pegado al carril (uno cada vez; otro clic lo cierra) y el dibujo se encuadra en lo que queda. Vistas lleva plantas y vistas guardadas, 3D, secciones y alzados, planos y tablas; Recursos, botones a Tipos y materiales, Biblioteca y Muros cortina, las disciplinas con su ojo y candado, el modelo por tipos y los módulos; Capas, las del dibujo 2D. El navegador fijo y el botón de Propiedades del carril desaparecen en la interfaz nueva.
+  - **ID4, el inspector**: sale al elegir algo o al coger una herramienta (con su tipo y opciones), junto a lo elegido en planta sin taparlo (a la derecha si cabe, si no a la izquierda), o a la derecha del dibujo en las demás vistas. Se va al soltar la selección; se arrastra; su X lo cierra hasta que eliges otra cosa. La chincheta lo fija a la derecha de arriba abajo (el dibujo se recoloca) y con nada elegido enseña la vista; se recuerda en las preferencias (`inspector_fijo`). Aspecto → «Propiedades de la vista…» lo fija y enseña la vista.
+  - **Varios elegidos**: el resumen cuenta todas las clases (antes solo siete) y «Solo estos» deja la selección en una clase.
+  - Pruebas `the_rail_opens_its_panels` y `the_inspector_comes_and_goes`; las de la app pasan; vista con la app de verdad (Xvfb): reposo, un local elegido con el inspector al lado, Vistas, Recursos, Capas, fijado sin selección y 30 elementos elegidos.
+- **Pendiente**: ID5 (cambiador de vistas, dos vistas en una pestaña, lista de planos), ID6 (Aspecto unificado), ID7 (documentos y tipos como pestañas, Archivo, Entregar, campana) e ID8. «Solo estos» habla de «Hueco» para puertas y ventanas (el nombre de la clase de siempre).
+- **Qué debe probar Antonio**: en la 0.138, elige un muro, una puerta y un mueble: el inspector sale al lado; muévelo arrastrándolo y suelta con Esc. Fíjalo con la chincheta y quita la selección: enseña la vista. Abre Vistas, Recursos y Capas desde el carril y cambia de planta y de vista desde Vistas. Haz una ventana de selección grande y usa «Solo estos». Dime si el inspector suelto te estorba o prefieres tenerlo fijo por defecto.
+
 ## 2026-12-05 (225) · v0.137: interfaz centrada en el dibujo, ID1 e ID2
 
 Rama `bloque/interfaz-dibujo`, sobre la 0.136. Sin cambios de formato.

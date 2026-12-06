@@ -2062,29 +2062,47 @@ impl ArchiSimApp {
                 _ => None,
             })
             .collect();
-        let count = |f: fn(&Element) -> bool| many.iter().filter(|e| f(e)).count();
-        let openings = count(|e| matches!(e, Element::Opening(_)));
-        let slabs = count(|e| matches!(e, Element::Slab(_)));
-        let annotations = count(|e| matches!(e, Element::Dimension(_) | Element::Mark(_)));
-        let drafts = count(|e| matches!(e, Element::Draft(_)));
-        let rooms = count(|e| matches!(e, Element::Room(_)));
-        let tags = count(|e| matches!(e, Element::Tag(_)));
         props::title(ui, &format!("{} elementos seleccionados", many.len()));
+        // What is chosen, by kind: a click keeps only that kind (as the
+        // filter of the selection).
+        let mut kinds: Vec<(&'static str, usize)> = Vec::new();
+        for e in many {
+            let name = super::context_bar::element_name(e);
+            match kinds.iter_mut().find(|(n, _)| *n == name) {
+                Some(k) => k.1 += 1,
+                None => kinds.push((name, 1)),
+            }
+        }
+        kinds.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+        let mut keep: Option<&'static str> = None;
         group(ui, "many-summary", "Selección", |ui| {
-            for (name, n) in [
-                ("Muros", walls.len()),
-                ("Puertas y ventanas", openings),
-                ("Forjados", slabs),
-                ("Cotas", annotations),
-                ("Dibujo 2D", drafts),
-                ("Locales", rooms),
-                ("Etiquetas", tags),
-            ] {
-                if n > 0 {
-                    text_row(ui, name, "", &n.to_string());
-                }
+            for (name, n) in &kinds {
+                row(ui, name, "", |ui, w| {
+                    ui.horizontal(|ui| {
+                        ui.label(n.to_string());
+                        if kinds.len() > 1
+                            && ui
+                                .add_sized(
+                                    [w - 40.0, 20.0],
+                                    egui::Button::new("Solo estos").small(),
+                                )
+                                .on_hover_text(format!(
+                                    "Deja elegidos solo los de la clase «{name}»"
+                                ))
+                                .clicked()
+                        {
+                            keep = Some(name);
+                        }
+                    });
+                });
             }
         });
+        if let Some(name) = keep {
+            self.ed
+                .selection
+                .retain(|e| super::context_bar::element_name(e) == name);
+            return;
+        }
         self.mass_operations(ui, many);
         self.phase_group(ui, "many-phase", many);
         let movable: Vec<Element> = many

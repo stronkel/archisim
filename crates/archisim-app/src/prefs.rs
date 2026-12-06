@@ -95,6 +95,9 @@ pub struct Prefs {
     /// Properties side by side. Off by default; it goes when the new one is
     /// done (ID8).
     pub interface_classic: bool,
+    /// The inspector pinned to the right (drawing-centred interface); if
+    /// not, it comes up beside what is chosen.
+    pub inspector_pinned: bool,
     /// Look for a new version on GitHub when ArchiSim opens.
     pub check_updates: bool,
     /// A version the user chose not to be told about again.
@@ -173,6 +176,7 @@ impl Default for Prefs {
             ribbon_compact: false,
             floating_panels: false,
             interface_classic: false,
+            inspector_pinned: false,
             check_updates: true,
             skipped_version: None,
             finger_draws: None,
@@ -231,6 +235,7 @@ impl Prefs {
             "cinta_recogida": self.ribbon_compact,
             "paneles_flotantes": self.floating_panels,
             "interfaz_clasica": self.interface_classic,
+            "inspector_fijo": self.inspector_pinned,
             "buscar_actualizaciones": self.check_updates,
             "version_saltada": self.skipped_version,
             "dedo_dibuja": self.finger_draws,
@@ -323,6 +328,7 @@ impl Prefs {
             ribbon_compact: flag("cinta_recogida", d.ribbon_compact),
             floating_panels: flag("paneles_flotantes", d.floating_panels),
             interface_classic: flag("interfaz_clasica", d.interface_classic),
+            inspector_pinned: flag("inspector_fijo", d.inspector_pinned),
             check_updates: flag("buscar_actualizaciones", d.check_updates),
             skipped_version: v["version_saltada"].as_str().map(str::to_string),
             finger_draws: v["dedo_dibuja"].as_bool(),
@@ -342,6 +348,7 @@ impl Prefs {
                 // The tests click where the plan was drawn side by side.
                 floating_panels: false,
                 interface_classic: true,
+                inspector_pinned: false,
                 ..Default::default()
             };
         }
@@ -420,6 +427,7 @@ mod tests {
             ribbon_compact: true,
             floating_panels: false,
             interface_classic: true,
+            inspector_pinned: true,
             check_updates: false,
             skipped_version: Some("0.81.0".into()),
             finger_draws: Some(true),

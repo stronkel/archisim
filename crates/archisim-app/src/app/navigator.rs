@@ -148,7 +148,7 @@ impl ArchiSimApp {
             });
     }
 
-    fn nav_views(&mut self, ui: &mut Ui) {
+    pub(super) fn nav_views(&mut self, ui: &mut Ui) {
         /// A saved view of a level: id, name and whether it is a ceiling plan.
         type SavedRow = (archisim_core::PlanViewId, String, bool);
         let levels: Vec<(LevelId, String, f64)> = self
@@ -397,7 +397,7 @@ impl ArchiSimApp {
         }
     }
 
-    fn nav_sheets(&mut self, ui: &mut Ui) {
+    pub(super) fn nav_sheets(&mut self, ui: &mut Ui) {
         let active = self.tabs.get(self.active_tab).map(|t| t.kind);
         let mut new = false;
         let mut new_drafting = false;
@@ -804,7 +804,7 @@ impl ArchiSimApp {
         ]
     }
 
-    fn nav_model(&mut self, ui: &mut Ui) {
+    pub(super) fn nav_model(&mut self, ui: &mut Ui) {
         let p = Palette::current(ui.ctx());
         // Counted once per change of the model or the level: counting the
         // elements of every type at every frame took most of a big
@@ -1011,7 +1011,7 @@ pub(super) fn nav_section_pub(ui: &mut Ui, id: &str, title: &str, add: impl FnOn
     nav_section(ui, id, title, add)
 }
 
-fn nav_section(ui: &mut Ui, id: &str, title: &str, add: impl FnOnce(&mut Ui)) {
+pub(super) fn nav_section(ui: &mut Ui, id: &str, title: &str, add: impl FnOnce(&mut Ui)) {
     let p = Palette::current(ui.ctx());
     let id = ui.make_persistent_id(id);
     let mut state = CollapsingState::load_with_default_open(ui.ctx(), id, true);

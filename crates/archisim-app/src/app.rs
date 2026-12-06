@@ -3658,6 +3658,7 @@ mod guides;
 mod handles;
 mod hatch_ui;
 mod icons;
+mod inspector;
 mod keypad_ui;
 mod levels_ui;
 mod library_ui;
