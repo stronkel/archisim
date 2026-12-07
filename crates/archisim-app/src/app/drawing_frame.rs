@@ -13,7 +13,7 @@ use eframe::egui::{
 
 use super::icons::{self, Icon};
 use super::tabs::TabKind;
-use super::theme::{self, Palette};
+use super::theme::Palette;
 use super::widgets::strong_font;
 use super::{ArchiSimApp, Tool, ViewMode, RAIL_WIDTH};
 
@@ -78,11 +78,12 @@ impl ArchiSimApp {
         if self.prefs.interface_classic || self.maquette {
             return;
         }
-        if (self.dock.tray.is_some() || self.dock.history)
+        if (self.dock.tray.is_some() || self.dock.history || self.dock.aspect_at.is_some())
             && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
         {
             self.dock.tray = None;
             self.dock.history = false;
+            self.dock.aspect_at = None;
             return;
         }
         let typing = crate::app::typing_in_text(ctx);
@@ -339,6 +340,7 @@ impl ArchiSimApp {
         }
         self.dock_tray(&ctx, dock);
         self.undo_history(&ctx);
+        self.aspect_panel(&ctx);
         let (t, d) = (top.height(), dock.height().max(1.0));
         if (t - self.dock.top_h).abs() > 0.5 || (d - self.dock.dock_h).abs() > 0.5 {
             self.dock.top_h = t;
@@ -368,7 +370,10 @@ impl ArchiSimApp {
             let logo = logo.on_hover_text("Archivo, Edición, Vista, Colaboración y Ayuda");
             egui::Popup::menu(&logo).show(|ui| {
                 ui.set_min_width(220.0);
-                if ui.button("Inicio: proyectos abiertos y recientes").clicked() {
+                if ui
+                    .button("Inicio: proyectos abiertos y recientes")
+                    .clicked()
+                {
                     self.start.open = true;
                     self.start.section = super::start_ui::StartSection::Home;
                     ui.close();
@@ -427,41 +432,7 @@ impl ArchiSimApp {
                     ui.horizontal(|ui| self.view_controls(ui));
                 });
             }
-            let aspect = ui.add(
-                egui::Button::new(egui::RichText::new("Aspecto").size(12.0).color(p.text))
-                    .stroke(Stroke::new(1.0, p.line)),
-            );
-            super::missions_ui::mark(ui.ctx(), "bar:Aspecto", aspect.rect);
-            let aspect = aspect.on_hover_text("Cómo se ve esta vista: escala, líneas, estilo y, en 3D, proyección, caja de sección y entramado");
-            egui::Popup::menu(&aspect)
-                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-                .show(|ui| {
-                    ui.set_min_width(360.0);
-                    ui.label(egui::RichText::new("Esta vista").size(10.5).color(p.muted));
-                    ui.horizontal_wrapped(|ui| self.view_controls(ui));
-                    ui.separator();
-                    if ui
-                        .button("Propiedades de la vista…")
-                        .on_hover_text("Fija el inspector a la derecha: con nada elegido enseña la vista")
-                        .clicked()
-                    {
-                        self.ed.selection.clear();
-                        self.set_inspector_pinned(true);
-                        ui.close();
-                    }
-                    if ui.button("Estilos de presentación…").clicked() {
-                        self.pick(super::toolbox::Pick::Action(super::toolbox::Action::Styles));
-                        ui.close();
-                    }
-                    let dark = ui.ctx().global_style().visuals.dark_mode;
-                    if ui
-                        .button(if dark { "Tema claro" } else { "Tema oscuro" })
-                        .clicked()
-                    {
-                        self.dark = !dark;
-                        theme::apply(ui.ctx(), self.dark);
-                    }
-                });
+            self.aspect_button(ui);
             thin_rule(ui);
             // The views open, in what is left before the right side.
             let right_w = if self.team.is_some() { 520.0 } else { 360.0 };
@@ -471,9 +442,7 @@ impl ArchiSimApp {
                 egui::Layout::left_to_right(egui::Align::Center),
                 |ui| {
                     ui.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));
-                    crate::profile::time("pestañas de vistas", || {
-                        self.tab_strip_styled(ui, true)
-                    });
+                    crate::profile::time("pestañas de vistas", || self.tab_strip_styled(ui, true));
                 },
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

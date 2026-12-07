@@ -68,6 +68,10 @@ pub struct DockState {
     pub inspector_closed: Option<u64>,
     /// Where Deshacer is, for its history.
     pub undo_rect: Option<Rect>,
+    /// The panel Aspecto is open, with its top left corner here.
+    pub aspect_at: Option<Pos2>,
+    /// Where its button is (a click on it toggles; elsewhere closes).
+    pub aspect_button: Option<Rect>,
 }
 
 /// Below this width of the window the bar shows only drawings.

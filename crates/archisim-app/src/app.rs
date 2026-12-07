@@ -3612,6 +3612,7 @@ pub(super) fn text_edit_committed_hint(
 }
 
 mod annotation_ui;
+mod aspect_ui;
 mod background;
 mod blocks_ui;
 mod bottom_segments;

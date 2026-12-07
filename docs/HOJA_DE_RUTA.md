@@ -361,6 +361,6 @@ Pedido de Antonio: «un cambio más grande, como Synaps: más elegante, la panta
 | ID3 | Carril de disciplinas con Vistas, Recursos y Capas | Hecho en 0.138 |
 | ID4 | Inspector suelto o fijado, también con varios | Hecho en 0.138 |
 | ID5 | Cambiador de vistas, dos vistas en una pestaña, lista de planos | Hecho en 0.139 |
-| ID6 | Aspecto de la vista en un solo panel | Pendiente |
+| ID6 | Aspecto de la vista en un solo panel | ✅ v0.140 |
 | ID7 | Documentos y tipos como pestañas, Archivo, Entregar y avisos | Pendiente |
 | ID8 | Maqueta con las mismas piezas, portátil, tema oscuro, misiones; fuera la interfaz clásica | Pendiente |
