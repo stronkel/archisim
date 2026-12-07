@@ -197,10 +197,43 @@ impl ArchiSimApp {
             full
         };
         ui.painter().rect_filled(full, CornerRadius::ZERO, p.ground);
-        ui.scope_builder(egui::UiBuilder::new().max_rect(view_rect), |ui| {
-            ui.spacing_mut().item_spacing.y = 0.0;
-            self.active_view_ui(ui);
-        });
+        // Two views side by side (ID5): parted in the free room, each
+        // reaching the window's edge on its own side.
+        let room = Rect::from_min_max(
+            Pos2::new(free.left(), full.top()),
+            Pos2::new(free.right(), full.bottom()),
+        );
+        let split = if self.mode == ViewMode::Schedule {
+            None
+        } else {
+            self.split_rooms(room)
+        };
+        match split {
+            Some((mut mine, mut other, divider)) => {
+                for r in [&mut mine, &mut other] {
+                    if r.left() <= room.left() + 0.5 {
+                        r.min.x = full.left();
+                    }
+                    if r.right() >= room.right() - 0.5 {
+                        r.max.x = full.right();
+                    }
+                }
+                ui.scope_builder(egui::UiBuilder::new().max_rect(mine), |ui| {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    self.active_view_ui(ui);
+                });
+                ui.scope_builder(egui::UiBuilder::new().max_rect(other), |ui| {
+                    crate::profile::time("vista al lado", || self.beside_view(ui, other));
+                });
+                self.split_divider(ui, room, divider);
+            }
+            None => {
+                ui.scope_builder(egui::UiBuilder::new().max_rect(view_rect), |ui| {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    self.active_view_ui(ui);
+                });
+            }
+        }
         let frame = piece_frame(&p);
         // The top bar.
         let w = right0 - left0;

@@ -893,6 +893,8 @@ pub struct ArchiSimApp {
     pub floating: floating::Measured,
     /// The tool bar of the drawing-centred interface.
     pub dock: dock::DockState,
+    /// A view beside the one being worked in (ID5).
+    pub split: Option<split_view::Split>,
     pub free_area: Option<Rect>,
     /// Counts messages, to know when the last one appeared.
     message_serial: u64,
@@ -1246,6 +1248,7 @@ impl ArchiSimApp {
             side_width: SIDE_WIDTH,
             floating: floating::Measured::default(),
             dock: dock::DockState::default(),
+            split: None,
             free_area: None,
             message_serial: 0,
             message_seen: (0, 0.0),
@@ -3715,6 +3718,7 @@ mod sheet_drop;
 mod sheet_ui;
 mod sketch_pick;
 mod sketch_ui;
+mod split_view;
 mod stair_ui;
 mod start_ui;
 mod street_bar;

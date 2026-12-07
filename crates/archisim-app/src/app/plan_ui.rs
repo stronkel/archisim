@@ -1991,7 +1991,7 @@ impl ArchiSimApp {
         }
     }
 
-    fn draw_plan(&mut self, ctx: &egui::Context, painter: &egui::Painter, rect: Rect) {
+    pub(super) fn draw_plan(&mut self, ctx: &egui::Context, painter: &egui::Painter, rect: Rect) {
         let ppp = ctx.pixels_per_point();
         let size = [
             (rect.width() * ppp).round().max(1.0) as usize,

@@ -175,7 +175,9 @@ impl ArchiSimApp {
         if self.prefs.inspector_pinned {
             return true;
         }
-        let something = !self.ed.selection.is_empty() || self.tool != Tool::Arrow;
+        let something = !self.ed.selection.is_empty()
+            || self.tool != Tool::Arrow
+            || (matches!(self.mode, ViewMode::Sheet(_)) && self.sheet_sel.is_some());
         something
             && !matches!(self.mode, ViewMode::Schedule)
             && self.dock.inspector_closed != Some(self.inspector_key())
@@ -188,6 +190,7 @@ impl ArchiSimApp {
             format!("{e:?}").hash(&mut h);
         }
         format!("{:?}", self.tool).hash(&mut h);
+        format!("{:?}", self.sheet_sel).hash(&mut h);
         h.finish()
     }
 

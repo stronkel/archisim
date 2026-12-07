@@ -34,6 +34,8 @@ pub enum Tray {
     Group(&'static str),
     /// Línea, Relleno, Texto and Cota of the 2D drawing, and the search.
     More,
+    /// The views to put on the sheet in hand (ID5).
+    Views,
 }
 
 /// The state of the bar, kept between frames.
@@ -342,6 +344,29 @@ impl ArchiSimApp {
             self.toggle_tray(Tray::Modify, r.rect.center().x);
         }
         separator(ui, compact);
+        // On a sheet, first the views to put on it.
+        if matches!(self.mode, ViewMode::Sheet(_)) {
+            let r = bar_button(
+                ui,
+                "views",
+                Mark::Icon(Icon::Plan),
+                "Vista",
+                self.dock.tray == Some(Tray::Views),
+                true,
+                hue,
+                true,
+                None,
+                compact,
+            );
+            super::missions_ui::mark(ui.ctx(), "dock:Vista", r.rect);
+            let at = r.rect.center().x;
+            if r.on_hover_text("Colocar en el plano una planta, sección, alzado, vista guardada, vista de dibujo o la vista 3D, a su escala")
+                .clicked()
+            {
+                self.toggle_tray(Tray::Views, at);
+            }
+            separator(ui, compact);
+        }
         // The tools of the discipline.
         for t in self.discipline.tiles() {
             self.dock_tile(ui, t, hue, compact);
@@ -540,12 +565,14 @@ impl ArchiSimApp {
             Tray::Modify => self.dock.tray_w.max(300.0),
             Tray::Group(_) => 240.0,
             Tray::More => 560.0,
+            Tray::Views => 300.0,
         };
         let lo = screen.left() + 10.0;
         let left =
             (self.dock.tray_at - width / 2.0).clamp(lo, (screen.right() - width - 10.0).max(lo));
         let mut picked_act: Option<(Act, Option<(String, Mark)>)> = None;
         let mut picked: Option<Pick> = None;
+        let mut placed: Option<(super::sheet_drop::Drop, String)> = None;
         let area = egui::Area::new(Id::unique("dock-tray"))
             .order(egui::Order::Foreground)
             .pivot(Align2::LEFT_BOTTOM)
@@ -632,6 +659,11 @@ impl ArchiSimApp {
                                     }
                                 }
                             }
+                            Tray::Views => {
+                                if let Some(d) = self.views_tray(ui) {
+                                    placed = Some(d);
+                                }
+                            }
                             Tray::More => {
                                 ui.label(
                                     egui::RichText::new("Dibujo 2D y anotación")
@@ -667,6 +699,9 @@ impl ArchiSimApp {
         } else if let Some(pk) = picked {
             self.dock.tray = None;
             self.pick(pk);
+        } else if let Some((what, label)) = placed {
+            self.dock.tray = None;
+            self.place_on_sheet_centre(what, &label);
         } else if area.response.clicked_elsewhere()
             && ctx.input(|i| i.pointer.any_click())
             && !ctx
@@ -675,6 +710,89 @@ impl ArchiSimApp {
         {
             self.dock.tray = None;
         }
+    }
+}
+
+impl ArchiSimApp {
+    /// The views that can go on a sheet, by group; a click places one.
+    fn views_tray(&mut self, ui: &mut Ui) -> Option<(super::sheet_drop::Drop, String)> {
+        use super::sheet_drop::Drop;
+        let p = Palette::current(ui.ctx());
+        let model = self.ed.model();
+        let mut groups: Vec<(&str, Vec<(Drop, String)>)> = Vec::new();
+        let mut levels: Vec<_> = model
+            .levels()
+            .iter()
+            .map(|l| (l.elevation, l.id, l.name.clone()))
+            .collect();
+        levels.sort_by(|a, b| b.0.total_cmp(&a.0));
+        groups.push((
+            "Plantas",
+            levels
+                .into_iter()
+                .map(|(_, id, n)| (Drop::Level(id), n))
+                .collect(),
+        ));
+        let saved: Vec<_> = model
+            .plan_views()
+            .map(|v| (Drop::View(v.id), v.name.clone()))
+            .collect();
+        if !saved.is_empty() {
+            groups.push(("Vistas guardadas", saved));
+        }
+        let sections: Vec<_> = model
+            .sections()
+            .map(|s| (Drop::Section(s.id), s.title()))
+            .collect();
+        if !sections.is_empty() {
+            groups.push(("Secciones y alzados", sections));
+        }
+        let drafts: Vec<_> = model
+            .draft_views()
+            .iter()
+            .map(|d| (Drop::Drafting(d.id), d.name.clone()))
+            .collect();
+        if !drafts.is_empty() {
+            groups.push(("Vistas de dibujo", drafts));
+        }
+        groups.push((
+            "3D",
+            vec![(Drop::ThreeD, "Vista 3D (axonometría)".to_string())],
+        ));
+        let mut chosen = None;
+        egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
+            for (title, items) in &groups {
+                ui.label(egui::RichText::new(*title).size(10.5).color(p.muted));
+                for (what, name) in items {
+                    let r = ui.add(
+                        egui::Button::new(egui::RichText::new(name).size(12.5))
+                            .fill(Color32::TRANSPARENT)
+                            .min_size(Vec2::new(270.0, 26.0)),
+                    );
+                    if r.on_hover_text("Clic: se coloca en el centro del plano a su escala; luego arrástrala. También puedes arrastrarla desde Vistas").clicked() {
+                        chosen = Some((*what, name.clone()));
+                    }
+                }
+                ui.add_space(4.0);
+            }
+        });
+        chosen
+    }
+
+    /// Places a view in the middle of the sheet in hand.
+    pub(super) fn place_on_sheet_centre(&mut self, what: super::sheet_drop::Drop, label: &str) {
+        let ViewMode::Sheet(id) = self.mode else {
+            return;
+        };
+        let Some(sheet) = self.ed.model().sheet(id).cloned() else {
+            return;
+        };
+        let mm = 0.001;
+        let centre = archisim_core::Point2::new(
+            (sheet.width - archisim_plan::sheet::TITLE_W / 2.0) * mm / 2.0 + 0.01,
+            sheet.height * mm / 2.0 + 0.02,
+        );
+        self.place_dropped(what, label, centre);
     }
 }
 

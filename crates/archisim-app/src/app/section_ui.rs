@@ -65,6 +65,13 @@ const STASHED: usize = 4;
 
 /// The drawing of the section shown, worked out once per revision of the
 /// model, and its picture on screen.
+impl SectionCache {
+    /// The lowest and highest point of its drawing.
+    pub(super) fn bounds(&self) -> (archisim_core::Point2, archisim_core::Point2) {
+        (self.drawing.lo, self.drawing.hi)
+    }
+}
+
 pub struct SectionCache {
     pub(super) revision: u64,
     pub(super) section: SectionId,
@@ -178,7 +185,7 @@ impl ArchiSimApp {
     /// Keeps the drawing of the section shown up to date. Working it out
     /// can take seconds in a big building: then it is done on another
     /// thread while the one before stays on screen.
-    fn refresh_section(&mut self, ctx: &egui::Context, id: SectionId) {
+    pub(super) fn refresh_section(&mut self, ctx: &egui::Context, id: SectionId) {
         let revision = self.ed.revision();
         let phase_view = self.phase_view;
         let up_to_date = |c: &SectionCache| {
@@ -712,7 +719,12 @@ impl ArchiSimApp {
         }
     }
 
-    fn draw_section(&mut self, ctx: &egui::Context, painter: &egui::Painter, rect: Rect) {
+    pub(super) fn draw_section(
+        &mut self,
+        ctx: &egui::Context,
+        painter: &egui::Painter,
+        rect: Rect,
+    ) {
         let ppp = ctx.pixels_per_point();
         let size = [
             (rect.width() * ppp).round().max(1.0) as usize,
