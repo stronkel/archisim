@@ -1196,7 +1196,7 @@ impl ArchiSimApp {
 
     /// «Presentada» (W3): the plan in its presentation style; off, its
     /// technical drawing (F7).
-    fn presented_chip(&mut self, ui: &mut Ui) {
+    pub(super) fn presented_chip(&mut self, ui: &mut Ui) {
         let mut presented = !self.technical_look;
         chip(
             ui,
@@ -1209,7 +1209,7 @@ impl ArchiSimApp {
         }
     }
 
-    fn thin_lines_chip(&mut self, ui: &mut Ui) {
+    pub(super) fn thin_lines_chip(&mut self, ui: &mut Ui) {
         let mut print = !self.thin_lines;
         chip(
             ui,
@@ -1478,7 +1478,14 @@ impl ArchiSimApp {
             && self.message_undo == Some(self.ed.revision())
             && self.ed.undo_label().is_some();
         let screen = ctx.content_rect();
-        let lift = if self.maquette { 230.0 } else { 62.0 };
+        // Over the bar of tools in the interface centred on the drawing.
+        let lift = if self.maquette {
+            230.0
+        } else if !self.prefs.interface_classic {
+            self.dock.dock_h + 18.0
+        } else {
+            62.0
+        };
         let text = m.text.clone();
         let error = m.error;
         let mut undo_now = false;

@@ -14969,6 +14969,82 @@ mod drawing_interface {
         h.frame();
     }
 
+    /// Aspecto: one panel under its button; what is changed there is the
+    /// view's, kept with its level; Esc closes it.
+    #[test]
+    fn the_look_in_one_panel() {
+        use crate::app::aspect_ui::Shown;
+        use archisim_core::Category;
+        let mut h = new_ui();
+        click_mark(&mut h, "bar:Aspecto");
+        let panel = marked(&h.ctx, "aspect:panel").expect("the panel opens");
+        let button = marked(&h.ctx, "bar:Aspecto").unwrap();
+        assert!(panel.top() > button.bottom(), "under its button");
+        assert_eq!(h.app.category_shown(Category::Dimensions), Shown::Visible);
+        h.app
+            .set_category_shown(Category::Dimensions, Shown::Dimmed);
+        h.app.set_category_shown(Category::Openings, Shown::Hidden);
+        h.frame();
+        h.frame();
+        let level = h.app.ed.level;
+        let kept = h.model().level_style(level);
+        assert!(kept
+            .overrides
+            .get(&Category::Dimensions)
+            .is_some_and(|o| o.halftone));
+        assert!(kept.hidden.contains(&Category::Openings));
+        // Back to visible leaves no override behind.
+        h.app
+            .set_category_shown(Category::Dimensions, Shown::Visible);
+        assert!(!h
+            .app
+            .view_style
+            .overrides
+            .contains_key(&Category::Dimensions));
+        h.key(Key::Escape);
+        assert!(h.app.dock.aspect_at.is_none(), "Esc closes it");
+        assert!(marked(&h.ctx, "aspect:panel").is_none());
+    }
+
+    /// A view that follows a template: the panel says so, a change goes to
+    /// the template, and «Solo esta vista» lets the view go its own way.
+    #[test]
+    fn the_look_goes_to_the_template() {
+        use crate::app::aspect_ui::Shown;
+        use archisim_core::Category;
+        let mut h = new_ui();
+        let _ = h.app.ed.transact("Plantillas", |m| {
+            archisim_library::standards::add_schemes(m);
+            Ok(())
+        });
+        let id = h.model().view_templates().next().expect("a template").id;
+        h.app.apply_template(Some(id));
+        h.frame();
+        click_mark(&mut h, "bar:Aspecto");
+        for _ in 0..8 {
+            h.frame();
+        }
+        assert!(
+            marked(&h.ctx, "aspect:only-here").is_some(),
+            "the foot names the template"
+        );
+        h.app
+            .set_category_shown(Category::Dimensions, Shown::Hidden);
+        h.frame();
+        h.frame();
+        let t = h.model().view_template(id).unwrap();
+        assert!(
+            t.style.hidden.contains(&Category::Dimensions),
+            "to the template"
+        );
+        click_mark(&mut h, "aspect:only-here");
+        h.frame();
+        h.frame();
+        assert_eq!(h.app.view_style.template, None);
+        assert_eq!(h.model().level_style(h.app.ed.level).template, None);
+        assert!(marked(&h.ctx, "aspect:only-here").is_none());
+    }
+
     /// The drawing takes the whole window; the bars leave the middle free
     /// and the model is framed there.
     #[test]

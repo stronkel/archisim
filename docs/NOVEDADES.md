@@ -8,6 +8,11 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+## 0.140.0
+
+- **Aspecto de la vista en un solo panel**: el botón Aspecto de la barra de arriba reúne cómo se ve la vista: su plantilla, presentación y disciplina; qué se ve (cada disciplina, y cada categoría visible, atenuada u oculta); escala, plano de corte y detalle; y el sol. Abajo dice si el cambio va a la plantilla —y a cuántas vistas afecta— o solo a esta vista, con «Solo esta vista» para soltarla de la plantilla y «Editar a fondo…» para plumillas, colores y tramas. En 3D lleva proyección y caja de sección.
+- Los avisos con Deshacer salen por encima de la barra de herramientas.
+
 ## 0.139.0
 
 - **Dos vistas a la vez**: una planta y una sección (o dos plantas, o dos secciones) lado a lado en la misma ventana. Se abre con el botón derecho sobre una vista en Vistas o sobre su pestaña → «Abrir al lado», o con Ctrl + clic. Las dos están vivas: lo que cambias en una se ve en la otra. Un clic en la de al lado la convierte en la vista en la que trabajas y la otra pasa al lado; la línea del medio se arrastra para repartir el ancho, y la × de la de al lado la cierra.

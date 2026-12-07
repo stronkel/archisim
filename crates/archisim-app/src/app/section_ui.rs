@@ -906,7 +906,7 @@ impl ArchiSimApp {
 
     /// The style and discipline of a section's view, kept with the
     /// section, and the templates to give it.
-    fn section_look_group(&mut self, ui: &mut Ui, s: &archisim_core::SectionLine) {
+    pub(super) fn section_look_group(&mut self, ui: &mut Ui, s: &archisim_core::SectionLine) {
         let mut style = s.style.clone();
         let templates: Vec<(archisim_core::ViewTemplateId, String)> = self
             .ed

@@ -74,7 +74,7 @@ Cada fase se publica sola y deja el programa usable. Mientras dure el cambio, **
 | **ID3** ✅ 0.138 | Carril de disciplinas con Vistas, Recursos y Capas en panel; desaparecen las fichas y el navegador fijo | `inspector` (`RailPanel`, `rail_buttons`, `rail_panel_ui`, sobre las partes de `navigator`) | M |
 | **ID4** ✅ 0.138 | Inspector suelto y fijado, también con varios elegidos (en lugar del panel de Propiedades fijo) | `inspector` (`inspector`, `loose_inspector_spot`, `Prefs::inspector_pinned`), `properties::many_properties` | M |
 | **ID5** ✅ 0.139 | Vistas: dos vistas en una pestaña y colocar vistas en el plano desde la barra (el cambiador de vistas es el «+» de las pestañas y Vistas del carril) | `split_view`, `dock` (`Tray::Views`) | L |
-| **ID6** | Aspecto en un solo panel: estilos de presentación, Representación (VG), atenuación por disciplina y aspecto del 3D | `presentation_ui`, `views_ui`, `view_cube`, `discipline_ui` | M |
+| **ID6** ✅ | Aspecto en un solo panel: estilos de presentación, Representación (VG), atenuación por disciplina y aspecto del 3D | `presentation_ui`, `views_ui`, `view_cube`, `discipline_ui` | M |
 | **ID7** | Documentos y tipos como pestañas, Archivo en el logo, Entregar completo y avisos en la campana | `schedule_ui`, `types_ui`, `cte_ui`, los `*_ui` de cálculo, `chrome` | L |
 | **ID8** | Maqueta con las mismas piezas, versión compacta de portátil, tema oscuro repasado; misiones de iniciación (`docs/INICIACION.md`) y atajos apuntando a los sitios nuevos; se quita la interfaz clásica | `maquette_ui`, `theme`, `missions_ui`, `revit_keys` | M |
 
@@ -95,3 +95,8 @@ Las pruebas de la app manejan la ventana con clics simulados: en cada fase se re
 - ID1 e ID2 se hacen juntas.
 - La interfaz clásica se quita en ID8 si la nueva gusta, funciona y se ve que va mejor.
 - Los nombres de los grupos de Instalaciones y Urbanismo de la tabla del §4 valen.
+
+### ID6 hecho (v0.140)
+
+«Aspecto» en la barra de arriba abre un panel bajo el botón (`app/aspect_ui.rs`) con cuatro bloques: **Estilo** (plantilla, presentación y disciplina de la vista; en una sección, su estilo y plantilla), **Qué se ve** (disciplinas a la vista, atenuar, y cada categoría Visible, Atenuado u Oculto —atenuado es el medio tono de Visibilidad y gráficos—), **Escala y corte** (escala, plano de corte y detalle; lo que fija la plantilla sale fijo con su nombre) y **Luz** (sol y sombras, tema). En 3D lleva proyección, caja de sección, muros recortados y navegación. Al pie dice adónde va el cambio: «Va a la plantilla «…»: cambia N vistas», con «Solo esta vista» para dejar de seguirla, o «Cambia solo esta vista»; y «Editar a fondo…» abre Visibilidad y gráficos (plumillas, colores, tramas, capas). Esc lo cierra. Los avisos de abajo suben por encima de la barra de herramientas.
+

@@ -6,6 +6,17 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-07 (228) · v0.140: interfaz centrada en el dibujo, ID6
+
+Rama `bloque/interfaz-id6`, sobre la 0.139. Sin cambios de formato.
+
+- **Hecho** (Antonio, 07/12/2026: «sigue con id6»):
+  - **Aspecto en un solo panel** (`app/aspect_ui.rs`): el botón Aspecto de la barra de arriba abre un panel con Estilo (plantilla, presentación, disciplina), Qué se ve (disciplinas, atenuar y cada categoría Visible / Atenuado / Oculto), Escala y corte (escala, plano de corte, detalle; lo que fija la plantilla, fijo y con su nombre), Líneas o Vista 3D, y Luz (sol, tema). Al pie, adónde va el cambio: a la plantilla que sigue la vista («cambia N vistas», con «Solo esta vista» para soltarla) o solo a esta vista; «Editar a fondo…» abre Visibilidad y gráficos y «Propiedades…» fija el inspector con la vista. Atenuado es el medio tono de cada categoría (`GraphicOverride::halftone`), oculto la lista de ocultas, como en Visibilidad y gráficos; el cambio pasa al modelo y a la plantilla por `sync_views`, como siempre.
+  - Los avisos de abajo (con Deshacer) salen por encima de la barra de herramientas en la interfaz nueva.
+  - Pruebas `the_look_in_one_panel` y `the_look_goes_to_the_template`; vista con la app de verdad (Xvfb), en planta y en 3D.
+- **Pendiente**: arrastrar una pestaña al borde para partir la ventana; ID7 (documentos y tipos como pestañas, Archivo, Entregar completo, campana) e ID8 (Maqueta con las mismas piezas, portátil, tema oscuro, misiones, quitar la interfaz clásica). El panel tarda unos fotogramas en tomar su alto al abrirse.
+- **Qué debe probar Antonio**: en la casa de prueba, pulsa Aspecto: pon las cotas en Atenuado y el mobiliario en Oculto y mira la planta; el pie dice que va a la plantilla Arquitectura y cuántas vistas cambian (abre otra planta y compruébalo). Pulsa «Solo esta vista» y vuelve a cambiar algo: solo cambia esta planta. Cambia la presentación y el plano de corte desde el panel. Pasa al 3D y abre Aspecto: proyección y caja de sección. Dime si echas algo en falta antes de ir a «Editar a fondo».
+
 ## 2026-12-07 (227) · v0.139: interfaz centrada en el dibujo, ID5
 
 Rama `bloque/interfaz-id5`, sobre la 0.138. Sin cambios de formato.
