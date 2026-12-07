@@ -6,6 +6,17 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-07 (227) · v0.139: interfaz centrada en el dibujo, ID5
+
+Rama `bloque/interfaz-id5`, sobre la 0.138. Sin cambios de formato.
+
+- **Hecho** (Antonio, 07/12/2026: «cómo se abre una sección junto a la vista de una planta?» y «cómo se abre una sección dentro de un plano?»; «ponte» con ID5):
+  - **Dos vistas a la vez** (`app/split_view.rs`): una planta, sección o alzado al lado de la vista en la que trabajas. Se abre con el botón derecho sobre su fila en Vistas o sobre su pestaña → «Abrir al lado», o con Ctrl + clic en la fila o en el «+». La de al lado se dibuja viva (se rehace al cambiar el modelo), con su propio zoom y desplazamiento y su nombre arriba («clic para trabajar aquí»); un clic en ella la hace la activa y la otra pasa al lado, cada una con sus imágenes. La línea del medio se arrastra; la × cierra la de al lado. El 3D no va al lado (hay un solo dibujo 3D).
+  - **«Vista» en la barra de los planos**: con un plano abierto, la barra de abajo lleva «Vista» con plantas, vistas guardadas, secciones y alzados, vistas de dibujo y el 3D; un clic coloca la vista en el centro del plano a su escala. Y el inspector sale también al elegir una vista del plano.
+  - Pruebas `a_section_beside_the_plan` y `a_view_from_the_bar_onto_a_sheet`; vista con la app de verdad (Xvfb): planta con la sección A al lado, cambio de lado y «Vista» en el plano A-01.
+- **Pendiente**: arrastrar una pestaña al borde para partir la ventana (del diseño); ID6 (Aspecto unificado), ID7 (documentos y tipos como pestañas, Archivo, Entregar completo, campana) e ID8.
+- **Qué debe probar Antonio**: en la casa de prueba, Vistas → botón derecho en «Sección A» → «Abrir al lado». Mueve un muro en la planta y mira la sección; pincha en la sección para trabajar en ella; arrastra la línea del medio; ciérrala con su ×. Luego abre el plano A-01, pulsa «Vista» en la barra de abajo y coloca una sección; elígela y mira el inspector.
+
 ## 2026-12-06 (226) · v0.138: interfaz centrada en el dibujo, ID3 e ID4
 
 Rama `bloque/interfaz-id3-id4`, sobre la 0.137. Sin cambios de formato.

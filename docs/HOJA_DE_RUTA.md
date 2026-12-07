@@ -360,7 +360,7 @@ Pedido de Antonio: «un cambio más grande, como Synaps: más elegante, la panta
 | ID2 | Barra de herramientas abajo con piso y grupo Modificar; regla de Esc; forzados con toda orden de puntos; Intro repite | Hecho en 0.137 |
 | ID3 | Carril de disciplinas con Vistas, Recursos y Capas | Hecho en 0.138 |
 | ID4 | Inspector suelto o fijado, también con varios | Hecho en 0.138 |
-| ID5 | Cambiador de vistas, dos vistas en una pestaña, lista de planos | Pendiente |
+| ID5 | Cambiador de vistas, dos vistas en una pestaña, lista de planos | Hecho en 0.139 |
 | ID6 | Aspecto de la vista en un solo panel | Pendiente |
 | ID7 | Documentos y tipos como pestañas, Archivo, Entregar y avisos | Pendiente |
 | ID8 | Maqueta con las mismas piezas, portátil, tema oscuro, misiones; fuera la interfaz clásica | Pendiente |

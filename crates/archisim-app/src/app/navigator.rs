@@ -186,6 +186,7 @@ impl ArchiSimApp {
         let mut delete_view = None;
         let mut rename_view: Option<(archisim_core::PlanViewId, String)> = None;
         let mut open = None;
+        let mut beside: Option<TabKind> = None;
         let mut levels_dialog = false;
         let mut new_level_at: Option<egui::Rect> = None;
         let mut make_elevations = false;
@@ -228,10 +229,22 @@ impl ArchiSimApp {
                     super::missions_ui::mark(ui.ctx(), "nav:planta-alta", r.rect);
                 }
                 if r.clicked() {
-                    open = Some(kind);
+                    if ui.input(|i| i.modifiers.command) {
+                        beside = Some(kind);
+                    } else {
+                        open = Some(kind);
+                    }
                 }
                 super::sheet_drop::drag_source(ui, &r, super::sheet_drop::Drop::Level(*id), name);
                 r.context_menu(|ui| {
+                    if ui
+                        .button("Abrir al lado")
+                        .on_hover_text("Junto a la vista en la que trabajas (también Ctrl + clic)")
+                        .clicked()
+                    {
+                        beside = Some(kind);
+                        ui.close();
+                    }
                     if ui.button("Guardar una vista de esta planta").clicked() {
                         duplicate = Some((*id, archisim_core::PlanKind::Floor));
                         ui.close();
@@ -339,7 +352,11 @@ impl ArchiSimApp {
                 )
                 .on_hover_text("Abrir la vista; arrástrala a un plano para colocarla a su escala. Clic derecho: renombrar o borrar");
                 if r.clicked() {
-                    open = Some(kind);
+                    if ui.input(|i| i.modifiers.command) {
+                        beside = Some(kind);
+                    } else {
+                        open = Some(kind);
+                    }
                 }
                 super::sheet_drop::drag_source(
                     ui,
@@ -353,6 +370,15 @@ impl ArchiSimApp {
                     "Borrar sección"
                 };
                 r.context_menu(|ui| {
+                    if ui
+                        .button("Abrir al lado")
+                        .on_hover_text("Junto a la vista en la que trabajas (también Ctrl + clic)")
+                        .clicked()
+                    {
+                        beside = Some(kind);
+                        ui.close();
+                    }
+                    ui.separator();
                     if let Some(a) = row_menu(ui, ("section", id.0), raw, delete) {
                         section_act = Some((*id, a));
                     }
@@ -391,6 +417,9 @@ impl ArchiSimApp {
                 self.report(r, "Vista borrada, también de los planos donde estaba.");
             }
             None => {}
+        }
+        if let Some(kind) = beside {
+            self.open_beside(kind);
         }
         if let Some(kind) = open {
             self.open_view(kind);

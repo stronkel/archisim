@@ -8,6 +8,11 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+## 0.139.0
+
+- **Dos vistas a la vez**: una planta y una sección (o dos plantas, o dos secciones) lado a lado en la misma ventana. Se abre con el botón derecho sobre una vista en Vistas o sobre su pestaña → «Abrir al lado», o con Ctrl + clic. Las dos están vivas: lo que cambias en una se ve en la otra. Un clic en la de al lado la convierte en la vista en la que trabajas y la otra pasa al lado; la línea del medio se arrastra para repartir el ancho, y la × de la de al lado la cierra.
+- **Colocar vistas en un plano desde la barra**: con un plano abierto, la barra de abajo lleva «Vista», que enseña las plantas, vistas guardadas, secciones y alzados, vistas de dibujo y el 3D; un clic la coloca en el centro del plano a su escala, y luego se arrastra. Lo que eliges en el plano sale en el inspector.
+
 ## 0.138.0
 
 - **El carril con Vistas, Recursos y Capas**: bajo las disciplinas, tres botones abren un panel pegado al carril (uno cada vez) y el dibujo se encuadra en lo que queda. Vistas: plantas, secciones, alzados, 3D, planos y tablas. Recursos: lo construido por tipos, las disciplinas, los módulos, Tipos y materiales y la Biblioteca. Capas: las del dibujo 2D. Ya no hay navegador fijo.

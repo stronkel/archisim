@@ -425,6 +425,7 @@ impl ArchiSimApp {
         }
         let mut x = strip.left() + if pills { 0.0 } else { 6.0 };
         let mut activate = None;
+        let mut beside_tab: Option<TabKind> = None;
         let mut close = None;
         let closable = self.tabs.len() > 1;
         for (i, tab) in self.tabs.iter().enumerate() {
@@ -572,6 +573,18 @@ impl ArchiSimApp {
             } else if resp.clicked() {
                 activate = Some(i);
             }
+            if pills && !active && super::split_view::can_go_beside(tab.kind) {
+                resp.context_menu(|ui| {
+                    if ui
+                        .button("Abrir al lado")
+                        .on_hover_text("Junto a la vista en la que trabajas")
+                        .clicked()
+                    {
+                        beside_tab = Some(tab.kind);
+                        ui.close();
+                    }
+                });
+            }
         }
         // "+": open a view.
         let plus = if pills {
@@ -658,10 +671,23 @@ impl ArchiSimApp {
         if let Some(i) = close {
             self.close_tab(i);
         } else if let Some(i) = activate {
-            self.activate_tab(i);
+            if self.split.as_ref().is_some_and(|s| s.tab == i) {
+                // The tab of the view beside: work in it, the other beside.
+                self.work_beside();
+            } else {
+                self.activate_tab(i);
+            }
+        }
+        if let Some(kind) = beside_tab {
+            self.open_beside(kind);
         }
         if let Some(kind) = open {
-            self.open_view(kind);
+            let ctrl = ui.input(|i| i.modifiers.command);
+            if pills && ctrl && super::split_view::can_go_beside(kind) {
+                self.open_beside(kind);
+            } else {
+                self.open_view(kind);
+            }
         }
     }
 }

@@ -15198,4 +15198,69 @@ mod drawing_interface {
         assert!(h.app.free_area.unwrap().right() < before.right() - 200.0);
         h.app.prefs.inspector_pinned = false;
     }
+
+    /// ID5: a section beside the plan; a click in it to work there, the
+    /// plan going beside; closing it.
+    #[test]
+    fn a_section_beside_the_plan() {
+        let mut h = new_ui();
+        let sec = h
+            .app
+            .ed
+            .add_section(Point2::new(-1.0, 2.0), Point2::new(8.0, 2.0), 6.0)
+            .unwrap();
+        h.frame();
+        let plan_tab = h.app.active_tab;
+        h.app.open_beside(TabKind::Section(sec));
+        for _ in 0..4 {
+            h.frame();
+        }
+        assert_eq!(h.app.active_tab, plan_tab, "the plan is still worked in");
+        assert!(h.app.split.is_some());
+        let beside = marked(&h.ctx, "split:beside").expect("the section is shown beside");
+        assert!(beside.left() > SCREEN.0 / 3.0, "on the right: {beside:?}");
+        assert!(
+            h.app.canvas.right() <= beside.left() + 1.0,
+            "the plan on the left"
+        );
+        // A click in the section: work there, the plan beside.
+        h.click_screen(beside.center());
+        h.frame();
+        assert_eq!(h.app.mode, ViewMode::Section);
+        assert_eq!(h.app.split.as_ref().map(|s| s.tab), Some(plan_tab));
+        let beside = marked(&h.ctx, "split:beside").unwrap();
+        assert!(
+            beside.right() < SCREEN.0 / 2.0 + 50.0,
+            "the plan beside, on the left: {beside:?}"
+        );
+        h.app.close_beside();
+        h.frame();
+        assert!(h.app.split.is_none());
+        assert!(marked(&h.ctx, "split:beside").is_none());
+    }
+
+    /// ID5: on a sheet, the bar has «Vista», whose tray puts a view in the
+    /// middle of the sheet.
+    #[test]
+    fn a_view_from_the_bar_onto_a_sheet() {
+        let mut h = new_ui();
+        let sec = h
+            .app
+            .ed
+            .add_section(Point2::new(-1.0, 2.0), Point2::new(8.0, 2.0), 6.0)
+            .unwrap();
+        h.app.new_sheet();
+        for _ in 0..3 {
+            h.frame();
+        }
+        let ViewMode::Sheet(sheet) = h.app.mode else {
+            panic!("a sheet is open");
+        };
+        click_mark(&mut h, "dock:Vista");
+        assert_eq!(h.app.dock.tray, Some(Tray::Views));
+        h.app
+            .place_on_sheet_centre(crate::app::sheet_drop::Drop::Section(sec), "Sección A");
+        h.frame();
+        assert_eq!(h.model().viewports_on(sheet).count(), 1);
+    }
 }
