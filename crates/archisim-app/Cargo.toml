@@ -32,6 +32,7 @@ archisim-cte.workspace = true
 archisim-struct.workspace = true
 archisim-mep.workspace = true
 archisim-equip.workspace = true
+archisim-agent.workspace = true
 archisim-team.workspace = true
 archisim-render.workspace = true
 serde_json = "1"

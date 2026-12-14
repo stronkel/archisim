@@ -113,6 +113,13 @@ pub struct Prefs {
     /// The window already set out for a touch screen once (the ribbon
     /// folded): not again, so what the person changes stays.
     pub touch_layout: bool,
+    /// The assistant (Colaboración → Asistente): who answers ("anthropic"
+    /// or "openai"), which model, at which address (empty: the usual one)
+    /// and with which key, kept on this computer only.
+    pub assistant_provider: String,
+    pub assistant_model: String,
+    pub assistant_url: String,
+    pub assistant_key: String,
 }
 
 /// How the 3D view moves: speeds from 1 to 10 (5 is as it always was) and
@@ -183,6 +190,10 @@ impl Default for Prefs {
             touch_size: None,
             keypad: true,
             touch_layout: false,
+            assistant_provider: "anthropic".into(),
+            assistant_model: String::new(),
+            assistant_url: String::new(),
+            assistant_key: String::new(),
         }
     }
 }
@@ -242,6 +253,10 @@ impl Prefs {
             "tamano_tactil": self.touch_size,
             "teclado_numerico": self.keypad,
             "disposicion_tactil": self.touch_layout,
+            "asistente_proveedor": self.assistant_provider,
+            "asistente_modelo": self.assistant_model,
+            "asistente_direccion": self.assistant_url,
+            "asistente_clave": self.assistant_key,
         });
         serde_json::to_string_pretty(&v).unwrap_or_default()
     }
@@ -254,6 +269,8 @@ impl Prefs {
             return d;
         };
         let flag = |k: &str, def: bool| v.get(k).and_then(|x| x.as_bool()).unwrap_or(def);
+        let text =
+            |k: &str, def: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or(def).to_string();
         Prefs {
             text_size: v
                 .get("tamaño_letra")
@@ -335,6 +352,10 @@ impl Prefs {
             touch_size: v["tamano_tactil"].as_bool(),
             keypad: flag("teclado_numerico", d.keypad),
             touch_layout: flag("disposicion_tactil", d.touch_layout),
+            assistant_provider: text("asistente_proveedor", &d.assistant_provider),
+            assistant_model: text("asistente_modelo", &d.assistant_model),
+            assistant_url: text("asistente_direccion", &d.assistant_url),
+            assistant_key: text("asistente_clave", &d.assistant_key),
         }
     }
 
@@ -434,6 +455,10 @@ mod tests {
             touch_size: Some(true),
             keypad: false,
             touch_layout: true,
+            assistant_provider: "openai".into(),
+            assistant_model: "llama3".into(),
+            assistant_url: "http://localhost:11434/v1/chat/completions".into(),
+            assistant_key: "clave".into(),
         };
         assert_eq!(Prefs::from_json(&p.to_json()), p);
         assert!((Navigation::factor(5) - 1.0).abs() < 1e-6);

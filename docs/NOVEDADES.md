@@ -8,6 +8,11 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+## 0.143.0
+
+- **Asistente** (Colaboración → Asistente…): conversa con Claude, ChatGPT o un modelo de tu ordenador que lee y cambia el proyecto: revisarlo, dibujar desde un programa de necesidades, sacar tablas y mediciones, exportar el IFC. Cada cambio se deshace con Ctrl+Z.
+- **ArchiSim para otros asistentes**: `ArchiSim --mcp proyecto.archisim` deja que Claude Desktop, Claude Code u otro programa con MCP dibuje y consulte el proyecto con las mismas herramientas. Cómo configurarlo, en `docs/AGENTES.md`.
+
 ## 0.142.0
 
 - Tabla «Materiales por tipo»: cada tipo de muro, forjado, cubierta y techo con la superficie y el volumen de cada material, vueltas y coronaciones incluidas, y el total por material.

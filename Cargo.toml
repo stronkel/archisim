@@ -24,13 +24,14 @@ members = [
     "crates/archisim-struct",
     "crates/archisim-mep",
     "crates/archisim-equip",
+    "crates/archisim-agent",
     "crates/archisim-team",
     "crates/archisim-cli",
     "crates/archisim-app",
 ]
 
 [workspace.package]
-version = "0.142.0"
+version = "0.143.0"
 edition = "2021"
 publish = false
 authors = ["Antonio Fernández <antoniofernandez@ad5.es>"]
@@ -62,6 +63,7 @@ archisim-bcf = { path = "crates/archisim-bcf" }
 archisim-coord = { path = "crates/archisim-coord" }
 archisim-cte = { path = "crates/archisim-cte" }
 archisim-equip = { path = "crates/archisim-equip" }
+archisim-agent = { path = "crates/archisim-agent" }
 archisim-struct = { path = "crates/archisim-struct" }
 archisim-mep = { path = "crates/archisim-mep" }
 archisim-team = { path = "crates/archisim-team" }

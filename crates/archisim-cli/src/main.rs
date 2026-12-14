@@ -865,6 +865,21 @@ fn main() -> ExitCode {
                 std::process::exit(2);
             }
         },
+        Some("mcp") => match args.get(1) {
+            // For Claude, ChatGPT or any MCP client: the tools of
+            // `archisim-agent` on standard input and output.
+            Some(project) => report((|| {
+                let mut session = archisim_agent::mcp::Session::open(&PathBuf::from(project))?;
+                let stdin = std::io::stdin();
+                archisim_agent::mcp::serve(&mut session, stdin.lock(), std::io::stdout())
+                    .map_err(|e| e.to_string())?;
+                Ok(())
+            })()),
+            None => {
+                eprintln!("Uso: archisim mcp <proyecto.archisim>   (servidor MCP para Claude, ChatGPT u otro asistente)");
+                std::process::exit(2);
+            }
+        },
         Some("compra") => match args.get(1) {
             Some(project) => {
                 let path = PathBuf::from(project);
