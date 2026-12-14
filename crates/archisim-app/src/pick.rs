@@ -961,6 +961,44 @@ pub fn pick_on_sheet(
 
 /// The drafting element of a view (a sheet, a view for drawing) under a
 /// point: its edge first.
+/// The lines, texts and dimensions drawn on a section or elevation under
+/// a point: the lines first, then the dimensions.
+pub fn pick_in_section(
+    model: &Model,
+    id: archisim_core::SectionId,
+    p: Point2,
+    tolerance: f64,
+) -> Option<Element> {
+    pick_drafts(model, ViewRef::Section(id), p, tolerance).or_else(|| {
+        model
+            .dimensions_in_section(id)
+            .find(|d| archisim_core::point_in_polygon(p, &dimension_outline(d)))
+            .map(|d| Element::Dimension(d.id))
+    })
+}
+
+/// What a selection window takes of what is drawn on a section.
+pub fn in_window_section(
+    model: &Model,
+    id: archisim_core::SectionId,
+    a: Point2,
+    b: Point2,
+) -> Vec<Element> {
+    let mut v = in_window_drafts(model, ViewRef::Section(id), a, b);
+    let (lo, hi) = (
+        Point2::new(a.x.min(b.x), a.y.min(b.y)),
+        Point2::new(a.x.max(b.x), a.y.max(b.y)),
+    );
+    let inside = |q: &Point2| q.x >= lo.x && q.x <= hi.x && q.y >= lo.y && q.y <= hi.y;
+    v.extend(
+        model
+            .dimensions_in_section(id)
+            .filter(|d| d.points.iter().all(inside))
+            .map(|d| Element::Dimension(d.id)),
+    );
+    v
+}
+
 pub fn pick_drafts(model: &Model, view: ViewRef, p: Point2, tolerance: f64) -> Option<Element> {
     let k = paper_k();
     model

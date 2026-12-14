@@ -136,6 +136,11 @@ pub fn presentation_styles() -> Vec<archisim_core::PresentationStyle> {
         s.shadows = !palette.is_empty() && name != "Monocromo";
         s
     };
+    let layered = |mut s: PresentationStyle| {
+        s.poche = None;
+        s.shadows = false;
+        s
+    };
     vec![
         style("Blanco y negro", [255, 255, 255], &[], [28, 28, 28], 0.7),
         style(
@@ -186,6 +191,28 @@ pub fn presentation_styles() -> Vec<archisim_core::PresentationStyle> {
             [64, 64, 64],
             0.9,
         ),
+        // In black and white or in greys with the walls as their type
+        // draws them (layers and hatches), not filled.
+        layered(style(
+            "Blanco y negro con capas",
+            [255, 255, 255],
+            &[[24, 24, 24], [255, 255, 255]],
+            [0, 0, 0],
+            0.8,
+        )),
+        layered(style(
+            "Grises con capas",
+            [255, 255, 255],
+            &[
+                [24, 24, 24],
+                [110, 110, 110],
+                [190, 190, 190],
+                [238, 238, 238],
+                [255, 255, 255],
+            ],
+            [0, 0, 0],
+            0.9,
+        )),
         // The pencil look of the working plans and its textured version
         // for sections (W3).
         standards::working_look(),
@@ -934,6 +961,7 @@ pub mod imported;
 pub mod osm_streets;
 pub mod railings;
 pub mod standards;
+pub mod steel_frame;
 pub mod street_life;
 pub mod stylized;
 pub mod symbols2d;

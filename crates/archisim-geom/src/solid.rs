@@ -1019,7 +1019,31 @@ fn mass_mesh_of(triangles: &[[P3; 3]]) -> MassMesh {
     mesh
 }
 
+/// The cells of a wall's layers as closed boxes, one solid per material
+/// (the finish that wraps round an end or into a reveal takes its cells):
+/// what the materials measure. Without the cuts of an elevation profile or
+/// of planes over the wall.
+pub fn wall_cell_solids(idx: &WallIndex, id: WallId) -> Vec<Solid> {
+    // A wall of variable section is already closed layer by layer.
+    if crate::wall_section::SectionFrame::of(idx.model, id).is_some() {
+        return wall_parts_in(idx, id, false);
+    }
+    wall_parts_mode(idx, id, Mode::Cells)
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Mode {
+    Skin,
+    Between,
+    Cells,
+}
+
 fn wall_parts_plain(idx: &WallIndex, id: WallId, between: bool) -> Vec<Solid> {
+    wall_parts_mode(idx, id, if between { Mode::Between } else { Mode::Skin })
+}
+
+fn wall_parts_mode(idx: &WallIndex, id: WallId, mode: Mode) -> Vec<Solid> {
+    let between = mode == Mode::Between;
     let model = idx.model;
     let (Some(wall), Some(g)) = (model.wall(id), wall_geometry_in(idx, id)) else {
         return Vec::new();
@@ -1116,6 +1140,9 @@ fn wall_parts_plain(idx: &WallIndex, id: WallId, between: bool) -> Vec<Solid> {
             inner.push(Line::new(a + u * (len - end_strip), n));
         }
     }
+    // Over the top (a parapet's coping): a strip as deep as the finish.
+    let (top_ext, top_int) = wtype.wrapping_layers(wtype.wrap_top);
+    let top_strip = width_of(top_ext.or(top_int));
     let reveal_strips: Vec<f64> = [ins_ext, ins_int]
         .into_iter()
         .flatten()
@@ -1273,6 +1300,9 @@ fn wall_parts_plain(idx: &WallIndex, id: WallId, between: bool) -> Vec<Solid> {
             }
         }
     }
+    if top_strip > 0.0 && z_top - top_strip > z_base + EPSILON {
+        zs.push(z_top - top_strip);
+    }
     zs.sort_by(f64::total_cmp);
     zs.dedup_by(|x, y| (*x - *y).abs() < EPSILON);
     let rows = zs.len() - 1;
@@ -1349,6 +1379,11 @@ fn wall_parts_plain(idx: &WallIndex, id: WallId, between: bool) -> Vec<Solid> {
         let off = (offsets[k] + offsets[k + 1]) / 2.0;
         let t = (col_t(c, off, k) + col_t(c + 1, off, k)) / 2.0;
         let z = (zs[r] + zs[r + 1]) / 2.0;
+        if top_strip > 0.0 && z > z_top - top_strip {
+            if let Some(o) = wrap_into(k, top_ext, top_int) {
+                return o;
+            }
+        }
         let at_start = g.start_cut == EndCut::Square && t < end_strip;
         let at_end = g.end_cut == EndCut::Square && t > len - end_strip;
         if end_strip > 0.0 && (at_start || at_end) {
@@ -1420,8 +1455,27 @@ fn wall_parts_plain(idx: &WallIndex, id: WallId, between: bool) -> Vec<Solid> {
                     continue;
                 }
                 let mine = owner(c, r, k);
-                let out = &mut tris[mine];
                 let inside = centre(c, r, k);
+                if mode == Mode::Cells {
+                    let out = &mut tris[mine];
+                    let corners = |rr: usize| {
+                        [
+                            v(c, rr, k, k),
+                            v(c + 1, rr, k, k),
+                            v(c + 1, rr, k + 1, k),
+                            v(c, rr, k + 1, k),
+                        ]
+                    };
+                    let (lo, hi) = (corners(r), corners(r + 1));
+                    quad(out, lo, inside);
+                    quad(out, hi, inside);
+                    for i in 0..4 {
+                        let j = (i + 1) % 4;
+                        quad(out, [lo[i], lo[j], hi[j], hi[i]], inside);
+                    }
+                    continue;
+                }
+                let out = &mut tris[mine];
                 // Towards the neighbouring layers (or the faces): the part
                 // of this cell's side the neighbour does not cover.
                 for (bnd, nb) in [(k, k.checked_sub(1)), (k + 1, Some(k + 1))] {
@@ -1649,7 +1703,7 @@ fn wall_parts_plain(idx: &WallIndex, id: WallId, between: bool) -> Vec<Solid> {
             triangles,
         })
         .collect();
-    if !planes.is_empty() {
+    if !planes.is_empty() && mode == Mode::Skin {
         let bands: Vec<(f64, f64)> = (0..layers).map(|k| (offsets[k + 1], offsets[k])).collect();
         for plane in &planes {
             clip_under(&mut solids, *plane, a, n, &bands);

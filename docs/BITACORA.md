@@ -6,6 +6,20 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-14 (230) · v0.142: materiales por tipo, dibujar y acotar en secciones, steel frame del proyecto
+
+Rama `bloque/lista-diciembre`, sobre la 0.141. Formato versión 134.
+
+- **Hecho** (lista de Antonio del 14/12/2026):
+  - **Materiales por tipo**: tabla nueva (`ScheduleKind::Materials`, `schedules::materials_table`) con cada tipo de muro, forjado, cubierta y falso techo y, dentro, cada material con su espesor, superficie y volumen, y al final el total de cada material. Los volúmenes salen de las celdas de las capas tal y como se levantan en 3D, cerradas una a una (`solid::wall_cell_solids`): cuentan las esquinas, los huecos y los acabados que dan la vuelta en extremos, huecos y coronación. La superficie es el volumen entre el espesor del material (dos placas de 12,5: la superficie de placa de las dos).
+  - **Biblioteca 2D a escala**: 92 personas y animales que estaban grandes (una persona de pie, 55-65 cm vista desde arriba; muchas medían 0,9-1,3 m) puestos a su tamaño (`scripts/biblioteca_2d_escala.py`, que cambia `biblioteca_2d.txt` y el «mm» de `biblioteca_2d_nombres.json`). Y los objetos se estiran también por detrás (`ObjectSide::Back`): cuatro flechas.
+  - **Dibujar y acotar en secciones y alzados**: las órdenes de dibujo (línea, polilínea, texto, sombreado…) y la herramienta Cota trabajan sobre la sección abierta y lo que hacen se queda en ella (`ViewRef::Section`, `Dimension::section`, `Model::dimensions_in_section`; se dibuja en `section::draw_annotations`, también en los planos y al exportar; se borra con la sección). Forzados a las esquinas de lo cortado y visto (`section_snap`). Y la puerta o ventana elegida en un alzado o sección paralelo a su muro lleva cuatro flechas (jambas, alféizar y dintel): se arrastran hasta un punto con forzados y cambia su ancho o su alto con su antepecho (`section_opening_grips`, `drag::stretch_opening_height`; el tipo compartido se copia).
+  - **Estilos de presentación con capas**: «Blanco y negro con capas» y «Grises con capas» (sin macizar, con las capas y tramas de cada tipo) y, en el panel Aspecto, «Muros: Macizos / Con sus capas» para el estilo elegido.
+  - **Muros capa a capa**: «＋ Nuevo» en Tipos y materiales → Muros (un tipo con una capa) y «＋ Capa hacia exterior / interior» bajo la lista de capas. Y «Envolver → En coronación» (`WallType::wrap_top`): el acabado pasa por encima del muro (el recubrimiento del pretil), en 3D, IFC y mediciones.
+  - **Steel frame del proyecto** (Colaboración → «Steel frame del proyecto…» o el botón «Steel frame…» de la vista 3D): levanta en un paso los muros, forjados y cubiertas en celosía, con cruces de San Andrés o arriostrados por tablero (`archisim_library::steel_frame`), y si se pide pasa los forjados de hormigón a entramado. Arriostramiento nuevo en celosía (`Bracing::Lattice`, `Role::Diagonal`): diagonales del perfil de los montantes entre fila y fila de travesaños, alternadas, en los vanos sin huecos.
+- **Pendiente**: BIM agéntico (servidor MCP para que cualquier IA maneje ArchiSim, asistente dentro del programa, revisión y encargo), en el bloque siguiente. Las cotas de las secciones no siguen a los elementos si se mueven.
+- **Qué debe probar Antonio**: (1) Mediciones → «Materiales por tipo» en su casa. (2) Abre la Sección A, pulsa Cota, dos puntos y clic donde va la línea; escribe `l` + Intro y dibuja una línea. Elige una puerta en la sección y arrastra la flecha de arriba hasta el forjado. (3) Aspecto → Presentación «Grises con capas». (4) Tipos y materiales → Muros: el tipo «Fachada Aljaraque · Tabihaus + steel frame 90» que le he hecho (fichero adjunto) con «En coronación: Exterior». (5) Colaboración → «Steel frame del proyecto…» → Celosía, con «Pasar a entramado…», y mira el 3D con «Entramado a la vista».
+
 ## 2026-12-14 (229) · v0.141: esquinas que cierran, estirar sin rebotes y el terreno bajo las soleras
 
 Rama `bloque/esquinas`, sobre la 0.140. Sin cambios de formato.

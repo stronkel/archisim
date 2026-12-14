@@ -205,6 +205,26 @@ impl ArchiSimApp {
                 |ui, w| choice(ui, "aspect-presentation", w, now, &opts),
             );
             self.view_style.presentation = picked;
+            // The walls of that style: filled, or with their layers.
+            if let Some(style) =
+                picked.and_then(|id| self.ed.model().presentation_style(id).cloned())
+            {
+                let now = style.poche.is_some();
+                let opts = [(true, "Macizos"), (false, "Con sus capas")];
+                let want = row(
+                    ui,
+                    "Muros",
+                    "Muros y pilares cortados de un color, o con las capas y tramas de su tipo (cambia el estilo, en todas las vistas que lo usan)",
+                    |ui, w| choice(ui, "aspect-poche", w, now, &opts),
+                );
+                if want != now {
+                    let mut s = style;
+                    s.poche = want.then_some([28, 28, 28]);
+                    if let Err(e) = self.ed.set_presentation_style(s) {
+                        self.complain(format!("No se puede: {e}."));
+                    }
+                }
+            }
         }
         if plan {
             let opts: Vec<(Option<ElementDiscipline>, &str)> = std::iter::once((None, "Todas"))

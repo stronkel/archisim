@@ -61,7 +61,7 @@ impl ArchiSimApp {
         };
         // The points the element under the cursor offers to measure to,
         // so it is clear where the dimension can anchor.
-        if !self.dim_tool.is_placing() {
+        if !self.dim_tool.is_placing() && self.mode == super::ViewMode::Plan {
             let reach = self.view.to_metres(super::REACH);
             if let Some(e) = crate::pick::pick(&self.ed, self.ed.level, c.point, reach) {
                 if let Some(poly) = crate::pick::outline(&self.ed, e) {
@@ -104,6 +104,7 @@ impl ArchiSimApp {
             direction,
             position: spec.position,
             anchors: Vec::new(),
+            section: None,
         };
         let mm = self.plan_scale / 1000.0;
         let g = dimension_lines(&d, mm);

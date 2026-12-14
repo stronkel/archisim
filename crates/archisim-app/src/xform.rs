@@ -171,6 +171,7 @@ pub fn transform(
                         points,
                         direction,
                         position,
+                        section: d.section,
                     })?;
                     out.insert(Element::Dimension(new));
                 } else {
@@ -1170,6 +1171,7 @@ mod tests {
                 points: vec![p(0.0, 0.0), p(6.0, 0.0)],
                 direction: p(1.0, 0.0),
                 position: p(0.0, -2.0),
+                section: None,
             })
             .unwrap();
         let sel: BTreeSet<Element> = [Element::Draft(line), Element::Dimension(dim)].into();

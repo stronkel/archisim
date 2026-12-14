@@ -3206,12 +3206,14 @@ fn documentation(m: &mut Model, lv: &[LevelId]) -> R {
             ],
             direction: archisim_core::Vec2::new(1.0, 0.0),
             position: p(x0, -1.2),
+            section: None,
         })?;
         m.add_dimension(archisim_core::NewDimension {
             level: *l,
             points: vec![p(x0, 0.0), p(x0, PLOT.1)],
             direction: archisim_core::Vec2::new(0.0, 1.0),
             position: p(x0 - 1.2, 0.0),
+            section: None,
         })?;
         m.add_elevation_mark(*l, p(20.8, 3.9))?;
     }

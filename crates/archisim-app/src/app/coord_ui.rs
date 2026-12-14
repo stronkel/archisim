@@ -150,6 +150,14 @@ impl ArchiSimApp {
                 ui.close();
             }
             if ui
+                .button("Steel frame del proyecto…")
+                .on_hover_text("Levanta en steel frame los muros, forjados y cubiertas en un paso: celosía, cruces de San Andrés o tablero")
+                .clicked()
+            {
+                self.steel.open = true;
+                ui.close();
+            }
+            if ui
                 .button("Cálculo de la estructura…")
                 .on_hover_text("Acciones del emplazamiento, descenso de cargas, pórtico, entramados y el anejo de cálculo")
                 .clicked()

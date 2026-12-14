@@ -882,12 +882,14 @@ pub fn build() -> Result<Document, ModelError> {
                 points: chain.points.clone(),
                 direction: chain.direction,
                 position: first + chain.outward * 0.8,
+                section: None,
             })?;
             m.add_dimension(NewDimension {
                 level: pb,
                 points: vec![overall_from, overall_to],
                 direction: chain.direction,
                 position: first + chain.outward * 1.4,
+                section: None,
             })?;
         }
         // Tied to the corners and jambs they measure.

@@ -1137,6 +1137,13 @@ impl ArchiSimApp {
                         self.v3d.reset_scene();
                     }
                 }
+                if ui
+                    .small_button("Steel frame…")
+                    .on_hover_text("Levanta en steel frame todo el edificio en un paso (celosía, cruces o tablero)")
+                    .clicked()
+                {
+                    self.steel.open = true;
+                }
                 self.cutaway_combo(ui);
                 self.navigation_button(ui);
             }

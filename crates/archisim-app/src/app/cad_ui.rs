@@ -586,6 +586,7 @@ impl ArchiSimApp {
                 self.snap_filter,
                 base,
             ),
+            ViewMode::Section => self.section_snap(raw, reach, base),
             _ => crate::snap::snap_cad(
                 &self.ed,
                 self.ed.level,

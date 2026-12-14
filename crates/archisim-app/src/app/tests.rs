@@ -334,6 +334,7 @@ fn drawings_services_and_roads_go_to_another_project() {
                     points: vec![p(0.0, 0.0), p(3.0, 0.0)],
                     direction: p(1.0, 0.0),
                     position: p(0.0, -1.0),
+                    section: None,
                 })
             })
             .unwrap();
@@ -3749,6 +3750,73 @@ fn command(h: &mut Harness, text: &str) {
 
 fn drafts(h: &Harness) -> Vec<archisim_core::Draft> {
     h.model().drafts().cloned().collect()
+}
+
+/// Lines and dimensions drawn on a section stay on it: a line with LINEA,
+/// a dimension with the dimension tool (its points snapped to the walls
+/// cut), and the window seen in it widened by its jamb.
+#[test]
+fn lines_and_dimensions_on_a_section() {
+    let mut h = Harness::new(Editor::new_project());
+    draw_outline(&mut h);
+    h.key(Key::Escape);
+    h.key(Key::Escape);
+    h.type_text("s");
+    h.click_at(p(-0.8, 4.0));
+    h.click_at(p(12.8, 4.0));
+    let sec = h.model().sections().next().unwrap().id;
+    h.key(Key::Escape);
+    h.app.open_view(super::tabs::TabKind::Section(sec));
+    h.frame();
+    h.frame();
+    assert_eq!(h.app.mode, ViewMode::Section);
+    assert!(h.app.section_cache.is_some());
+    h.app.keys_autocad = true;
+    command(&mut h, "l");
+    assert_eq!(
+        h.app.tool,
+        Tool::Cad,
+        "{:?} {:?} {:?}",
+        h.app.mode,
+        h.app.cmdline.history,
+        h.app.cmdline.buffer
+    );
+    command(&mut h, "0;3500");
+    command(&mut h, "5000;3500");
+    h.key(Key::Escape);
+    let lines: Vec<_> = drafts(&h);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert_eq!(lines[0].view, archisim_core::ViewRef::Section(sec));
+    // A dimension: two points and its line.
+    h.app.keys_autocad = false;
+    h.app.set_tool(Tool::Dimension);
+    h.click_at(p(1.0, 0.0));
+    h.click_at(p(4.0, 0.0));
+    h.app.dim_tool.enough();
+    h.click_at(p(2.0, -1.0));
+    let m = h.model();
+    let dims: Vec<_> = m.dimensions_in_section(sec).collect();
+    assert_eq!(dims.len(), 1, "{:?}", h.app.message);
+    assert_eq!(m.dimensions_on_level(h.app.ed.level).count(), 0);
+    // Saved and read back, and drawn in the section's picture.
+    let back = archisim_file::from_str(&archisim_file::to_string(m)).unwrap();
+    assert_eq!(back.dimensions_in_section(sec).count(), 1);
+    assert_eq!(
+        back.drafts_in(archisim_core::ViewRef::Section(sec)).count(),
+        1
+    );
+    let s = back.section(sec).unwrap();
+    let svg = archisim_plan::section::render_section(
+        &back,
+        &archisim_plan::section::section_drawing(&back, s),
+        &archisim_plan::PlanOptions::default(),
+    );
+    assert!(svg.contains("data-cat=\"drafting\""));
+    // The section goes, and what was drawn on it.
+    let mut m = back;
+    m.remove_section(sec).unwrap();
+    assert_eq!(m.drafts().count(), 0);
+    assert_eq!(m.dimensions().count(), 0);
 }
 
 #[test]

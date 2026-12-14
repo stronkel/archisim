@@ -126,6 +126,10 @@ impl Model {
             .ok_or(ModelError::UnknownSection(id))?;
         self.viewports.retain(|_, v| v.section != Some(id));
         self.drop_underlays_of(UnderlaySource::Section(id));
+        // What was drawn and dimensioned on it goes with it.
+        self.dimensions.retain(|_, d| d.section != Some(id));
+        self.drafts
+            .retain(|_, d| d.view != crate::ViewRef::Section(id));
         Ok(s)
     }
 

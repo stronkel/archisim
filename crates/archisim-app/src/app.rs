@@ -642,6 +642,7 @@ pub struct ArchiSimApp {
     /// The code check window.
     pub cte: cte_ui::CteWindow,
     pub calc: calc_ui::CalcWindow,
+    pub steel: steel_frame_ui::SteelFrameWindow,
     pub equip: equip_ui::EquipWindow,
     pub update: update_ui::UpdateState,
     pub electrical: electrical_ui::ElectricalWindow,
@@ -1123,6 +1124,7 @@ impl ArchiSimApp {
             params: Default::default(),
             cte: Default::default(),
             calc: Default::default(),
+            steel: Default::default(),
             equip: Default::default(),
             update: Default::default(),
             electrical: Default::default(),
@@ -1362,11 +1364,14 @@ impl ArchiSimApp {
             self.temp_edit = None;
             self.tool = tool;
         }
-        // Drawing happens in plan (2D drafting also on sheets), and the
-        // tools of the model also in the 3D view (R14).
+        // Drawing happens in plan (2D drafting also on sheets and on
+        // sections, with their dimensions), and the tools of the model also
+        // in the 3D view (R14).
         let on_sheet = matches!(self.mode, ViewMode::Sheet(_) | ViewMode::Drafting(_));
+        let on_section =
+            self.mode == ViewMode::Section && matches!(tool, Tool::Cad | Tool::Dimension);
         let in_3d = self.mode == ViewMode::ThreeD && self.tool_in_3d();
-        if tool != Tool::Arrow && !(tool == Tool::Cad && on_sheet) && !in_3d {
+        if tool != Tool::Arrow && !(tool == Tool::Cad && on_sheet) && !on_section && !in_3d {
             self.show_plan();
         }
     }
@@ -3010,6 +3015,23 @@ impl ArchiSimApp {
                 i.key_pressed(Key::Delete) || i.key_pressed(Key::Backspace),
             )
         });
+        // In a section, the drawing commands (and their coordinates) are
+        // typed as in plan: what they draw stays on the section.
+        if self.mode == ViewMode::Section {
+            let (enter, backspace, space) = ctx.input(|i| {
+                (
+                    i.key_pressed(Key::Enter),
+                    i.key_pressed(Key::Backspace),
+                    i.key_pressed(Key::Space),
+                )
+            });
+            if self.command_keys(&events, enter, escape, backspace, space) {
+                return;
+            }
+            if matches!(self.tool, Tool::Cad | Tool::Dimension) {
+                return;
+            }
+        }
         if escape {
             self.ed.selection.clear();
         }
@@ -3219,6 +3241,7 @@ impl ArchiSimApp {
         self.params_dialog(ctx);
         self.cte_dialog(ctx);
         self.calc_dialog(ctx);
+        self.steel_frame_dialog(ctx);
         self.equip_dialog(ctx);
         self.update_frame(ctx);
         self.earthworks_report_dialog(ctx);
@@ -3722,6 +3745,7 @@ mod sketch_ui;
 mod split_view;
 mod stair_ui;
 mod start_ui;
+mod steel_frame_ui;
 mod street_bar;
 mod street_types_ui;
 mod structure_ui;

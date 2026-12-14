@@ -2864,6 +2864,9 @@ pub(crate) struct Dimension {
     /// What each point is tied to (`null`: free); absent when none is.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub anchors: Vec<Option<Anchor>>,
+    /// Drawn in this section or elevation (version 134); absent in plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section: Option<u64>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -3110,6 +3113,9 @@ pub(crate) struct WallType {
     /// finish, as before.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wrap_inserts: Option<WrapOf>,
+    /// Which finish turns over the top (version 134). Absent: none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wrap_top: Option<WrapOf>,
     /// The bond of its exterior finish and its slab fronts (version 49).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub facade: Option<FacadeOf>,
@@ -3653,6 +3659,7 @@ impl ProjectFile {
                     layers: layers_out(&t.layers),
                     sweeps: t.sweeps.iter().map(WallSweepOf::out).collect(),
                     wrap_ends: (t.wrap_ends != core::Wrap::None).then(|| WrapOf::out(t.wrap_ends)),
+                    wrap_top: (t.wrap_top != core::Wrap::None).then(|| WrapOf::out(t.wrap_top)),
                     wrap_inserts: (t.wrap_inserts
                         != core::Wrap::inserts_by_default(t.function, &t.layers))
                     .then(|| WrapOf::out(t.wrap_inserts)),
@@ -3800,6 +3807,7 @@ impl ProjectFile {
                     direction: xy(d.direction),
                     position: xy(d.position),
                     anchors: d.anchors.into_iter().map(|a| a.map(Anchor::out)).collect(),
+                    section: d.section.map(|s| s.0),
                 })
                 .collect(),
             elevation_marks: p
@@ -5591,6 +5599,7 @@ impl ProjectFile {
                 name: t.name,
                 function,
                 wrap_ends: t.wrap_ends.map_or(core::Wrap::None, WrapOf::into_core),
+                wrap_top: t.wrap_top.map_or(core::Wrap::None, WrapOf::into_core),
                 wrap_inserts: t.wrap_inserts.map_or_else(
                     || core::Wrap::inserts_by_default(function, &layers),
                     WrapOf::into_core,
@@ -6541,6 +6550,7 @@ impl ProjectFile {
                     .into_iter()
                     .map(|a| a.map(Anchor::into_core))
                     .collect(),
+                section: d.section.map(core::SectionId),
             });
         }
         for m in self.elevation_marks {

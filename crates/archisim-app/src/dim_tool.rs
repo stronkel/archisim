@@ -210,6 +210,7 @@ impl DimTool {
             points: self.points.clone(),
             direction: self.direction(settings, at)?,
             position: at,
+            section: None,
         })
     }
 }

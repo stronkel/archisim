@@ -67,11 +67,11 @@
  },
  "1D-01": {
   "nombre": "Persona en silla de oficina, manos en la mesa",
-  "mm": 800
+  "mm": 700
  },
  "1D-02": {
   "nombre": "Persona escribiendo en silla de oficina",
-  "mm": 820,
+  "mm": 720,
   "unir": [
    "03",
    "04"
@@ -82,11 +82,11 @@
  },
  "1D-05": {
   "nombre": "Persona en silla de oficina, girada",
-  "mm": 800
+  "mm": 700
  },
  "1D-06": {
   "nombre": "Persona con el móvil en silla de oficina",
-  "mm": 780
+  "mm": 690
  },
  "1E-01": {
   "nombre": "Mesa de trabajo en L con pasacables",
@@ -179,11 +179,11 @@
  },
  "1H-01": {
   "nombre": "Persona de pie con rollos de planos",
-  "mm": 900
+  "mm": 700
  },
  "1H-02": {
   "nombre": "Persona caminando con café y carpeta",
-  "mm": 800
+  "mm": 650
  },
  "1H-03": {
   "nombre": "Persona de pie con tableta",
@@ -191,7 +191,7 @@
  },
  "1H-04": {
   "nombre": "Persona sentada en silla de oficina, señalando",
-  "mm": 830
+  "mm": 750
  },
  "2A-01": {
   "nombre": "Sofá rinconera en U con chaise longue",
@@ -341,7 +341,7 @@
  },
  "2D-01": {
   "nombre": "Persona sentada en el suelo con portátil",
-  "mm": 950
+  "mm": 900
  },
  "2D-02": {
   "nombre": "Persona tumbada leyendo",
@@ -353,7 +353,7 @@
  },
  "2D-04": {
   "nombre": "Persona sentada jugando a la consola",
-  "mm": 900
+  "mm": 800
  },
  "2E-01": {
   "nombre": "Sofá curvo modular",
@@ -726,43 +726,43 @@
  },
  "3D-01": {
   "nombre": "Persona comiendo, sentada a la mesa",
-  "mm": 650
+  "mm": 600
  },
  "3D-02": {
   "nombre": "Persona sirviendo un plato",
-  "mm": 850
+  "mm": 650
  },
  "3D-03": {
   "nombre": "Persona sentada a la mesa con un vaso",
-  "mm": 700
+  "mm": 600
  },
  "3D-04": {
   "nombre": "Persona con una pizza",
-  "mm": 800
+  "mm": 650
  },
  "3D-AC-01": {
   "nombre": "Persona sentada con un vaso",
-  "mm": 750
+  "mm": 650
  },
  "3D-AC-02": {
   "nombre": "Persona sirviendo vino",
-  "mm": 750
+  "mm": 650
  },
  "3D-AC-03": {
   "nombre": "Persona sentada con las piernas cruzadas",
-  "mm": 700
+  "mm": 650
  },
  "3D-AC-04": {
   "nombre": "Persona sentada pensativa",
-  "mm": 700
+  "mm": 650
  },
  "3E-01": {
   "nombre": "Persona sentada brindando",
-  "mm": 750
+  "mm": 650
  },
  "3E-02": {
   "nombre": "Persona sentada con una taza",
-  "mm": 650
+  "mm": 600
  },
  "3E-03": {
   "nombre": "Persona sentada con cubiertos",
@@ -770,7 +770,7 @@
  },
  "3E-04": {
   "nombre": "Persona con una bandeja",
-  "mm": 800
+  "mm": 700
  },
  "4A-01": {
   "nombre": "Placa mixta de gas y vitrocerámica",
@@ -1030,19 +1030,19 @@
  },
  "4D-01": {
   "nombre": "Persona cocinando con sartén",
-  "mm": 800
+  "mm": 650
  },
  "4D-02": {
   "nombre": "Persona cortando con cuchillo",
-  "mm": 650
+  "mm": 600
  },
  "4D-03": {
   "nombre": "Persona fregando el suelo",
-  "mm": 1150
+  "mm": 1100
  },
  "4D-04": {
   "nombre": "Persona con una olla",
-  "mm": 870
+  "mm": 650
  },
  "4E-01": {
   "nombre": "Hombre fregando con mopa",
@@ -1054,11 +1054,11 @@
  },
  "4E-03": {
   "nombre": "Mujer limpiando con bayeta",
-  "mm": 950
+  "mm": 800
  },
  "4E-04": {
   "nombre": "Persona con aspiradora escoba",
-  "mm": 1300
+  "mm": 1200
  },
  "5A-01": {
   "nombre": "Cama doble",
@@ -1219,7 +1219,7 @@
  },
  "5D-04": {
   "nombre": "Persona vistiéndose",
-  "mm": 1050
+  "mm": 700
  },
  "5E-01": {
   "nombre": "Cama doble deshecha",
@@ -1461,15 +1461,15 @@
  },
  "6D-01": {
   "nombre": "Persona afeitándose",
-  "mm": 900
+  "mm": 600
  },
  "6D-02": {
   "nombre": "Persona con el cesto de la ropa",
-  "mm": 1200
+  "mm": 750
  },
  "6D-03": {
   "nombre": "Persona doblando una toalla",
-  "mm": 1100
+  "mm": 750
  },
  "6D-04": {
   "nombre": "Persona planchando",
@@ -1517,42 +1517,43 @@
  },
  "7A-01": {
   "nombre": "Persona caminando",
-  "mm": 850
+  "mm": 650
  },
  "7A-02": {
   "nombre": "Mujer caminando con el móvil",
-  "mm": 850
+  "mm": 650
  },
  "7A-03": {
   "nombre": "Persona con bolsas de la compra",
-  "mm": 850
+  "mm": 700
  },
  "7A-04": {
   "nombre": "Repartidor con caja y mochila",
-  "mm": 850
+  "mm": 650
  },
  "7B-01": {
   "nombre": "Mujer conversando",
-  "mm": 770
+  "mm": 600
  },
  "7B-02": {
   "nombre": "Hombre conversando",
-  "mm": 780
+  "mm": 600
  },
  "7B-C1": {
-  "nombre": "Dos personas conversando"
+  "nombre": "Dos personas conversando",
+  "mm": 1100
  },
  "7B-03": {
   "nombre": "Persona esperando con las manos atrás",
-  "mm": 790
+  "mm": 600
  },
  "7B-04": {
   "nombre": "Persona hablando por teléfono",
-  "mm": 780
+  "mm": 600
  },
  "7B-05": {
   "nombre": "Mujer con bolso",
-  "mm": 780
+  "mm": 600
  },
  "7C-01": {
   "nombre": "Persona en silla de ruedas",
@@ -1560,7 +1561,7 @@
  },
  "7C-02": {
   "nombre": "Adulto con un niño de la mano",
-  "mm": 750
+  "mm": 800
  },
  "7C-03": {
   "nombre": "Persona con carrito de bebé",
@@ -1568,11 +1569,11 @@
  },
  "7C-04": {
   "nombre": "Persona mayor con bastón",
-  "mm": 750
+  "mm": 650
  },
  "8A-01": {
   "nombre": "Perro caminando",
-  "mm": 1000
+  "mm": 850
  },
  "8A-02": {
   "nombre": "Perro dormido en su cama",
@@ -1580,19 +1581,19 @@
  },
  "8A-03": {
   "nombre": "Perro pequeño",
-  "mm": 600
+  "mm": 450
  },
  "8A-04": {
   "nombre": "Gato estirado",
-  "mm": 900
+  "mm": 650
  },
  "8A-05": {
   "nombre": "Gato caminando",
-  "mm": 750
+  "mm": 500
  },
  "8A-06": {
   "nombre": "Gato dormido",
-  "mm": 400
+  "mm": 350
  },
  "8A-07": {
   "nombre": "Comedero",
@@ -1787,7 +1788,7 @@
  },
  "9B-A1-15": {
   "nombre": "Persona regando",
-  "mm": 1100
+  "mm": 800
  },
  "9B-A1-16": {
   "nombre": "Persona leyendo en la toalla",
@@ -2509,51 +2510,51 @@
  },
  "15C-01": {
   "nombre": "Camarero con bandeja",
-  "mm": 1300
+  "mm": 750
  },
  "15C-02": {
   "nombre": "Barista sirviendo un café",
-  "mm": 900
+  "mm": 650
  },
  "15C-03": {
   "nombre": "Persona sentada leyendo un libro",
-  "mm": 1000
+  "mm": 700
  },
  "15C-04": {
   "nombre": "Persona con café y móvil",
-  "mm": 800
+  "mm": 600
  },
  "15C-C-01": {
   "nombre": "Camarera con bandeja",
-  "mm": 1300
+  "mm": 750
  },
  "15C-C-02": {
   "nombre": "Barista sirviendo un café",
-  "mm": 900
+  "mm": 650
  },
  "15C-C-03": {
   "nombre": "Persona sentada leyendo la carta",
-  "mm": 1000
+  "mm": 700
  },
  "15C-C-04": {
   "nombre": "Persona con café y móvil",
-  "mm": 800
+  "mm": 600
  },
  "15X-01": {
   "nombre": "Mujer sentada con los brazos al frente",
-  "mm": 1100
+  "mm": 750
  },
  "15X-02": {
   "nombre": "Mujer con planos enrollados",
-  "mm": 1000
+  "mm": 700
  },
  "15X-03": {
   "nombre": "Mujer con bolsas de compras",
-  "mm": 1000
+  "mm": 750
  },
  "15X-04": {
   "nombre": "Mujer con tableta",
-  "mm": 750
+  "mm": 550
  },
  "16A-01": {
   "nombre": "Mostrador de tienda",
@@ -2741,19 +2742,19 @@
  },
  "16C-01": {
   "nombre": "Persona mirando un expositor",
-  "mm": 900
+  "mm": 650
  },
  "16C-02": {
   "nombre": "Hombre con bolsas de compras",
-  "mm": 1000
+  "mm": 750
  },
  "16C-03": {
   "nombre": "Dependienta doblando ropa",
-  "mm": 900
+  "mm": 650
  },
  "16C-04": {
   "nombre": "Hombre eligiendo una prenda",
-  "mm": 900
+  "mm": 700
  },
  "17A-01": {
   "nombre": "Cinta de correr",
@@ -2891,7 +2892,7 @@
  },
  "17C-01": {
   "nombre": "Mujer corriendo",
-  "mm": 1100
+  "mm": 950
  },
  "17C-02": {
   "nombre": "Hombre haciendo una plancha",
@@ -2899,11 +2900,11 @@
  },
  "17C-03": {
   "nombre": "Mujer estirando sentada",
-  "mm": 1200
+  "mm": 1100
  },
  "17C-04": {
   "nombre": "Hombre con mancuernas",
-  "mm": 800
+  "mm": 650
  },
  "18A-01": {
   "nombre": "Piano de cola",
@@ -3094,19 +3095,19 @@
  },
  "18C-01": {
   "nombre": "Mujer sentada con los brazos al frente",
-  "mm": 1100
+  "mm": 750
  },
  "18C-02": {
   "nombre": "Hombre sentado de espaldas",
-  "mm": 800
+  "mm": 650
  },
  "18C-03": {
   "nombre": "Pintora con paleta",
-  "mm": 1000
+  "mm": 700
  },
  "18C-04": {
   "nombre": "Guitarrista sentado",
-  "mm": 1200
+  "mm": 900
  },
  "18D-01": {
   "nombre": "Batería",
@@ -3170,15 +3171,15 @@
  },
  "18E-02": {
   "nombre": "Violinista",
-  "mm": 1000
+  "mm": 700
  },
  "18E-03": {
   "nombre": "Saxofonista",
-  "mm": 900
+  "mm": 650
  },
  "18E-04": {
   "nombre": "Violonchelista",
-  "mm": 1100
+  "mm": 1000
  },
  "19A-01": {
   "nombre": "Pupitre infantil",
@@ -3327,11 +3328,11 @@
  },
  "19C-01": {
   "nombre": "Niña jugando con bloques",
-  "mm": 900
+  "mm": 550
  },
  "19C-02": {
   "nombre": "Niño tumbado dibujando",
-  "mm": 1300
+  "mm": 1100
  },
  "19C-03": {
   "nombre": "Bloque de juguete",
@@ -3347,22 +3348,22 @@
  },
  "19C-06": {
   "nombre": "Maestra con cuaderno",
-  "mm": 900
+  "mm": 650
  },
  "19C-07": {
   "nombre": "Niño sentado escribiendo",
-  "mm": 800
+  "mm": 500
  },
  "19C-C1": {
   "nombre": "Niña con bloques"
  },
  "19D-01": {
   "nombre": "Niña corriendo",
-  "mm": 800
+  "mm": 600
  },
  "19D-02": {
   "nombre": "Niño jugando al fútbol",
-  "mm": 800
+  "mm": 600
  },
  "19D-03": {
   "nombre": "Balón de fútbol",
@@ -3370,30 +3371,30 @@
  },
  "19D-04": {
   "nombre": "Niña con mochila",
-  "mm": 700
+  "mm": 450
  },
  "19D-05": {
   "nombre": "Niño con avión de papel",
-  "mm": 800
+  "mm": 500
  },
  "19D-C1": {
   "nombre": "Niño con balón"
  },
  "19E-01": {
   "nombre": "Niña en bicicleta sin pedales",
-  "mm": 1000
+  "mm": 900
  },
  "19E-02": {
   "nombre": "Niño jugando con un coche",
-  "mm": 800
+  "mm": 550
  },
  "19E-03": {
   "nombre": "Mujer leyendo un cuento",
-  "mm": 900
+  "mm": 800
  },
  "19E-04": {
   "nombre": "Niño pequeño andando",
-  "mm": 600
+  "mm": 400
  },
  "20A-01": {
   "nombre": "Banco de trabajo con tornillo",
@@ -3673,18 +3674,18 @@
  },
  "20C-01": {
   "nombre": "Hombre cargando una caja",
-  "mm": 900
+  "mm": 650
  },
  "20C-02": {
   "nombre": "Mujer con taladro",
-  "mm": 900
+  "mm": 650
  },
  "20C-03": {
   "nombre": "Mujer midiendo con cinta métrica",
-  "mm": 1100
+  "mm": 900
  },
  "20C-04": {
   "nombre": "Hombre agachado con llave",
-  "mm": 800
+  "mm": 650
  }
 }

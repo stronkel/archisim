@@ -2101,6 +2101,7 @@ mod tests {
                 points: vec![Point2::new(0.0, 0.0), Point2::new(6.0, 0.0)],
                 direction: Point2::new(1.0, 0.0),
                 position: Point2::new(0.0, -1.0),
+                section: None,
             })
             .unwrap();
         let to_door = ed
@@ -2109,6 +2110,7 @@ mod tests {
                 points: vec![Point2::new(6.0, 0.0), jamb],
                 direction: Point2::new(1.0, 0.0),
                 position: Point2::new(0.0, -1.5),
+                section: None,
             })
             .unwrap();
         let d = ed.model().dimension(to_door).unwrap();
