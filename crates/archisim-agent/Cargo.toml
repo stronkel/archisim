@@ -1,0 +1,19 @@
+[package]
+name = "archisim-agent"
+description = "ArchiSim's tools for AI agents (any model): the project read and changed through named tools, as MCP serves them"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+archisim-core.workspace = true
+archisim-geom.workspace = true
+archisim-plan.workspace = true
+archisim-cte.workspace = true
+archisim-ifc.workspace = true
+archisim-file.workspace = true
+archisim-library.workspace = true
+serde_json = "1"

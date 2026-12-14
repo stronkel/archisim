@@ -150,6 +150,14 @@ impl ArchiSimApp {
                 ui.close();
             }
             if ui
+                .button("Asistente…")
+                .on_hover_text("Conversa con Claude, ChatGPT u otro modelo que lee y cambia el proyecto: revisarlo, dibujar desde un programa de necesidades, sacar tablas…")
+                .clicked()
+            {
+                self.assistant.open = true;
+                ui.close();
+            }
+            if ui
                 .button("Steel frame del proyecto…")
                 .on_hover_text("Levanta en steel frame los muros, forjados y cubiertas en un paso: celosía, cruces de San Andrés o tablero")
                 .clicked()

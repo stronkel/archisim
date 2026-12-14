@@ -6,6 +6,18 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-14 (231) · v0.143: BIM agéntico — ArchiSim manejado por Claude, ChatGPT u otro modelo
+
+Rama `bloque/bim-agentico`, sobre la 0.142. Sin cambios de formato. Descrito en `docs/AGENTES.md`.
+
+- **Hecho** (Antonio, 14/12/2026: «BIM agéntico», las cuatro opciones, «que otra IA como chatgpt pueda manejarlo si esa otra persona usa otro modelo»):
+  - **Herramientas para cualquier modelo**: crate nuevo `archisim-agent` con 15 herramientas con esquema JSON (`tools`, `call`): resumen, tipos, elementos, crear muro, forjado, hueco, objeto y local, mover, borrar, comprobar CTE, revisar (muros solapados o sueltos y lo que no cumple), tablas en CSV, mediciones y exportar IFC. Plantas y tipos por id, nombre, parte del nombre o marca; si no existe, la respuesta dice lo que hay.
+  - **Servidor MCP**: `archisim mcp <proyecto>` y `ArchiSim --mcp <proyecto>` (la aplicación sin ventana, para no depender de la línea de órdenes, que no va en el instalador). JSON-RPC por líneas, protocolo 2025-06-18; guarda el proyecto tras cada cambio. Para Claude Desktop, Claude Code, Codex, Cursor, LM Studio…
+  - **Asistente dentro de ArchiSim** (Colaboración → Asistente…): Claude por la API de Anthropic u OpenAI y compatibles (ChatGPT, Ollama, LM Studio), modelo, dirección y clave en las preferencias de este ordenador (`chat`: peticiones y respuestas de los dos). Cada cambio se prueba antes en una copia y es un paso de Deshacer; hasta 60 rondas de herramientas por pregunta.
+  - Probado: una casa de 10×7 con tabique, solera, puertas, ventana, dos locales y una cama dibujada entera por MCP; su IFC valida con IfcOpenShell.
+- **Pendiente**: ChatGPT (la aplicación) solo usa servidores MCP en internet: con ChatGPT, el asistente de dentro. Más herramientas (cubiertas, escaleras, tipos y capas, cotas), que el asistente vea la planta o el 3D, y la versión web del asistente.
+- **Qué debe probar Antonio**: (1) Colaboración → Asistente…, Ajustes, Claude, pega una clave de console.anthropic.com y pide «Resume el proyecto y revisa qué no cumple». (2) En una planta vacía: «Dibuja una vivienda de 90 m² con salón-cocina, dos dormitorios y baño, fachada de doble hoja y tabiques LHD»; mira la planta y Ctrl+Z para deshacer paso a paso. (3) En Claude Desktop, pon la configuración de `docs/AGENTES.md` §2 con una copia de su casa y pide la tabla de materiales por tipo.
+
 ## 2026-12-14 (230) · v0.142: materiales por tipo, dibujar y acotar en secciones, steel frame del proyecto
 
 Rama `bloque/lista-diciembre`, sobre la 0.141. Formato versión 134.

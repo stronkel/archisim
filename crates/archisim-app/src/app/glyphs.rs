@@ -90,6 +90,7 @@ pub enum Glyph {
     Clash,
     Issue,
     Requirements,
+    Assistant,
     Team,
     Publish,
     /// The magnifier of the command search.
@@ -374,6 +375,9 @@ impl Glyph {
                 r##"<rect x="3" y="3" width="9" height="9"/><rect x="8" y="8" width="9" height="9"/>"##
             }
             Glyph::Issue => r##"<path d="M3 4h14v9H9l-4 3v-3H3z"/>"##,
+            Glyph::Assistant => {
+                r##"<path d="M3 5a2 2 0 012-2h10a2 2 0 012 2v7a2 2 0 01-2 2H9l-4 3v-3a2 2 0 01-2-2z"/><path d="M10 6l.8 1.7L12.5 8.5l-1.7.8L10 11l-.8-1.7L7.5 8.5l1.7-.8z" stroke-width="1"/>"##
+            }
             Glyph::Requirements => {
                 r##"<rect x="4" y="2" width="12" height="16" rx="1"/><path d="M7 7l1.5 1.5L11 6M7 12l1.5 1.5L11 11M12 8h2M12 13h2" stroke-width="1"/>"##
             }
@@ -629,6 +633,7 @@ impl Glyph {
         Glyph::Clash,
         Glyph::Issue,
         Glyph::Requirements,
+        Glyph::Assistant,
         Glyph::Team,
         Glyph::Publish,
         Glyph::Search,

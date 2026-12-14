@@ -643,6 +643,7 @@ pub struct ArchiSimApp {
     pub cte: cte_ui::CteWindow,
     pub calc: calc_ui::CalcWindow,
     pub steel: steel_frame_ui::SteelFrameWindow,
+    pub assistant: assistant_ui::AssistantWindow,
     pub equip: equip_ui::EquipWindow,
     pub update: update_ui::UpdateState,
     pub electrical: electrical_ui::ElectricalWindow,
@@ -1125,6 +1126,7 @@ impl ArchiSimApp {
             cte: Default::default(),
             calc: Default::default(),
             steel: Default::default(),
+            assistant: Default::default(),
             equip: Default::default(),
             update: Default::default(),
             electrical: Default::default(),
@@ -3242,6 +3244,7 @@ impl ArchiSimApp {
         self.cte_dialog(ctx);
         self.calc_dialog(ctx);
         self.steel_frame_dialog(ctx);
+        self.assistant_dialog(ctx);
         self.equip_dialog(ctx);
         self.update_frame(ctx);
         self.earthworks_report_dialog(ctx);
@@ -3636,6 +3639,7 @@ pub(super) fn text_edit_committed_hint(
 
 mod annotation_ui;
 mod aspect_ui;
+mod assistant_ui;
 mod background;
 mod blocks_ui;
 mod bottom_segments;

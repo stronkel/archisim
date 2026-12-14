@@ -70,6 +70,31 @@ fn main() {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn main() -> eframe::Result {
+    // `ArchiSim --mcp proyecto.archisim`: no window, the project's tools for
+    // Claude Desktop, Claude Code or any MCP client (`docs/AGENTES.md`).
+    let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
+    if args.get(1).is_some_and(|a| a == "--mcp") {
+        let Some(path) = args.get(2) else {
+            eprintln!("Uso: ArchiSim --mcp <proyecto.archisim>");
+            std::process::exit(2);
+        };
+        match archisim_agent::mcp::Session::open(std::path::Path::new(path)) {
+            Ok(mut session) => {
+                let stdin = std::io::stdin();
+                if let Err(e) =
+                    archisim_agent::mcp::serve(&mut session, stdin.lock(), std::io::stdout())
+                {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                }
+                std::process::exit(0);
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+    }
     crash::install();
     crash::watch_frames();
     let ed = Editor::new_project();

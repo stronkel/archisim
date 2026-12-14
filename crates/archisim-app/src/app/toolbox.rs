@@ -234,6 +234,8 @@ pub enum Action {
     Clashes,
     Issues,
     Requirements,
+    /// The assistant: a model that reads and changes the project.
+    Assistant,
     /// The vivero: species of plants with their sliders and 3D.
     Vivero,
     /// A new drafting view.
@@ -1145,6 +1147,13 @@ const COORDINATION: &[Tile] = &[
         "Comprobar requisitos de información (IDS) sobre el IFC del proyecto",
     ),
     tile(
+        Pick::Action(Action::Assistant),
+        Glyph::Assistant,
+        "Asistente",
+        "",
+        "Claude, ChatGPT u otro modelo que lee y cambia el proyecto: revisarlo, dibujar desde un programa de necesidades, tablas…",
+    ),
+    tile(
         Pick::Later(TEAM_LATER),
         Glyph::Team,
         "Equipo",
@@ -1649,6 +1658,7 @@ impl ArchiSimApp {
                 Action::Requirements => {
                     self.coord_window.open && self.coord_window.tab == CoordTab::Requirements
                 }
+                Action::Assistant => self.assistant.open,
                 Action::Areas => matches!(
                     self.tabs.get(self.active_tab).map(|t| t.kind),
                     Some(TabKind::Schedule(SchedTab::Kind(
@@ -1864,6 +1874,7 @@ impl ArchiSimApp {
                 coord_tab(self, CoordTab::Requirements);
                 self.requirements_dialog();
             }
+            Action::Assistant => self.assistant.open = !self.assistant.open,
         }
     }
 
