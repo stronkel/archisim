@@ -1340,7 +1340,7 @@ impl ArchiSimApp {
             if t.pads.is_empty() {
                 props::note(
                     ui,
-                    "Plataformas excavadas o rellenas, con su talud hasta el terreno. «Explanar bajo el edificio» hace una por cada forjado de esta planta y de los sótanos, a su cara inferior, con 50 cm de margen y talud 1:1. Con la herramienta Terreno, modos Plataforma y Rampa, se dibujan a mano.",
+                    "Plataformas excavadas o rellenas, con su talud hasta el terreno. «Explanar bajo el edificio» hace una por cada forjado de esta planta y de los sótanos, a su cara inferior, con 50 cm de margen y talud 1:1 (para que el terreno solo deje sitio a una solera no hace falta: los forjados metidos en el terreno ya lo cortan por su contorno). Con la herramienta Terreno, modos Plataforma y Rampa, se dibujan a mano.",
                 );
             }
             for (i, pad) in t.pads.iter().enumerate() {

@@ -8,6 +8,12 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+## 0.141.0
+
+- Las esquinas de muros cierran aunque llegue a ellas un muro a otra altura (una banda de coronación o un peto): los muros que arrancan a otra altura no cuentan en la esquina de los que están en el suelo, ni hacen T contra un muro que queda entero por debajo.
+- El extremo de un muro se puede estirar unos centímetros fuera de su esquina o de su T sin que vuelva a ella.
+- Un forjado metido en el terreno (una solera) corta el terreno por su contorno exacto y hasta su cara de abajo, sin márgenes ni taludes.
+
 ## 0.140.0
 
 - **Aspecto de la vista en un solo panel**: el botón Aspecto de la barra de arriba reúne cómo se ve la vista: su plantilla, presentación y disciplina; qué se ve (cada disciplina, y cada categoría visible, atenuada u oculta); escala, plano de corte y detalle; y el sol. Abajo dice si el cambio va a la plantilla —y a cuántas vistas afecta— o solo a esta vista, con «Solo esta vista» para soltarla de la plantilla y «Editar a fondo…» para plumillas, colores y tramas. En 3D lleva proyección y caja de sección.

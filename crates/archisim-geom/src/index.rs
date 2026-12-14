@@ -33,6 +33,10 @@ fn end_key(p: Point2) -> Key {
     )
 }
 
+/// Walls whose bottoms are further apart than this stand at another
+/// height (see [`WallIndex::stacked`]).
+pub const STACKED_GAP: f64 = 0.05;
+
 /// The walls of a model by where they are.
 pub struct WallIndex<'a> {
     pub model: &'a Model,
@@ -116,6 +120,43 @@ impl<'a> WallIndex<'a> {
         match (self.wall_box.get(&a), self.wall_box.get(&b)) {
             (Some(x), Some(y)) => x != y,
             _ => false,
+        }
+    }
+
+    /// Whether two walls stand at different heights on their level (their
+    /// bottoms more than [`STACKED_GAP`] apart): a band or a parapet
+    /// sitting up the wall, a low wall by a tall one. They do not take
+    /// part in each other's corners: the corner below is the one of the
+    /// walls that stand on the floor.
+    pub fn stacked(&self, a: &Wall, b: &Wall) -> bool {
+        (a.base_offset - b.base_offset).abs() > STACKED_GAP
+    }
+
+    /// Whether two walls do not share any height: one wholly above the
+    /// other. They never meet.
+    pub fn clear_in_height(&self, a: &Wall, b: &Wall) -> bool {
+        a.base_offset >= b.base_offset + b.height - STACKED_GAP
+            || b.base_offset >= a.base_offset + a.height - STACKED_GAP
+    }
+
+    /// The walls with an end at `p` that make a corner with `wall` there
+    /// (`wall` included). Where walls at another height meet the same
+    /// point as walls standing like it (a band up the wall over a corner),
+    /// the corner is the one of the walls standing like it.
+    pub fn corner_walls(&self, wall: &Wall, p: Point2) -> Vec<&'a Wall> {
+        let all: Vec<&'a Wall> = self
+            .at_end(wall.level, p)
+            .into_iter()
+            .filter(|o| !self.clear_in_height(o, wall))
+            .collect();
+        let alike = all
+            .iter()
+            .filter(|o| o.id != wall.id && !self.stacked(o, wall))
+            .count();
+        if alike > 0 {
+            all.into_iter().filter(|o| !self.stacked(o, wall)).collect()
+        } else {
+            all
         }
     }
 

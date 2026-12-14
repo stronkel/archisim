@@ -6,6 +6,19 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-14 (229) · v0.141: esquinas que cierran, estirar sin rebotes y el terreno bajo las soleras
+
+Rama `bloque/esquinas`, sobre la 0.140. Sin cambios de formato.
+
+- **Hecho** (Antonio, 14/12/2026, con su casa de Aljaraque: «hay esquinas que no cierran bien… cuando quiero estirarlo no me deja… el soleamiento está solapando al terreno… solo quiero que se corte lo que se solapa»):
+  - **Por qué no cerraban las esquinas**: en cinco esquinas de la fachada llegaban tres muros al mismo punto: los dos de la fachada y una banda de la coronación del peto (base a 2,70 m) que arranca ahí. Con tres muros en una esquina el programa no sabía cuál unir con cuál y las dejaba a escuadra. Ahora los muros que arrancan a otra altura (`WallIndex::stacked`, bases a más de 5 cm) no cuentan en la esquina de los que están en el suelo (`WallIndex::corner_walls`, usada por `end_cut`, `tee_end_in` y `corner_margin`); y un muro que queda entero por encima o por debajo de otro no hace T contra él (`clear_in_height`). En su casa, las seis esquinas de la fachada pasan de escuadra a inglete; la banda que acaba contra la fachada sigue en T.
+  - **Estirar sin que rebote**: al tirar del extremo de un muro unos centímetros fuera de su esquina o de su T, el ratón seguía sobre el muro al que ya estaba unido y `join_target` lo devolvía a la esquina: no se podía estirar menos que el grueso del muro. Ahora no cuentan para unir los muros a los que ya está unido ese extremo ni los que arrancan a otra altura (`drag::join_target`, `meets_body`).
+  - **El terreno bajo las soleras**: un forjado que queda dentro del terreno (el terreno sube por encima de su cara de abajo) le quita al terreno solo lo que ocupa, con su contorno exacto y hasta su cara de abajo (`solid::slab_holes`, en `terrain_holes`), sin margen ni talud. Solo los forjados enteros dentro del terreno. El fondo del hueco ya se junta arista con arista con sus lados (`pools::through_points`), lo que valía también para las piscinas.
+  - El aviso de muros separados ya no salta cuando el extremo toca el contorno del otro muro (esquina alargada).
+  - Pruebas `a_band_up_the_wall_leaves_the_corner_alone`, `a_corner_end_pulled_a_little_out_stretches`, `a_slab_in_the_ground_cuts_it_by_its_outline`.
+- **Pendiente**: un forjado que sale por el borde del terreno no lo corta (el lado del terreno quedaría abierto).
+- **Qué debe probar Antonio**: abre su casa de Aljaraque y mira las esquinas de la fachada en planta y en 3D: deben cerrar a inglete aunque llegue la coronación del peto. Elige un muro y tira de un extremo 10 cm hacia fuera: se queda donde lo sueltas (con Ctrl se mueve la esquina entera). En 3D, mira el borde de la solera con el terreno: el terreno se corta justo por la solera. Si tenía puesta la explanación («Explanar bajo el edificio»), quítala: ya no hace falta para esto.
+
 ## 2026-12-07 (228) · v0.140: interfaz centrada en el dibujo, ID6
 
 Rama `bloque/interfaz-id6`, sobre la 0.139. Sin cambios de formato.

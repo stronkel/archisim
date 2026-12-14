@@ -97,7 +97,12 @@ pub fn wall_issues(model: &Model, level: LevelId) -> Vec<WallIssue> {
                 .filter(|o| o.wall != g.wall)
                 .filter_map(|o| body_distance(o, p).map(|d| (d, o.wall)))
                 .collect();
-            let touching = dists.iter().any(|(d, _)| *d <= 0.005);
+            // Touching its body, or its outline where a corner grows it.
+            let touching = dists.iter().any(|(d, _)| *d <= 0.005)
+                || geos
+                    .iter()
+                    .filter(|o| o.wall != g.wall)
+                    .any(|o| contains(&o.outline, p) || outline_distance(&o.outline, p) <= 0.005);
             let near = dists
                 .iter()
                 .filter(|(d, _)| *d <= GAP_REACH)
@@ -137,6 +142,35 @@ fn body_distance(g: &crate::WallGeometry, p: Point2) -> Option<f64> {
     let dx = 0.0f64.max(-s).max(s - len);
     let dy = 0.0f64.max(lo - off).max(off - hi);
     Some(dx.hypot(dy))
+}
+
+fn contains(poly: &[Point2], p: Point2) -> bool {
+    let mut inside = false;
+    let n = poly.len();
+    for i in 0..n {
+        let (a, b) = (poly[i], poly[(i + 1) % n]);
+        if (a.y > p.y) != (b.y > p.y) && p.x < a.x + (p.y - a.y) / (b.y - a.y) * (b.x - a.x) {
+            inside = !inside;
+        }
+    }
+    inside
+}
+
+fn outline_distance(poly: &[Point2], p: Point2) -> f64 {
+    let n = poly.len();
+    (0..n)
+        .map(|i| {
+            let (a, b) = (poly[i], poly[(i + 1) % n]);
+            let d = b - a;
+            let l2 = d.dot(d);
+            let t = if l2 > 0.0 {
+                ((p - a).dot(d) / l2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            p.distance(a + d * t)
+        })
+        .fold(f64::INFINITY, f64::min)
 }
 
 #[cfg(test)]

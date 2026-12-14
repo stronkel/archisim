@@ -1056,6 +1056,8 @@ fn stretch_opening(
 /// joins it.
 pub const JOIN_REACH: f64 = 0.05;
 
+use archisim_geom::index::STACKED_GAP;
+
 /// Where the end of `wall` dragged to `to` joins another wall, and which:
 /// let go on the other wall's body (or against its face, within
 /// [`JOIN_REACH`]), the end goes along its own line to that wall's
@@ -1072,6 +1074,7 @@ pub fn join_target(
         return None;
     }
     let fixed = if start { w.end } else { w.start };
+    let was = if start { w.start } else { w.end };
     // A straight wall goes on along its line to the other; a curved one
     // (whose end follows the mouse) stops where the mouse is nearest.
     let dir = if w.is_curved() {
@@ -1083,7 +1086,14 @@ pub fn join_target(
     let mut best_end: Option<(f64, Point2, WallId)> = None;
     let mut best: Option<(f64, Point2, WallId)> = None;
     for o in model.walls_on_level(w.level) {
-        if o.id == wall {
+        // Not itself, nor a wall at another height (a band up the wall,
+        // a parapet), nor the walls it already meets: pulling an end a
+        // little out of its corner or its T stretches it, it does not
+        // snap back.
+        if o.id == wall || (o.base_offset - w.base_offset).abs() > STACKED_GAP {
+            continue;
+        }
+        if o.start.approx_eq(was) || o.end.approx_eq(was) {
             continue;
         }
         let Some(t) = model.wall_type(o.wall_type).map(|t| t.thickness()) else {
@@ -1091,6 +1101,9 @@ pub fn join_target(
         };
         let (ext, int) = o.face_offsets(t);
         let (lo, hi) = (ext.min(int) - JOIN_REACH, ext.max(int) + JOIN_REACH);
+        if o.arc().is_none() && meets_body(o, was, lo, hi) {
+            continue;
+        }
         // Is the mouse on its body (its band, a little wider)?
         let on_body = match o.arc() {
             Some(arc) => {
@@ -1137,6 +1150,17 @@ pub fn join_target(
         }
     }
     best_end.or(best).map(|(_, p, id)| (p, id))
+}
+
+/// Whether `p` lies on the band of straight wall `o` between offsets `lo`
+/// and `hi` of its axis (where a T end sits).
+fn meets_body(o: &archisim_core::Wall, p: Point2, lo: f64, hi: f64) -> bool {
+    let Some(u) = (o.end - o.start).normalized() else {
+        return false;
+    };
+    let off = (p - o.start).dot(u.perp_left());
+    let along = (p - o.start).dot(u);
+    (lo..=hi).contains(&off) && along > 1e-6 && along < o.length() - 1e-6
 }
 
 /// Where an end dragged to `to` meets the line of wall `o` (its axis or
@@ -3662,6 +3686,30 @@ mod tests {
         apply(&mut m, &sel(&[Element::Wall(w[1])]), &corner).unwrap();
         assert_eq!(m.wall(w[1]).unwrap().end, p(7.0, 5.0));
         assert_eq!(m.wall(w[2]).unwrap().start, p(7.0, 5.0));
+    }
+
+    #[test]
+    fn a_corner_end_pulled_a_little_out_stretches() {
+        let (mut m, _, _) = room();
+        let w = walls(&m);
+        // The north-east corner (6, 4) pulled 10 cm on along the wall: the
+        // mouse is still over the east wall's body, but that is the wall it
+        // already meets, so it stretches instead of snapping back.
+        let (a, b) = (m.wall(w[1]).unwrap().start, m.wall(w[1]).unwrap().end);
+        let u = (b - a).normalized().unwrap();
+        let to = b + u * 0.1;
+        assert_eq!(join_target(&m, w[1], false, to), None);
+        let drag = Drag {
+            grip: Grip::WallEnd {
+                wall: w[1],
+                start: false,
+            },
+            from: b,
+            to,
+            variant: false,
+        };
+        apply(&mut m, &sel(&[Element::Wall(w[1])]), &drag).unwrap();
+        assert!(m.wall(w[1]).unwrap().end.distance(to) < 1e-9);
     }
 
     #[test]

@@ -270,6 +270,10 @@ pub fn hole_faces(cut: &[[P3; 3]], holes: &[Excavation], boundary: &[Point2]) ->
         })
     };
     let mut out = Vec::new();
+    // The corners of the hole's edges, where the ground's triangles cut
+    // them: the floor takes them too, so that it meets the sides edge to
+    // edge.
+    let mut corners: Vec<Point2> = Vec::new();
     for (a, b) in edges.values() {
         let mid = Point2::new((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0);
         let Some(h) = holes.iter().find(|h| on(mid, &h.outline)) else {
@@ -279,16 +283,48 @@ pub fn hole_faces(cut: &[[P3; 3]], holes: &[Excavation], boundary: &[Point2]) ->
         // The earth is to the left of a → b: the face looks into the hole.
         out.push([low(*a), low(*b), *b]);
         out.push([low(*a), *b, *a]);
+        corners.push(Point2::new(a[0], a[1]));
+        corners.push(Point2::new(b[0], b[1]));
     }
     let ground: Vec<Shape> = vec![(boundary.to_vec(), Vec::new())];
     for h in holes {
         for (outer, inner) in intersection(&[(h.outline.clone(), Vec::new())], &ground) {
+            let outer = through_points(&outer, &corners);
+            let inner: Vec<Vec<Point2>> =
+                inner.iter().map(|r| through_points(r, &corners)).collect();
             let piece = with_holes(&outer, &inner);
             let at = |p: Point2| [p.x, p.y, h.bottom];
             for [i, j, k] in triangulate(&piece) {
                 out.push([at(piece[i]), at(piece[j]), at(piece[k])]);
             }
         }
+    }
+    out
+}
+
+/// A ring with the `points` that lie on its sides put in, in order.
+fn through_points(ring: &[Point2], points: &[Point2]) -> Vec<Point2> {
+    let n = ring.len();
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        let (a, b) = (ring[i], ring[(i + 1) % n]);
+        out.push(a);
+        let ab = b - a;
+        let l2 = ab.x * ab.x + ab.y * ab.y;
+        if l2 < 1e-18 {
+            continue;
+        }
+        let mut on: Vec<(f64, Point2)> = points
+            .iter()
+            .filter_map(|p| {
+                let t = ((*p - a).x * ab.x + (*p - a).y * ab.y) / l2;
+                let off = (a + ab * t).distance(*p);
+                (t > 1e-9 && t < 1.0 - 1e-9 && off < 1e-6).then_some((t, *p))
+            })
+            .collect();
+        on.sort_by(|x, y| x.0.total_cmp(&y.0));
+        on.dedup_by(|x, y| x.1.distance(y.1) < 1e-7);
+        out.extend(on.into_iter().map(|(_, p)| p));
     }
     out
 }
