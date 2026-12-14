@@ -3315,6 +3315,27 @@ pub fn terrain_holes(model: &Model, outline: &[Point2]) -> Vec<archisim_core::Ex
             bottom: base + low + x.raise - crate::urban_surfaces::DEPTH,
         });
     }
+    // The slabs in the ground, those wholly inside it (a hole through
+    // its edge would leave its side open).
+    let inside = |q: Point2| {
+        archisim_core::point_in_polygon(q, outline)
+            && (0..outline.len()).all(|i| {
+                let (a, b) = (outline[i], outline[(i + 1) % outline.len()]);
+                let ab = b - a;
+                let l2 = ab.dot(ab);
+                let t = if l2 > 0.0 {
+                    ((q - a).dot(ab) / l2).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                (a + ab * t).distance(q) > 1e-3
+            })
+    };
+    holes.extend(
+        slab_holes(model)
+            .into_iter()
+            .filter(|h| h.outline.iter().all(|q| inside(*q))),
+    );
     holes
         .into_iter()
         .filter(|e| {
@@ -3323,6 +3344,57 @@ pub fn terrain_holes(model: &Model, outline: &[Point2]) -> Vec<archisim_core::Ex
                 .any(|p| p.x >= lo.x && p.x <= hi.x && p.y >= lo.y && p.y <= hi.y)
         })
         .collect()
+}
+
+/// The room the slabs that lie in the ground take out of it: a hole of
+/// each one's outline down to its bottom, wherever the ground rises over
+/// its bottom (a solera, a slab on a slope). Only what the slab overlaps
+/// is cut, with no margin: a building pad (`Model::building_pads`) is for
+/// shaping the ground round a building, this is just the slab's room.
+pub fn slab_holes(model: &Model) -> Vec<archisim_core::Excavation> {
+    let ground = |p: Point2| model.terrains().find_map(|t| t.height_at(p));
+    let mut out = Vec::new();
+    for s in model.slabs() {
+        let Some(ty) = model.slab_type(s.slab_type) else {
+            continue;
+        };
+        if matches!(
+            ty.function,
+            archisim_core::SlabFunction::Roof | archisim_core::SlabFunction::Ceiling
+        ) || s.outline.len() < 3
+        {
+            continue;
+        }
+        let base = model.level(s.level).map_or(0.0, |l| l.elevation);
+        let lowest = s
+            .outline
+            .iter()
+            .map(|p| s.top_at(*p))
+            .fold(f64::MAX, f64::min);
+        let bottom = base + lowest - ty.thickness();
+        // Its corners, the middles of its sides and its middle: does the
+        // ground come up over its bottom anywhere?
+        let n = s.outline.len();
+        let mid = s.outline.iter().fold(Point2::new(0.0, 0.0), |a, p| {
+            Point2::new(a.x + p.x, a.y + p.y)
+        });
+        let mid = Point2::new(mid.x / n as f64, mid.y / n as f64);
+        let probes = (0..n)
+            .flat_map(|i| {
+                let (a, b) = (s.outline[i], s.outline[(i + 1) % n]);
+                [a, Point2::new((a.x + b.x) / 2.0, (a.y + b.y) / 2.0)]
+            })
+            .chain([mid]);
+        let buried = probes.filter_map(ground).any(|z| z > bottom + 0.01);
+        if buried {
+            let mut outline = s.outline.clone();
+            if archisim_core::signed_area(&outline) < 0.0 {
+                outline.reverse();
+            }
+            out.push(archisim_core::Excavation { outline, bottom });
+        }
+    }
+    out
 }
 
 /// The box of some points in plan: [x min, y min, x max, y max].
@@ -7038,7 +7110,11 @@ mod tests {
         }
         for ((a, b), n) in &edges {
             assert_eq!(*n, 1);
-            assert_eq!(edges.get(&(*b, *a)), Some(&1), "edge without its twin");
+            assert_eq!(
+                edges.get(&(*b, *a)),
+                Some(&1),
+                "edge without its twin {a:?} {b:?}"
+            );
         }
     }
 
@@ -7471,6 +7547,45 @@ mod tests {
         assert!((hi - 1.0 - layout.landings[0].top + layout.riser).abs() < 1e-9);
     }
 
+    /// A slab lying in the ground cuts it by its own outline, no wider; a
+    /// slab over the ground leaves it alone.
+    #[test]
+    fn a_slab_in_the_ground_cuts_it_by_its_outline() {
+        let (mut m, w) = model();
+        let l = m.wall(w).unwrap().level;
+        let mat = m.materials().next().unwrap().id;
+        let slab = m.slabs().next().unwrap().clone();
+        let sp = |x: f64, y: f64, z: f64| archisim_core::SurveyPoint { at: p(x, y), z };
+        let ground = |m: &mut Model, z: f64| {
+            m.add_terrain(archisim_core::NewTerrain {
+                level: l,
+                points: vec![
+                    sp(-10.0, -9.0, z),
+                    sp(20.0, -10.0, z),
+                    sp(19.0, 20.0, z),
+                    sp(-10.0, 21.0, z),
+                ],
+                material: mat,
+                depth: 1.0,
+                contour: 0.5,
+                lines: Vec::new(),
+            })
+            .unwrap()
+        };
+        // The ground 2 cm under the slab's top: cut by the slab's outline.
+        let base = m.level(l).unwrap().elevation;
+        let id = ground(&mut m, base + slab.top_offset - 0.02);
+        let holes = slab_holes(&m);
+        assert_eq!(holes.len(), 1);
+        assert_eq!(holes[0].outline.len(), slab.outline.len());
+        assert!((holes[0].bottom - (base + slab.top_offset - 0.3)).abs() < 1e-9);
+        assert_closed(&terrain_solids(&m, id));
+        // The ground well under the slab: nothing to cut.
+        m.remove_terrain(id).unwrap();
+        ground(&mut m, base + slab.top_offset - 2.0);
+        assert!(slab_holes(&m).is_empty());
+    }
+
     /// A terrain is one closed solid; its volume, that of the ground down
     /// to its floor.
     #[test]
@@ -7670,7 +7785,11 @@ mod tests {
         }
         for ((a, b), n) in &edges {
             assert_eq!(*n, 1, "edge used twice in the same direction");
-            assert_eq!(edges.get(&(*b, *a)), Some(&1), "edge without its twin");
+            assert_eq!(
+                edges.get(&(*b, *a)),
+                Some(&1),
+                "edge without its twin {a:?} {b:?}"
+            );
         }
     }
 

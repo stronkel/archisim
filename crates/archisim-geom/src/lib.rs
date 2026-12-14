@@ -739,7 +739,9 @@ fn end_cut(idx: &WallIndex, wall: &Wall, end: End) -> EndCut {
     if !wall.joins_at(p) {
         return EndCut::Square;
     }
-    let near = idx.at_end(wall.level, p);
+    // Walls at another height (a band or parapet up the wall) are not
+    // part of this corner.
+    let near = idx.corner_walls(wall, p);
     if near.iter().any(|o| o.id != wall.id && !o.joins_at(p)) {
         return EndCut::Square;
     }
@@ -819,7 +821,7 @@ fn face_stop(idx: &WallIndex, wall: &Wall, end: End) -> Option<Curve> {
     idx.near(wall.level, p, 0.0)
         .into_iter()
         .filter(|h| h.id != wall.id && (h.is_curved() || wall.is_curved()))
-        .filter(|h| !idx.apart(h.id, wall.id))
+        .filter(|h| !idx.apart(h.id, wall.id) && !idx.clear_in_height(h, wall))
         .find_map(|h| {
             let th = model.wall_type(h.wall_type)?.thickness();
             let (ext, int) = h.face_offsets(th);
@@ -1326,6 +1328,38 @@ mod tests {
             })
             .collect();
         (m, lvl, ids)
+    }
+
+    /// A band on top of the walls (a parapet coping) ending at a corner of
+    /// them does not spoil it: the two walls on the floor still meet in a
+    /// mitre, and the band runs on to its own end over them.
+    #[test]
+    fn a_band_up_the_wall_leaves_the_corner_alone() {
+        let (mut m, lvl, ids) = rectangle();
+        let t = m.wall(ids[0]).unwrap().wall_type;
+        // A low band from the north-west corner out to the north, sitting
+        // at 2,7 m (the walls are 3 m high).
+        let band = m
+            .add_wall(NewWall {
+                wall_type: t,
+                level: lvl,
+                start: Point2::new(0.0, 8.0),
+                end: Point2::new(0.0, 10.0),
+                reference: ReferenceLine::ExteriorFace,
+                height: 0.6,
+                base_offset: 2.7,
+                bulge: 0.0,
+                top: archisim_core::WallTop::Unconnected,
+            })
+            .unwrap();
+        let west = wall_geometry(&m, ids[0]).unwrap();
+        let north = wall_geometry(&m, ids[1]).unwrap();
+        assert!(west.end_cut.is_mitre(), "{:?}", west.end_cut);
+        assert!(north.start_cut.is_mitre(), "{:?}", north.start_cut);
+        // A wall wholly above another is not a T host either.
+        let idx = WallIndex::new(&m);
+        let (w, b) = (m.wall(ids[0]).unwrap(), m.wall(band).unwrap());
+        assert!(idx.stacked(w, b) && !idx.clear_in_height(w, b));
     }
 
     /// A butt join: the west wall runs through the north-west corner to

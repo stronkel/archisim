@@ -154,13 +154,18 @@ pub fn tee_end_in(idx: &WallIndex, wall: &Wall, at_start: bool) -> Option<TeeEnd
     }
     let p = if at_start { wall.start } else { wall.end };
     // Ends shared with another wall are corners, not T-junctions.
-    let shared = idx.at_end(wall.level, p).iter().any(|o| o.id != wall.id);
+    let shared = idx.corner_walls(wall, p).iter().any(|o| o.id != wall.id);
     if shared {
         return None;
     }
     idx.near(wall.level, p, 0.0)
         .into_iter()
-        .filter(|h| h.id != wall.id && !h.is_curved() && !idx.apart(h.id, wall.id))
+        .filter(|h| {
+            h.id != wall.id
+                && !h.is_curved()
+                && !idx.apart(h.id, wall.id)
+                && !idx.clear_in_height(h, wall)
+        })
         .find_map(|h| tee_with(idx, wall, at_start, h))
 }
 
@@ -257,7 +262,7 @@ fn tee_with(idx: &WallIndex, wall: &Wall, at_start: bool, host: &Wall) -> Option
 /// thickest wall joined there (zero at a free end).
 fn corner_margin(idx: &WallIndex, w: &Wall) -> (f64, f64) {
     let at = |p: Point2| {
-        idx.at_end(w.level, p)
+        idx.corner_walls(w, p)
             .into_iter()
             .filter(|o| o.id != w.id && !idx.apart(o.id, w.id))
             .filter_map(|o| idx.model.wall_type(o.wall_type).map(|t| t.thickness()))

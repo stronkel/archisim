@@ -1676,7 +1676,15 @@ impl State {
         if any(&|c| c == Class::General) {
             whole.extend([CLADDING, FITTINGS, FRAMES, PAINT]);
         }
-        if any(&|c| c.shapes_ground()) {
+        // A slab lying in the ground cuts it (`solid::slab_holes`).
+        let slab = |m: &Model, id: u64| {
+            m.slab(archisim_core::SlabId(id)).is_some()
+                || m.slab_type(archisim_core::SlabTypeId(id)).is_some()
+        };
+        let slabs = changed
+            .iter()
+            .any(|id| slab(&model, *id) || slab(&self.model, *id));
+        if slabs || any(&|c| c.shapes_ground()) {
             whole.extend([ORTHOPHOTO, GROWTH]);
             want.extend(model.terrains().map(|t| t.id.0));
         }
