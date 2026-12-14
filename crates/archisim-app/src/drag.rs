@@ -233,6 +233,8 @@ pub enum ObjectSide {
     Right,
     Left,
     Front,
+    /// The back (the wall side of what stands against a wall).
+    Back,
 }
 
 impl ObjectSide {
@@ -240,7 +242,7 @@ impl ObjectSide {
     pub fn key(self) -> &'static str {
         match self {
             ObjectSide::Right | ObjectSide::Left => "width",
-            ObjectSide::Front => "depth",
+            ObjectSide::Front | ObjectSide::Back => "depth",
         }
     }
 
@@ -248,7 +250,7 @@ impl ObjectSide {
     pub fn label(self) -> &'static str {
         match self {
             ObjectSide::Right | ObjectSide::Left => "Ancho",
-            ObjectSide::Front => "Fondo",
+            ObjectSide::Front | ObjectSide::Back => "Fondo",
         }
     }
 
@@ -258,6 +260,7 @@ impl ObjectSide {
             ObjectSide::Right => Keep::Low(0),
             ObjectSide::Left => Keep::High(0),
             ObjectSide::Front => Keep::Low(1),
+            ObjectSide::Back => Keep::High(1),
         }
     }
 
@@ -267,6 +270,7 @@ impl ObjectSide {
             ObjectSide::Right => (1.0, 0.0),
             ObjectSide::Left => (-1.0, 0.0),
             ObjectSide::Front => (0.0, 1.0),
+            ObjectSide::Back => (0.0, -1.0),
         }
     }
 }
@@ -744,6 +748,7 @@ fn object_handles(model: &Model, id: archisim_core::ObjectId) -> Vec<(ObjectSide
     }
     if type_number(model, id, "depth").is_some() {
         v.push((ObjectSide::Front, o.to_plan(mx, hi[1])));
+        v.push((ObjectSide::Back, o.to_plan(mx, lo[1])));
     }
     v
 }
@@ -799,6 +804,7 @@ pub(crate) fn fixed_side(
         ObjectSide::Right => o.to_plan(lo[0], my),
         ObjectSide::Left => o.to_plan(hi[0], my),
         ObjectSide::Front => o.to_plan(mx, lo[1]),
+        ObjectSide::Back => o.to_plan(mx, hi[1]),
     })
 }
 
@@ -914,7 +920,7 @@ fn stretch_object(
     let (x, y) = (rel.x * c + rel.y * s, -rel.x * s + rel.y * c);
     let (axis, at) = match side {
         ObjectSide::Right | ObjectSide::Left => (0, x),
-        ObjectSide::Front => (1, y),
+        ObjectSide::Front | ObjectSide::Back => (1, y),
     };
     let value = if both {
         2.0 * (at - (lo[axis] + hi[axis]) / 2.0).abs()
@@ -1007,7 +1013,7 @@ pub(crate) fn set_object_value(
 /// on the wall): its type's width changes and its centre moves so the
 /// other jamb stays where it was. A type shared with other doors or windows
 /// is copied first (with a new mark), so only this one changes.
-fn stretch_opening(
+pub(crate) fn stretch_opening(
     model: &mut Model,
     id: archisim_core::OpeningId,
     start: bool,
@@ -1049,6 +1055,52 @@ fn stretch_opening(
         let _ = model.move_opening(id, centre, o.sill);
         model.edit_family_type(ty, ot.family, values)?;
         model.move_opening(id, centre, o.sill)
+    }
+}
+
+/// Moves the head (`top`) or the sill of a door or window to height `z`
+/// over its level (in elevation or section): its type's height changes and,
+/// for the sill, the opening goes down or up so the head stays. A type
+/// shared with others is copied first, so only this one changes.
+pub(crate) fn stretch_opening_height(
+    model: &mut Model,
+    id: archisim_core::OpeningId,
+    top: bool,
+    z: f64,
+) -> Result<(), ModelError> {
+    use archisim_core::Value;
+    let og = archisim_geom::opening_geometry(model, id).ok_or(ModelError::UnknownOpening(id))?;
+    let o = model
+        .opening(id)
+        .ok_or(ModelError::UnknownOpening(id))?
+        .clone();
+    let z = (z * 1000.0).round() / 1000.0;
+    let (sill, head) = if top { (og.sill, z) } else { (z, og.head) };
+    let height = ((head - sill) * 1000.0).round().max(1.0) / 1000.0;
+    let ot = model
+        .opening_type(o.opening_type)
+        .ok_or(ModelError::UnknownOpeningType(o.opening_type))?
+        .clone();
+    let mut values = ot.values.clone();
+    values.insert("height".into(), Value::Number(height));
+    let ty = if model.opening_type_users(ot.id) > 1 {
+        let taken: Vec<String> = model.opening_types().map(|t| t.name.clone()).collect();
+        let name = crate::editor::copy_name(&ot.name, &taken);
+        let new = model.duplicate_opening_type(ot.id, name)?;
+        model.set_opening_type(id, new)?;
+        new
+    } else {
+        ot.id
+    };
+    // The sill moves by what the frame's bottom moved.
+    let new_sill = o.sill + (sill - og.sill);
+    if height < ot.height {
+        model.edit_family_type(ty, ot.family, values)?;
+        model.move_opening(id, o.along, new_sill)
+    } else {
+        let _ = model.move_opening(id, o.along, new_sill);
+        model.edit_family_type(ty, ot.family, values)?;
+        model.move_opening(id, o.along, new_sill)
     }
 }
 
@@ -2030,6 +2082,7 @@ pub(crate) fn copy(
                     points: dim.points.iter().map(|p| *p + d).collect(),
                     direction: dim.direction,
                     position: dim.position + d,
+                    section: dim.section,
                 })?;
                 copies.insert(Element::Dimension(new));
             }
@@ -2941,7 +2994,9 @@ fn level_of(
 fn draft_level(model: &Model, id: archisim_core::DraftId) -> Option<archisim_core::LevelId> {
     match model.draft(id)?.view {
         archisim_core::ViewRef::Level(l) => Some(l),
-        archisim_core::ViewRef::Sheet(_) | archisim_core::ViewRef::Drafting(_) => None,
+        archisim_core::ViewRef::Sheet(_)
+        | archisim_core::ViewRef::Drafting(_)
+        | archisim_core::ViewRef::Section(_) => None,
     }
 }
 
@@ -3184,8 +3239,8 @@ mod tests {
         // An object's width by its handle: a shared type is copied.
         let one = sel(&[Element::Object(obj)]);
         let handles = hotspots(&m, &one);
-        // Right, left, front and the turning handle.
-        assert_eq!(handles.len(), 4);
+        // Right, left, front, back and the turning handle.
+        assert_eq!(handles.len(), 5);
         assert!(matches!(
             handles[0].grip,
             Grip::ObjectSize {
@@ -3232,7 +3287,7 @@ mod tests {
         assert!(object_middle(&m, obj).unwrap().distance(middle) < 1e-6);
         // The turning handle, dragged to the right of its middle: a
         // quarter turn clockwise, about its middle.
-        let turn = hotspots(&m, &one)[3];
+        let turn = hotspots(&m, &one)[4];
         assert!(matches!(turn.grip, Grip::ObjectTurn { .. }));
         let middle = object_middle(&m, obj).unwrap();
         let turned = Drag {
@@ -3405,6 +3460,7 @@ mod tests {
                 points: vec![p(0.0, 0.0), p(6.0, 0.0)],
                 direction: p(1.0, 0.0),
                 position: p(0.0, -1.0),
+                section: None,
             })
             .unwrap();
         let s = sel(&[Element::Dimension(d)]);
@@ -3445,6 +3501,7 @@ mod tests {
                 points: vec![p(0.0, 0.0), p(6.0, 0.0)],
                 direction: p(1.0, 0.0),
                 position: p(0.0, -1.0),
+                section: None,
             })
             .unwrap();
         let mark = m.add_elevation_mark(lvl, p(3.0, 2.0)).unwrap();
@@ -3686,6 +3743,23 @@ mod tests {
         apply(&mut m, &sel(&[Element::Wall(w[1])]), &corner).unwrap();
         assert_eq!(m.wall(w[1]).unwrap().end, p(7.0, 5.0));
         assert_eq!(m.wall(w[2]).unwrap().start, p(7.0, 5.0));
+    }
+
+    /// In elevation, a door's head goes up and its sill down: the type's
+    /// height follows and the head stays when the sill moves.
+    #[test]
+    fn a_door_grows_by_its_head_and_sill() {
+        let (mut m, _, _) = room();
+        let door = m.openings().next().unwrap().id;
+        let og = archisim_geom::opening_geometry(&m, door).unwrap();
+        stretch_opening_height(&mut m, door, true, og.head + 0.2).unwrap();
+        let after = archisim_geom::opening_geometry(&m, door).unwrap();
+        assert!((after.head - og.head - 0.2).abs() < 1e-6, "{}", after.head);
+        assert!((after.sill - og.sill).abs() < 1e-6);
+        stretch_opening_height(&mut m, door, false, og.sill + 0.1).unwrap();
+        let after = archisim_geom::opening_geometry(&m, door).unwrap();
+        assert!((after.sill - og.sill - 0.1).abs() < 1e-6, "{}", after.sill);
+        assert!((after.head - og.head - 0.2).abs() < 1e-6);
     }
 
     #[test]

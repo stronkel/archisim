@@ -1918,8 +1918,16 @@ impl<'a> Importer<'a> {
             }
             None
         };
-        if let (Some(ends), Some(inserts)) = (wrap_of("WrapEnds"), wrap_of("WrapInserts")) {
+        let (ends, inserts, top) = (
+            wrap_of("WrapEnds"),
+            wrap_of("WrapInserts"),
+            wrap_of("WrapTop"),
+        );
+        if let (Some(ends), Some(inserts)) = (ends, inserts) {
             self.model.set_wall_type_wrap(id, ends, inserts)?;
+        }
+        if let Some(top) = top {
+            self.model.set_wall_type_wrap_top(id, top)?;
         }
         // Its façade (E9), if ArchiSim wrote it.
         let facade_text = (|| -> Option<String> {

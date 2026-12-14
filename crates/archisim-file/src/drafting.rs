@@ -81,6 +81,8 @@ pub(crate) enum View {
     Sheet(u64),
     /// A view only for drawing (version 48).
     Drafting(u64),
+    /// A section or elevation (version 134).
+    Section(u64),
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -490,6 +492,7 @@ pub(crate) fn drafts_out(drafts: &[core::Draft]) -> Vec<Draft> {
                 core::ViewRef::Level(l) => View::Level(l.0),
                 core::ViewRef::Sheet(s) => View::Sheet(s.0),
                 core::ViewRef::Drafting(v) => View::Drafting(v.0),
+                core::ViewRef::Section(v) => View::Section(v.0),
             },
             layer: d.layer.0,
             shape: Shape::out(&d.shape),
@@ -515,6 +518,7 @@ pub(crate) fn drafts_in(drafts: Vec<Draft>) -> Result<Vec<core::Draft>, FileErro
                     View::Level(l) => core::ViewRef::Level(core::LevelId(l)),
                     View::Sheet(s) => core::ViewRef::Sheet(core::SheetId(s)),
                     View::Drafting(v) => core::ViewRef::Drafting(core::DraftViewId(v)),
+                    View::Section(v) => core::ViewRef::Section(core::SectionId(v)),
                 },
                 layer: core::DrawLayerId(d.layer),
                 shape: d.shape.into_core(&element)?,

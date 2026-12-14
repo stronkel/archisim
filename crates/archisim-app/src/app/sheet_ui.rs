@@ -59,6 +59,10 @@ impl ArchiSimApp {
         match self.mode {
             ViewMode::Sheet(s) => ViewRef::Sheet(s),
             ViewMode::Drafting(d) => ViewRef::Drafting(d),
+            ViewMode::Section => match self.active_section() {
+                Some(s) => ViewRef::Section(s),
+                None => ViewRef::Level(self.ed.level),
+            },
             _ => ViewRef::Level(self.ed.level),
         }
     }
@@ -81,6 +85,18 @@ impl ArchiSimApp {
             ViewMode::Drafting(d) => {
                 crate::pick::pick_drafts(self.ed.model(), ViewRef::Drafting(d), p, reach)
             }
+            ViewMode::Section => match self.active_section() {
+                Some(s) => {
+                    crate::pick::pick_in_section(self.ed.model(), s, p, reach).or_else(|| {
+                        let c = self.section_cache.as_ref().filter(|c| c.section == s)?;
+                        c.drawing
+                            .pick_all(p)
+                            .first()
+                            .map(|o| crate::pick::of_solid(*o))
+                    })
+                }
+                None => None,
+            },
             _ => crate::pick::pick(&self.ed, self.ed.level, p, reach),
         }
     }
@@ -92,6 +108,10 @@ impl ArchiSimApp {
             ViewMode::Drafting(d) => {
                 crate::pick::in_window_drafts(self.ed.model(), ViewRef::Drafting(d), a, b)
             }
+            ViewMode::Section => match self.active_section() {
+                Some(s) => crate::pick::in_window_section(self.ed.model(), s, a, b),
+                None => Vec::new(),
+            },
             _ => crate::pick::in_window(&self.ed, self.ed.level, a, b),
         }
     }

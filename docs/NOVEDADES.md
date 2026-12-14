@@ -8,6 +8,15 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+## 0.142.0
+
+- Tabla «Materiales por tipo»: cada tipo de muro, forjado, cubierta y techo con la superficie y el volumen de cada material, vueltas y coronaciones incluidas, y el total por material.
+- Se dibuja y se acota sobre las secciones y alzados; y las puertas y ventanas se estiran allí por sus jambas, alféizar y dintel hasta un punto.
+- Personas y animales de la Biblioteca 2D a su tamaño; los objetos se estiran también por detrás.
+- Estilos «Blanco y negro con capas» y «Grises con capas», y en Aspecto «Muros: Macizos / Con sus capas».
+- Tipos de muro desde cero, capas que se añaden por cualquier lado y acabado que pasa por encima del pretil.
+- «Steel frame del proyecto»: todo el edificio en entramado en un paso, en celosía, con cruces o con tablero.
+
 ## 0.141.0
 
 - Las esquinas de muros cierran aunque llegue a ellas un muro a otra altura (una banda de coronación o un peto): los muros que arrancan a otra altura no cuentan en la esquina de los que están en el suelo, ni hacen T contra un muro que queda entero por debajo.

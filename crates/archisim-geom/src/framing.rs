@@ -64,6 +64,8 @@ pub enum Role {
     Gusset,
     /// A stud or diagonal inside a truss header.
     HeaderWeb,
+    /// A diagonal between studs of a wall framed as a lattice (celosía).
+    Diagonal,
     /// A post or diagonal of a roof truss or a floor truss.
     Web,
     /// The collar of an attic truss, over the room.
@@ -83,7 +85,7 @@ pub enum Role {
 }
 
 impl Role {
-    pub const ALL: [Role; 28] = [
+    pub const ALL: [Role; 29] = [
         Role::BottomTrack,
         Role::TopTrack,
         Role::TopPlate,
@@ -104,6 +106,7 @@ impl Role {
         Role::Brace,
         Role::Gusset,
         Role::HeaderWeb,
+        Role::Diagonal,
         Role::Web,
         Role::Collar,
         Role::Chord,
@@ -143,6 +146,7 @@ impl Role {
             Role::Brace => "Fleje diagonal (cruz)",
             Role::Gusset => "Cartela",
             Role::HeaderWeb => "Montante o diagonal del dintel",
+            Role::Diagonal => "Diagonal de celosía",
             Role::Web => "Montante o diagonal de cercha",
             Role::Collar => "Puente (cercha habitable)",
             Role::Chord => "Cordón (cercha de forjado)",
@@ -1170,10 +1174,60 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
         // A St Andrew's cross of straps over each panel clear of holes,
         // with a gusset plate at each end.
         let faces: &[f64] = match lay_out.bracing {
-            Bracing::None => &[],
+            Bracing::None | Bracing::Lattice => &[],
             Bracing::OneFace => &[-1.0],
             Bracing::BothFaces => &[-1.0, 1.0],
         };
+        // A lattice: in each bay between full-height studs clear of
+        // holes, a diagonal from row to row of blocking, turning each row,
+        // so the panel works as a truss (the walls of the photographs of
+        // light steel framing).
+        if lay_out.bracing == Bracing::Lattice && !line.curved {
+            let mut full: Vec<f64> = studs
+                .iter()
+                .filter(|s| (s.1 - stud_lo).abs() < 1e-6 && (s.2 - stud_hi(s.0)).abs() < 1e-6)
+                .map(|s| s.0)
+                .collect();
+            full.sort_by(f64::total_cmp);
+            full.dedup_by(|x, y| (*x - *y).abs() < sw * 1.2);
+            let rows = lay_out.block_rows(f.noggins);
+            for (bay, w) in full.windows(2).enumerate() {
+                let (s0, s1) = (w[0] + sw / 2.0, w[1] - sw / 2.0);
+                if s1 - s0 < 0.15 || header_spans.iter().any(|h| h.1 > s0 && h.0 < s1) {
+                    continue;
+                }
+                let top = stud_hi(s0).min(stud_hi(s1));
+                let span = top - stud_lo;
+                // As many bands as rows of blocking plus one, and never
+                // steeper than about 60° nor flatter than 30°.
+                let bands = ((rows as usize) + 1)
+                    .max((span / ((s1 - s0) * 1.7)).ceil() as usize)
+                    .min((span / ((s1 - s0) * 0.58)).floor().max(1.0) as usize)
+                    .max(1);
+                for j in 0..bands {
+                    let z0 = stud_lo + span * j as f64 / bands as f64;
+                    let z1 = stud_lo + span * (j + 1) as f64 / bands as f64;
+                    let (ua, ub) = if (bay + j) % 2 == 0 {
+                        (s0, s1)
+                    } else {
+                        (s1, s0)
+                    };
+                    let (p0, p1) = (at(ua, z0), at(ub, z1));
+                    let axis = sub(p1, p0);
+                    let open = cross(n3(ua), axis);
+                    let open = mul(open, 1.0 / len(open).max(1e-9));
+                    push(
+                        Role::Diagonal,
+                        (ua.min(ub), p0),
+                        (ua.max(ub), p1),
+                        n3(ua),
+                        open,
+                        pi,
+                        None,
+                    );
+                }
+            }
+        }
         let clear = !header_spans.iter().any(|h| h.1 > pa && h.0 < pb) && !line.curved;
         if clear && pb - pa > 0.6 {
             let brace = FrameSection::plate(60.0, strap_t);
@@ -3505,6 +3559,19 @@ pub(crate) mod tests {
         );
         assert!(braces.iter().all(|x| (x.start[2] - x.end[2]).abs() > 2.0));
         assert_eq!(count(&m, Role::Gusset), 8);
+        // A lattice: diagonals of the studs' section in the bays clear of
+        // the door, from row to row, turning; no straps.
+        with_layout(&mut m, |l| {
+            l.bracing = Bracing::Lattice;
+            l.blocking = BlockKind::Noggin;
+        });
+        let diagonals: Vec<Member> = wall_members(&m, w)
+            .into_iter()
+            .filter(|x| x.role == Role::Diagonal)
+            .collect();
+        assert!(diagonals.len() >= 6, "{}", diagonals.len());
+        assert_eq!(count(&m, Role::Brace), 0);
+        assert!(diagonals.iter().all(|x| !x.section.is_flat()));
         // Every piece still a closed solid.
         for x in wall_members(&m, w) {
             let s = Solid {

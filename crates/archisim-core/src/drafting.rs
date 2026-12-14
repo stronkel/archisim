@@ -76,6 +76,9 @@ pub enum ViewRef {
     Sheet(crate::ids::SheetId),
     /// A view only for drawing (E7: a detail, a diagram), in real metres.
     Drafting(crate::ids::DraftViewId),
+    /// A section or elevation: lines and texts over it, along the section
+    /// (x) and in height (y), in real metres.
+    Section(crate::ids::SectionId),
 }
 
 /// A polyline of straight and arc segments (AutoCAD "polilínea").
@@ -1242,6 +1245,11 @@ impl Model {
             ViewRef::Drafting(v) => {
                 if self.draft_view(v).is_none() {
                     return Err(ModelError::UnknownDraftView(v));
+                }
+            }
+            ViewRef::Section(s) => {
+                if self.section(s).is_none() {
+                    return Err(ModelError::UnknownSection(s));
                 }
             }
         }

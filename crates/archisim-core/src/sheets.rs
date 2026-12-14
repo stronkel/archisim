@@ -581,10 +581,13 @@ pub enum ScheduleKind {
     Stairs,
     /// Curtain walls by type: length and area.
     CurtainWalls,
+    /// The materials of each type of wall, slab, roof and ceiling: their
+    /// area and volume, returns and wraps included.
+    Materials,
 }
 
 impl ScheduleKind {
-    pub const ALL: [ScheduleKind; 9] = [
+    pub const ALL: [ScheduleKind; 10] = [
         ScheduleKind::Openings,
         ScheduleKind::Walls,
         ScheduleKind::Slabs,
@@ -594,6 +597,7 @@ impl ScheduleKind {
         ScheduleKind::Roofs,
         ScheduleKind::Stairs,
         ScheduleKind::CurtainWalls,
+        ScheduleKind::Materials,
     ];
 
     pub fn code(self) -> &'static str {
@@ -607,6 +611,7 @@ impl ScheduleKind {
             ScheduleKind::Roofs => "roofs",
             ScheduleKind::Stairs => "stairs",
             ScheduleKind::CurtainWalls => "curtain_walls",
+            ScheduleKind::Materials => "materials",
         }
     }
 
@@ -625,6 +630,7 @@ impl ScheduleKind {
             ScheduleKind::Roofs => "Cubiertas",
             ScheduleKind::Stairs => "Escaleras",
             ScheduleKind::CurtainWalls => "Muros cortina",
+            ScheduleKind::Materials => "Materiales por tipo",
         }
     }
 }

@@ -449,16 +449,26 @@ pub enum Bracing {
     OneFace,
     /// A cross on each face.
     BothFaces,
+    /// A lattice (celosía): in every bay between studs clear of holes, a
+    /// diagonal of the studs' section from row to row of blocking,
+    /// alternating, so the wall works as a truss (version 134).
+    Lattice,
 }
 
 impl Bracing {
-    pub const ALL: [Bracing; 3] = [Bracing::None, Bracing::OneFace, Bracing::BothFaces];
+    pub const ALL: [Bracing; 4] = [
+        Bracing::None,
+        Bracing::OneFace,
+        Bracing::BothFaces,
+        Bracing::Lattice,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
             Bracing::None => "Sin cruces (arriostran los tableros)",
             Bracing::OneFace => "Cruz de San Andrés por una cara",
             Bracing::BothFaces => "Cruz de San Andrés por las dos caras",
+            Bracing::Lattice => "Celosía (diagonales entre montantes)",
         }
     }
 
@@ -467,6 +477,7 @@ impl Bracing {
             Bracing::None => "none",
             Bracing::OneFace => "one",
             Bracing::BothFaces => "both",
+            Bracing::Lattice => "lattice",
         }
     }
 

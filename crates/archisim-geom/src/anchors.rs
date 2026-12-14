@@ -241,6 +241,7 @@ mod tests {
                 points: vec![Point2::new(0.0, 0.0), Point2::new(5.0, 0.0)],
                 direction: Point2::new(1.0, 0.0),
                 position: Point2::new(0.0, 1.0),
+                section: None,
             })
             .unwrap();
         follow(&mut m, &before);

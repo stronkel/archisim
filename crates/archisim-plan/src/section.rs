@@ -57,6 +57,9 @@ pub struct SectionDrawing {
     pub lo: Point2,
     pub hi: Point2,
     pub title: String,
+    /// The section or elevation it draws (its lines, texts and dimensions
+    /// go over it).
+    pub section: Option<archisim_core::SectionId>,
     /// The box round each face (made the first time the cursor asks what
     /// is under it: a façade has tens of thousands).
     boxes: std::sync::OnceLock<Vec<(Point2, Point2)>>,
@@ -565,6 +568,7 @@ fn mark_points(m: &archisim_core::family::Mark) -> Vec<[f64; 2]> {
 pub fn section_drawing(model: &Model, sec: &SectionLine) -> SectionDrawing {
     let mut d = SectionDrawing {
         title: sec.title(),
+        section: Some(sec.id),
         ..Default::default()
     };
     let (Some(u), Some(look)) = (sec.along(), sec.looks()) else {
@@ -2299,6 +2303,37 @@ pub fn render_section(model: &Model, d: &SectionDrawing, options: &PlanOptions) 
     svg
 }
 
+/// The lines, texts and dimensions drawn by hand on a section or elevation.
+fn draw_annotations(
+    s: &mut String,
+    model: &Model,
+    id: archisim_core::SectionId,
+    options: &PlanOptions,
+) {
+    let k = options.scale / 1000.0;
+    s.push_str("<g data-cat=\"drafting\">\n");
+    crate::drafting::draw_drafts(
+        s,
+        model,
+        archisim_core::ViewRef::Section(id),
+        k,
+        options.viewport,
+        options.px_per_mm.is_none(),
+        &options.style.hidden_layers,
+        false,
+        None,
+    );
+    s.push_str("</g>\n");
+    let dims: Vec<&archisim_core::Dimension> = model.dimensions_in_section(id).collect();
+    if !dims.is_empty() {
+        s.push_str("<g data-cat=\"dimensions\">\n");
+        for d in dims {
+            annotate::draw_dimension(s, d, k);
+        }
+        s.push_str("</g>\n");
+    }
+}
+
 /// From this scale down (1:20, 1:10, 1:5), a section is a construction
 /// detail: its cut materials numbered, with a legend (W10, as ArchKit).
 pub const LEGEND_SCALE: f64 = 20.0;
@@ -2831,6 +2866,7 @@ fn render_section_inner(model: &Model, d: &SectionDrawing, options: &PlanOptions
                 direction: Point2::new(0.0, 1.0),
                 position: Point2::new(*x, mid),
                 anchors: vec![None; points.len()],
+                section: None,
             };
             annotate::draw_dimension(&mut s, &dim, k);
         }
@@ -2897,6 +2933,10 @@ fn render_section_inner(model: &Model, d: &SectionDrawing, options: &PlanOptions
         None => (d.hi.x + d.labels_reach(options.scale) + 4.0 * k, d.hi.y),
     };
     draw_callouts(&mut s, &callouts, legend_x, legend_top, k);
+    // What was drawn and dimensioned over it by hand.
+    if let Some(id) = d.section {
+        draw_annotations(&mut s, model, id, options);
+    }
 
     if options.viewport.is_none() && options.title {
         // Title, in the technical lettering (no fonts needed).

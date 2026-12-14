@@ -36,7 +36,7 @@ fn member_kind(role: Role) -> &'static str {
         Role::Chord => "CHORD",
         Role::Post => "STUD",
         Role::BeamMember => "MEMBER",
-        Role::Knee => "BRACE",
+        Role::Knee | Role::Diagonal => "BRACE",
         Role::Gusset => "PLATE",
         Role::Stringer => "STRINGER",
         Role::Tread => "MEMBER",

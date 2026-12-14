@@ -187,6 +187,7 @@ impl Editor {
                 src.wrap_ends
             };
             m.set_wall_type_wrap(new, ends, src.wrap_inserts)?;
+            m.set_wall_type_wrap_top(new, src.wrap_top)?;
             m.set_wall_type_sweeps(new, src.sweeps)?;
             m.set_wall_type_facade(new, src.facade)?;
             m.set_wall_type_section(new, src.section)?;
@@ -194,6 +195,25 @@ impl Editor {
                 m.set_type_framing(new.0, framing)?;
             }
             Ok(new)
+        })
+    }
+
+    /// A wall type made from nothing: one layer of the first material, to
+    /// be built up layer by layer.
+    pub fn new_wall_type(&mut self) -> EditResult<WallTypeId> {
+        let m = self.model();
+        let material = m.materials().next().ok_or("no hay ningún material")?.id;
+        let name = copy_name("Muro nuevo", &names(m, Names::WallType));
+        self.transact("Nuevo tipo de muro", |m| {
+            m.add_wall_type(
+                name,
+                archisim_core::WallFunction::Exterior,
+                vec![archisim_core::Layer {
+                    material,
+                    thickness: 0.1,
+                    function: archisim_core::LayerFunction::Structure,
+                }],
+            )
         })
     }
 

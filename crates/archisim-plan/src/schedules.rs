@@ -2034,6 +2034,175 @@ pub fn table(model: &Model, kind: ScheduleKind, level: Option<LevelId>) -> Table
                 totals: Some(vec!["Total".into(), String::new(), dec(tl, 2), dec(ta, 2)]),
             }
         }
+        ScheduleKind::Materials => materials_table(model, level, &scope),
+    }
+}
+
+/// Each type of wall, slab, roof and ceiling with the materials of its
+/// layers: their volume, measured on the solids drawn in 3D (so corners,
+/// openings, the returns of the finishes at the ends and over the coping
+/// are in), and their area, that volume over the thickness of the
+/// material's layers.
+fn materials_table(model: &Model, level: Option<LevelId>, scope: &str) -> Table {
+    use archisim_core::Layer;
+    use archisim_geom::solid::{self, Solid};
+    let on = |l: LevelId| level.is_none() || level == Some(l);
+    struct Group {
+        class: &'static str,
+        name: String,
+        layers: Vec<Layer>,
+        count: usize,
+        volumes: BTreeMap<u64, f64>,
+    }
+    let mut groups: Vec<Group> = Vec::new();
+    let mut push = |class: &'static str, name: &str, layers: &[Layer], solids: Vec<Solid>| {
+        let g = match groups
+            .iter()
+            .position(|g| g.class == class && g.name == name)
+        {
+            Some(i) => i,
+            None => {
+                groups.push(Group {
+                    class,
+                    name: name.to_string(),
+                    layers: layers.to_vec(),
+                    count: 0,
+                    volumes: BTreeMap::new(),
+                });
+                groups.len() - 1
+            }
+        };
+        groups[g].count += 1;
+        for s in solids {
+            *groups[g].volumes.entry(s.material.0).or_insert(0.0) += s.volume();
+        }
+    };
+    let idx = archisim_geom::WallIndex::new(model);
+    for w in model.walls().filter(|w| on(w.level)) {
+        if let Some(t) = model.wall_type(w.wall_type) {
+            push(
+                "Muros",
+                &t.name,
+                &t.layers,
+                solid::wall_cell_solids(&idx, w.id),
+            );
+        }
+    }
+    for sl in model.slabs().filter(|s| on(s.level)) {
+        if let Some(t) = model.slab_type(sl.slab_type) {
+            let mut s = solid::slab_solids(model, sl.id);
+            s.extend(solid::slab_inner_faces(&idx, sl.id));
+            push("Forjados", &t.name, &t.layers, s);
+        }
+    }
+    for r in model.roofs().filter(|r| on(r.level)) {
+        if let Some(t) = model.slab_type(r.roof_type) {
+            let mut s = solid::roof_solids(model, r.id);
+            s.extend(solid::roof_inner_faces(model, r.id));
+            push("Cubiertas", &t.name, &t.layers, s);
+        }
+    }
+    for c in model.ceilings().filter(|c| on(c.level)) {
+        if let Some(t) = model.slab_type(c.ceiling_type) {
+            push(
+                "Falsos techos",
+                &t.name,
+                &t.layers,
+                archisim_geom::ceilings::ceiling_solids(model, c.id),
+            );
+        }
+    }
+    let mut rows = Vec::new();
+    let mut totals: BTreeMap<String, (f64, f64)> = BTreeMap::new();
+    for g in &groups {
+        // Its materials in the order of its layers, then any other (a
+        // finish painted on, an accessory).
+        let mut order: Vec<u64> = Vec::new();
+        for l in &g.layers {
+            if !order.contains(&l.material.0) {
+                order.push(l.material.0);
+            }
+        }
+        for m in g.volumes.keys() {
+            if !order.contains(m) {
+                order.push(*m);
+            }
+        }
+        for m in order {
+            let Some(v) = g.volumes.get(&m).map(|v| v.abs()) else {
+                continue;
+            };
+            if v < 1e-6 {
+                continue;
+            }
+            let of: Vec<f64> = g
+                .layers
+                .iter()
+                .filter(|l| l.material.0 == m)
+                .map(|l| l.thickness)
+                .collect();
+            let name = model
+                .material(archisim_core::MaterialId(m))
+                .map_or_else(|| format!("Material {m}"), |x| x.name.clone());
+            let (thick, area) = if of.is_empty() {
+                (String::new(), None)
+            } else {
+                let mean = of.iter().sum::<f64>() / of.len() as f64;
+                let t = of
+                    .iter()
+                    .map(|t| dec(t * 1000.0, 1))
+                    .collect::<Vec<_>>()
+                    .join(" + ");
+                (t, (mean > 1e-6).then(|| v / mean))
+            };
+            let e = totals.entry(name.clone()).or_insert((0.0, 0.0));
+            e.0 += area.unwrap_or(0.0);
+            e.1 += v;
+            rows.push(vec![
+                g.class.to_string(),
+                g.name.clone(),
+                g.count.to_string(),
+                name,
+                thick,
+                area.map_or(String::new(), |a| dec(a, 2)),
+                dec(v, 3),
+            ]);
+        }
+    }
+    // Then each material over the whole: what is bought.
+    for (name, (a, v)) in &totals {
+        rows.push(vec![
+            "Total por material".into(),
+            String::new(),
+            String::new(),
+            name.clone(),
+            String::new(),
+            if *a > 0.0 { dec(*a, 2) } else { String::new() },
+            dec(*v, 3),
+        ]);
+    }
+    let tv: f64 = totals.values().map(|t| t.1).sum();
+    Table {
+        title: format!("MATERIALES POR TIPO{scope}"),
+        columns: vec![
+            col("Elemento", false),
+            col("Tipo", false),
+            col("Nº", true),
+            col("Material", false),
+            col("Espesor (mm)", true),
+            col("Superficie (m²)", true),
+            col("Volumen (m³)", true),
+        ],
+        rows,
+        totals: Some(vec![
+            "Total".into(),
+            String::new(),
+            String::new(),
+            String::new(),
+            String::new(),
+            String::new(),
+            dec(tv, 3),
+        ]),
     }
 }
 
@@ -2275,6 +2444,75 @@ fn outsides(model: &Model) -> Vec<Item> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A free wall 5 m long and 3 m high of two layers: each material by
+    /// its area and its volume.
+    #[test]
+    fn the_materials_of_a_wall_type() {
+        use archisim_core::{
+            CutPattern, Layer, LayerFunction, NewWall, ReferenceLine, WallFunction,
+        };
+        let mut m = Model::new("T");
+        let lvl = m.add_level("PB", 0.0);
+        let a = m.add_material("Ladrillo", "brick", [0, 0, 0], CutPattern::Solid);
+        let b = m.add_material("Yeso", "plaster", [0, 0, 0], CutPattern::Solid);
+        let wt = m
+            .add_wall_type(
+                "Muro de prueba",
+                WallFunction::Exterior,
+                vec![
+                    Layer {
+                        material: a,
+                        thickness: 0.2,
+                        function: LayerFunction::Structure,
+                    },
+                    Layer {
+                        material: b,
+                        thickness: 0.015,
+                        function: LayerFunction::Finish,
+                    },
+                ],
+            )
+            .unwrap();
+        m.add_wall(NewWall {
+            wall_type: wt,
+            level: lvl,
+            start: Point2::new(0.0, 0.0),
+            end: Point2::new(5.0, 0.0),
+            reference: ReferenceLine::Center,
+            height: 3.0,
+            base_offset: 0.0,
+            bulge: 0.0,
+            top: archisim_core::WallTop::Unconnected,
+        })
+        .unwrap();
+        let t = table(&m, ScheduleKind::Materials, None);
+        let row = |name: &str| {
+            t.rows
+                .iter()
+                .find(|r| r[0] == "Muros" && r[3] == name)
+                .unwrap()
+                .clone()
+        };
+        assert_eq!(row("Ladrillo")[5], "15,00");
+        assert_eq!(row("Ladrillo")[6], "3,000");
+        assert_eq!(row("Yeso")[5], "15,00");
+        assert_eq!(row("Yeso")[6], "0,225");
+        // The plaster over the top (a parapet's coping): it takes the top
+        // 15 mm of the brick, 5 m × 0,2 m more of plaster.
+        m.set_wall_type_wrap_top(wt, archisim_core::Wrap::Interior)
+            .unwrap();
+        let t = table(&m, ScheduleKind::Materials, None);
+        let row = |name: &str| {
+            t.rows
+                .iter()
+                .find(|r| r[0] == "Muros" && r[3] == name)
+                .unwrap()
+                .clone()
+        };
+        assert_eq!(row("Yeso")[6], "0,240");
+        assert_eq!(row("Ladrillo")[6], "2,985");
+    }
 
     #[test]
     fn numbers_in_order_and_csv() {

@@ -1771,18 +1771,22 @@ impl<'a> Exporter<'a> {
             // Revit's «Envolver» (IFC cannot say it): ArchiSim's own set on
             // the type, when it is not what ArchiSim does anyway.
             let wraps = t.wrap_ends != archisim_core::Wrap::None
+                || t.wrap_top != archisim_core::Wrap::None
                 || t.wrap_inserts != archisim_core::Wrap::inserts_by_default(t.function, &t.layers);
             let sets = if wraps || t.facade.is_some() {
-                let mut props: Vec<Ref> =
-                    [("WrapEnds", t.wrap_ends), ("WrapInserts", t.wrap_inserts)]
-                        .into_iter()
-                        .map(|(name, w)| {
-                            self.w.add(format!(
-                                "IFCPROPERTYSINGLEVALUE('{name}',$,IFCLABEL({}),$)",
-                                string(wrap_name(w))
-                            ))
-                        })
-                        .collect();
+                let mut props: Vec<Ref> = [
+                    ("WrapEnds", t.wrap_ends),
+                    ("WrapInserts", t.wrap_inserts),
+                    ("WrapTop", t.wrap_top),
+                ]
+                .into_iter()
+                .map(|(name, w)| {
+                    self.w.add(format!(
+                        "IFCPROPERTYSINGLEVALUE('{name}',$,IFCLABEL({}),$)",
+                        string(wrap_name(w))
+                    ))
+                })
+                .collect();
                 // Its façade (E9), to read it back.
                 if let Some(f) = &t.facade {
                     props.push(self.w.add(format!(

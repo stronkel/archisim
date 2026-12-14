@@ -285,6 +285,9 @@ pub struct WallType {
     /// Revit's «Envolver en huecos»: which finish turns into the reveals
     /// of doors and windows, up to the frame (jambs, head and sill).
     pub wrap_inserts: Wrap,
+    /// Which finish turns over the top and covers the tops of the other
+    /// layers (a parapet's coping, «recubrimiento del pretil»; version 134).
+    pub wrap_top: Wrap,
     /// The bond of its exterior finish and the piece over the slab edges
     /// (E9): `None`, a plain finish.
     pub facade: Option<Facade>,
@@ -947,6 +950,10 @@ pub struct Dimension {
     /// dimension follows walls, doors and windows and slabs when they
     /// change, as Revit's and ArchiCAD's associative dimensions.
     pub anchors: Vec<Option<Anchor>>,
+    /// Drawn in this section or elevation instead of the level's plan: its
+    /// points are then along the section (x) and heights (y), and it has no
+    /// anchors.
+    pub section: Option<SectionId>,
 }
 
 /// Which line of a wall or opening a dimension point sits on.
@@ -1013,6 +1020,8 @@ pub struct NewDimension {
     /// Measuring direction; any length, it is stored as a unit vector.
     pub direction: Point2,
     pub position: Point2,
+    /// In a section or elevation instead of the level's plan.
+    pub section: Option<SectionId>,
 }
 
 /// A level mark in plan ("cota de nivel"): shows the elevation of the
@@ -2351,6 +2360,7 @@ impl Model {
                 function,
                 wrap_inserts: Wrap::inserts_by_default(function, &layers),
                 wrap_ends: Wrap::None,
+                wrap_top: Wrap::None,
                 layers,
                 sweeps: Vec::new(),
                 facade: None,
@@ -2374,6 +2384,16 @@ impl Model {
             .ok_or(ModelError::UnknownWallType(id))?;
         t.wrap_ends = ends;
         t.wrap_inserts = inserts;
+        Ok(())
+    }
+
+    /// Which finish of a wall type turns over its top (a parapet's
+    /// coping).
+    pub fn set_wall_type_wrap_top(&mut self, id: WallTypeId, top: Wrap) -> Result<(), ModelError> {
+        self.wall_types
+            .get_mut(&id)
+            .ok_or(ModelError::UnknownWallType(id))?
+            .wrap_top = top;
         Ok(())
     }
 
@@ -4409,6 +4429,11 @@ impl Model {
         if !self.levels.contains_key(&spec.level) {
             return Err(ModelError::UnknownLevel(spec.level));
         }
+        if let Some(s) = spec.section {
+            if !self.sections.contains_key(&s) {
+                return Err(ModelError::UnknownSection(s));
+            }
+        }
         for p in &spec.points {
             finite_point(*p, "dimension point")?;
         }
@@ -4436,6 +4461,7 @@ impl Model {
                 direction,
                 position: spec.position,
                 anchors: Vec::new(),
+                section: spec.section,
             },
         );
         Ok(id)
@@ -4479,6 +4505,7 @@ impl Model {
             points,
             direction: d.direction,
             position,
+            section: d.section,
         };
         self.validate_dimension(&spec)?;
         let d = self
@@ -4511,6 +4538,7 @@ impl Model {
             points,
             direction,
             position,
+            section: d.section,
         };
         let dir = self.validate_dimension(&spec)?;
         let d = self
@@ -4540,8 +4568,18 @@ impl Model {
         self.dimensions.values()
     }
 
+    /// The dimensions of a level's plan (not those of its sections).
     pub fn dimensions_on_level(&self, level: LevelId) -> impl Iterator<Item = &Dimension> {
-        self.dimensions.values().filter(move |d| d.level == level)
+        self.dimensions
+            .values()
+            .filter(move |d| d.level == level && d.section.is_none())
+    }
+
+    /// The dimensions drawn in a section or elevation.
+    pub fn dimensions_in_section(&self, section: SectionId) -> impl Iterator<Item = &Dimension> {
+        self.dimensions
+            .values()
+            .filter(move |d| d.section == Some(section))
     }
 
     pub fn add_elevation_mark(
@@ -4945,11 +4983,13 @@ impl Model {
 
         for d in parts.dimensions {
             let name = format!("dimension {}", d.id.0);
+            // Its section is checked once the sections are in.
             let spec = NewDimension {
                 level: d.level,
                 points: d.points.clone(),
                 direction: d.direction,
                 position: d.position,
+                section: None,
             };
             let mut d = d;
             claim(d.id.0, None)
@@ -4983,6 +5023,15 @@ impl Model {
         }
         // Sections before sheets: views on sheets may show them.
         model.restore_sections(parts.sections, &mut claim)?;
+        if let Some(d) = model
+            .dimensions
+            .values()
+            .find(|d| d.section.is_some_and(|s| !model.sections.contains_key(&s)))
+        {
+            return Err(fail(format!("dimension {}", d.id.0))(
+                ModelError::UnknownSection(d.section.unwrap_or(SectionId(0))),
+            ));
+        }
         for sh in parts.sheets {
             let name = format!("sheet {} «{}»", sh.id.0, sh.number);
             claim(sh.id.0, None)
@@ -6217,6 +6266,7 @@ mod tests {
             points: vec![Point2::new(0.0, 0.0), Point2::new(4.0, 0.0)],
             direction: Point2::new(1.0, 0.0),
             position: Point2::new(0.0, -1.0),
+            section: None,
         })
         .unwrap();
         assert_eq!(m.level_contents(ground), (1, 1, 0, 1));
@@ -6244,6 +6294,7 @@ mod tests {
                 ],
                 direction: Point2::new(2.0, 0.0),
                 position: Point2::new(0.0, -0.8),
+                section: None,
             })
             .unwrap();
         let dim = m.dimension(d).unwrap();
@@ -6257,6 +6308,7 @@ mod tests {
                 points: vec![Point2::new(1.0, 0.0), Point2::new(1.0, 3.0)],
                 direction: Point2::new(1.0, 0.0),
                 position: Point2::default(),
+                section: None,
             }),
             Err(ModelError::DegenerateDimension)
         );

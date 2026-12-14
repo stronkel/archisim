@@ -203,7 +203,11 @@ pub(super) enum Action {
     /// The texture of a material in the cuts «con tramas» (W3).
     MaterialTexture(MaterialId, Option<archisim_core::HatchPattern>),
     DuplicateWall(WallTypeId),
+    /// A wall type from nothing.
+    NewWall,
     RemoveWall(WallTypeId),
+    /// The finish over the top of a wall type (a parapet's coping).
+    WallWrapTop(WallTypeId, archisim_core::Wrap),
     EditWall(WallTypeId, String, WallFunction, Vec<Layer>),
     DuplicateSlab(SlabTypeId),
     RemoveSlab(SlabTypeId),
@@ -807,6 +811,16 @@ impl ArchiSimApp {
             });
         ui.add_space(6.0);
         ui.horizontal(|ui| {
+            if tab == TypesTab::Walls
+                && ui
+                    .button("＋ Nuevo")
+                    .on_hover_text(
+                        "Un tipo de muro desde cero: una capa, y le vas añadiendo las demás",
+                    )
+                    .clicked()
+            {
+                actions.push(Action::NewWall);
+            }
             let Some(id) = selected else { return };
             if ui
                 .button("⧉ Duplicar")
@@ -1747,6 +1761,17 @@ impl ArchiSimApp {
                     }
                 },
             );
+            props::row(
+                ui,
+                "En coronación",
+                "El acabado pasa por encima del muro y tapa las demás capas (el recubrimiento de un pretil); cuenta en las mediciones de su material",
+                |ui, w| {
+                    let v = props::choice(ui, ("wt-wrap-top", id.0), w, t.wrap_top, &options);
+                    if v != t.wrap_top {
+                        actions.push(Action::WallWrapTop(id, v));
+                    }
+                },
+            );
         });
         if let Some(f) = super::framing_ui::framing_group(
             ui,
@@ -2001,6 +2026,35 @@ impl ArchiSimApp {
                 }
             });
         ui.label(RichText::new(format!("▼ {last_side}")).weak().small());
+        // A new layer at either side (a plain one: its material, thickness
+        // and function chosen above).
+        ui.horizontal(|ui| {
+            let new = || Layer {
+                material: layers
+                    .last()
+                    .map_or(archisim_core::MaterialId(0), |l| l.material),
+                thickness: 0.015,
+                function: archisim_core::LayerFunction::Finish,
+            };
+            if ui
+                .button(format!("＋ Capa hacia {}", first_side.to_lowercase()))
+                .on_hover_text("Añade una capa al principio; luego elige su material y su espesor")
+                .clicked()
+            {
+                let mut v = layers.to_vec();
+                v.insert(0, new());
+                out = Some(v);
+            }
+            if ui
+                .button(format!("＋ Capa hacia {}", last_side.to_lowercase()))
+                .on_hover_text("Añade una capa al final; luego elige su material y su espesor")
+                .clicked()
+            {
+                let mut v = layers.to_vec();
+                v.push(new());
+                out = Some(v);
+            }
+        });
         out
     }
 
@@ -2268,6 +2322,23 @@ impl ArchiSimApp {
                 }
                 Err(e) => self.complain(format!("No se puede: {e}.")),
             },
+            Action::NewWall => match self.ed.new_wall_type() {
+                Ok(new) => {
+                    self.types.wall = Some(new);
+                    self.types.reveal = true;
+                    self.say("Tipo de muro nuevo con una capa: añade las demás con «＋ Capa».");
+                }
+                Err(e) => self.complain(format!("No se puede: {e}.")),
+            },
+            Action::WallWrapTop(id, top) => {
+                let r = self.ed.transact("Envolver en coronación", |m| {
+                    m.set_wall_type_wrap_top(id, top)
+                });
+                self.report(
+                    r,
+                    "Coronación cambiada: lo siguen todos los muros del tipo.",
+                );
+            }
             Action::RemoveWall(id) => {
                 let r = self.ed.remove_wall_type(id);
                 self.report(r, "Tipo de muro borrado.");

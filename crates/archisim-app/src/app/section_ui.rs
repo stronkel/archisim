@@ -3,7 +3,7 @@
 //! the IFC) and their properties.
 
 use super::widgets::SwitchExt as _;
-use archisim_core::{SectionId, SectionKind};
+use archisim_core::{OpeningId, SectionId, SectionKind, ViewRef};
 use archisim_plan::section::{render_section, section_drawing, SectionDrawing};
 use eframe::egui::{self, Id, Ui};
 
@@ -76,7 +76,7 @@ pub struct SectionCache {
     pub(super) revision: u64,
     pub(super) section: SectionId,
     phase_view: archisim_plan::phases::PhaseView,
-    drawing: std::sync::Arc<SectionDrawing>,
+    pub(super) drawing: std::sync::Arc<SectionDrawing>,
     pub(super) picture: super::picture::Picture<SectionKey>,
 }
 
@@ -380,12 +380,24 @@ impl ArchiSimApp {
             self.detail_rectangle(&ctx, &response, &painter, rect, id);
             return;
         }
+        // Drawing lines and texts, or dimensioning, over the section.
+        if matches!(self.tool, Tool::Cad | Tool::Dimension) {
+            self.section_annotate(&ctx, &response, &painter, rect, id);
+            return;
+        }
         // Selection, as in plan: click an element cut or seen (Shift adds
         // or takes it), click nothing to clear. Where several are on top of
         // each other, Tab (Shift+Tab back) or a second click in the same
         // place goes to the next, front to back.
         let here: Vec<Element> = {
             let mut v: Vec<Element> = Vec::new();
+            // What was drawn on it first: it sits on top.
+            if let Some(p) = self.section_hover {
+                let reach = self.view.to_metres(crate::touch::reach(REACH));
+                if let Some(e) = crate::pick::pick_in_section(self.ed.model(), id, p, reach) {
+                    v.push(e);
+                }
+            }
             if let (Some(p), Some(c)) = (self.section_hover, self.section_cache.as_ref()) {
                 for o in c.drawing.pick_all(p) {
                     let e = crate::pick::of_solid(o);
@@ -446,6 +458,7 @@ impl ArchiSimApp {
             }
         }
         self.draw_section_selection(&painter, rect, under);
+        self.draw_selection_in_section(&painter, rect);
         // What a click takes, by the cursor: its name and, with more there,
         // which of them.
         if let (Some(e), Some(p)) = (under, self.section_hover) {
@@ -460,9 +473,327 @@ impl ArchiSimApp {
         if under.is_some() {
             ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
         }
+        if self.section_opening_grips(&ctx, &response, &painter, rect, id) {
+            return;
+        }
         self.section_move(&ctx, &response, &painter, rect, id, under);
         if response.hovered() || ctx.memory(|m| m.focused().is_none()) {
             self.nudge_keys(&ctx, Some(id));
+        }
+    }
+
+    /// The four sides of the door or window selected, when the section
+    /// sees it square: (jamb at the wall's start, other jamb, sill, head)
+    /// in the section's x and height.
+    fn opening_sides_in_section(&self, id: SectionId) -> Option<(OpeningId, [f64; 4])> {
+        let model = self.ed.model();
+        let Some(Element::Opening(o)) = (self.ed.selection.len() == 1)
+            .then(|| self.ed.selection.iter().next().copied())
+            .flatten()
+        else {
+            return None;
+        };
+        let sec = model.section(id)?;
+        let along = sec.along()?;
+        let og = archisim_geom::opening_geometry(model, o)?;
+        if og.u.dot(along).abs() < 0.98 {
+            return None;
+        }
+        let x = |t: f64| (og.origin + og.u * t - sec.start).dot(along);
+        let level = model
+            .opening(o)
+            .and_then(|op| model.wall(op.wall))
+            .and_then(|w| model.level(w.level))
+            .map_or(0.0, |l| l.elevation);
+        Some((o, [x(og.t0), x(og.t1), level + og.sill, level + og.head]))
+    }
+
+    /// Arrows on the jambs, sill and head of the door or window selected
+    /// in an elevation or section: dragged (with the snaps of the drawing:
+    /// a corner of the wall, a line drawn on it), the jamb, sill or head
+    /// goes there and the rest stays. Returns whether it took the mouse.
+    fn section_opening_grips(
+        &mut self,
+        ctx: &egui::Context,
+        response: &egui::Response,
+        painter: &egui::Painter,
+        rect: Rect,
+        id: SectionId,
+    ) -> bool {
+        let key = egui::Id::unique("section-opening-grip");
+        let Some((opening, [a, b, sill, head])) = self.opening_sides_in_section(id) else {
+            ctx.data_mut(|d| d.remove::<u8>(key));
+            return false;
+        };
+        let (xm, zm) = ((a + b) / 2.0, (sill + head) / 2.0);
+        let grips = [
+            Point2::new(a, zm),
+            Point2::new(b, zm),
+            Point2::new(xm, sill),
+            Point2::new(xm, head),
+        ];
+        let held: Option<u8> = ctx.data(|d| d.get_temp(key));
+        let reach = self.view.to_metres(crate::touch::reach(REACH));
+        // Picking one up.
+        if held.is_none() && response.drag_started_by(egui::PointerButton::Primary) {
+            if let Some(origin) = ctx.input(|i| i.pointer.press_origin()) {
+                let o = self.view.to_screen(rect, self.view.to_model(rect, origin));
+                if let Some(i) = grips
+                    .iter()
+                    .position(|g| self.view.to_screen(rect, *g).distance(o) <= 9.0)
+                {
+                    ctx.data_mut(|d| d.insert_temp(key, i as u8));
+                }
+            }
+        }
+        let held: Option<u8> = ctx.data(|d| d.get_temp(key));
+        let mut target: Option<Point2> = None;
+        if let (Some(i), Some(pos)) = (
+            held,
+            response.hover_pos().or(response.interact_pointer_pos()),
+        ) {
+            let raw = self.view.to_model(rect, pos);
+            let base = grips[i as usize];
+            let mut s = self.section_snap(raw, reach, Some(base));
+            // A jamb moves across, a sill or head up and down.
+            s.point = if i < 2 {
+                Point2::new(s.point.x, base.y)
+            } else {
+                Point2::new(base.x, s.point.y)
+            };
+            self.cursor = Some(s);
+            target = Some(s.point);
+        }
+        // Drawn: the four arrows, and while dragging where it goes.
+        for (i, g) in grips.iter().enumerate() {
+            let p = self.view.to_screen(rect, *g);
+            let on = held == Some(i as u8);
+            let fill = if on { ACCENT } else { egui::Color32::WHITE };
+            painter.circle_filled(p, 5.0, fill);
+            painter.circle_stroke(p, 5.0, egui::Stroke::new(1.5, ACCENT));
+        }
+        if let (Some(i), Some(t)) = (held, target) {
+            let q = self.view.to_screen(rect, t);
+            let (from, to) = if i < 2 {
+                (
+                    self.view.to_screen(rect, Point2::new(t.x, sill)),
+                    self.view.to_screen(rect, Point2::new(t.x, head)),
+                )
+            } else {
+                (
+                    self.view.to_screen(rect, Point2::new(a, t.y)),
+                    self.view.to_screen(rect, Point2::new(b, t.y)),
+                )
+            };
+            painter.line_segment([from, to], egui::Stroke::new(2.0, ACCENT));
+            painter.circle_filled(q, 3.0, ACCENT);
+            let value = if i < 2 {
+                let other = if i == 0 { b } else { a };
+                format!("Ancho {}", crate::units::fmt_len((t.x - other).abs()))
+            } else {
+                let other = if i == 2 { head } else { sill };
+                format!("Alto {}", crate::units::fmt_len((t.y - other).abs()))
+            };
+            painter.text(
+                q + Vec2::new(10.0, -10.0),
+                egui::Align2::LEFT_BOTTOM,
+                value,
+                egui::FontId::proportional(12.0),
+                ACCENT,
+            );
+            self.draw_cursor(painter, rect);
+        }
+        // Let go: the jamb, sill or head goes there.
+        if let Some(i) = held {
+            if !response.dragged_by(egui::PointerButton::Primary) {
+                ctx.data_mut(|d| d.remove::<u8>(key));
+                if let Some(t) = target {
+                    let r = self.apply_opening_grip(id, opening, i, t);
+                    if let Err(e) = r {
+                        self.complain(format!("No se puede: {e}."));
+                    }
+                }
+            }
+            return true;
+        }
+        // Over a grip: a hand.
+        if let Some(pos) = response.hover_pos() {
+            if grips
+                .iter()
+                .any(|g| self.view.to_screen(rect, *g).distance(pos) <= 9.0)
+            {
+                ctx.set_cursor_icon(egui::CursorIcon::Grab);
+            }
+        }
+        false
+    }
+
+    fn apply_opening_grip(
+        &mut self,
+        id: SectionId,
+        opening: OpeningId,
+        grip: u8,
+        t: Point2,
+    ) -> Result<(), String> {
+        let model = self.ed.model();
+        let sec = model.section(id).ok_or("la sección ya no está")?;
+        let along = sec.along().ok_or("la sección no tiene largo")?;
+        let start = sec.start;
+        let level = model
+            .opening(opening)
+            .and_then(|o| model.wall(o.wall))
+            .and_then(|w| model.level(w.level))
+            .map_or(0.0, |l| l.elevation);
+        let r = match grip {
+            // The first arrow is the jamb at the wall's start.
+            0 | 1 => {
+                let at_start = grip == 0;
+                let to = start + along * t.x;
+                self.ed.transact("Estirar hueco", |m| {
+                    crate::drag::stretch_opening(m, opening, at_start, to)
+                })
+            }
+            _ => self.ed.transact("Estirar hueco", |m| {
+                crate::drag::stretch_opening_height(m, opening, grip == 3, t.y - level)
+            }),
+        };
+        r.map(|_| ())
+    }
+
+    /// Where the cursor snaps on a section: the lines drawn on it and the
+    /// corners of what it cuts and sees.
+    pub(super) fn section_snap(&self, raw: Point2, reach: f64, base: Option<Point2>) -> Snap {
+        let Some(id) = self.active_section() else {
+            return Snap::at(raw, SnapKind::Free);
+        };
+        let mut extra: Vec<Point2> = base.into_iter().collect();
+        if let Some(c) = self.section_cache.as_ref().filter(|c| c.section == id) {
+            extra.extend(
+                c.drawing
+                    .points_except(&[])
+                    .into_iter()
+                    .filter(|q| q.distance(raw) <= 2.0 * reach),
+            );
+        }
+        crate::snap::snap_view(
+            self.ed.model(),
+            ViewRef::Section(id),
+            raw,
+            reach,
+            &extra,
+            self.snap_filter,
+            base,
+        )
+    }
+
+    /// The commands of the drawing (line, polyline, text…) and the
+    /// dimension tool on a section or elevation: what they draw stays on it
+    /// (and on the sheets it is placed on).
+    fn section_annotate(
+        &mut self,
+        ctx: &egui::Context,
+        response: &egui::Response,
+        painter: &egui::Painter,
+        rect: Rect,
+        id: SectionId,
+    ) {
+        let reach = self.view.to_metres(crate::touch::reach(REACH));
+        match response.hover_pos() {
+            Some(pos) => {
+                let raw = self.view.to_model(rect, pos);
+                if self.tool == Tool::Cad {
+                    self.cad_cursor(ctx, raw, reach);
+                } else {
+                    let base = self.dim_tool.points().last().copied();
+                    let mut s = self.section_snap(raw, reach, base);
+                    if let Some(b) = base.filter(|_| ctx.input(|i| i.modifiers.shift)) {
+                        s = crate::snap::constrain(b, s);
+                    }
+                    self.cursor = Some(s);
+                }
+            }
+            None => self.cursor = None,
+        }
+        let keys = ctx.memory(|m| m.focused().is_none());
+        if self.tool == Tool::Cad {
+            if keys && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+                self.cad_escape();
+            }
+            self.cad_clicks(ctx, response, rect);
+        } else {
+            // Only straight dimensions here: the dimension of a wall's
+            // openings is a plan's.
+            let settings = crate::dim_tool::DimSettings {
+                mode: crate::dim_tool::DimMode::Linear,
+                ..self.dim_settings
+            };
+            if keys
+                && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+                && !self.dim_tool.escape()
+            {
+                self.set_tool(Tool::Arrow);
+            }
+            if keys && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter)) {
+                self.dim_tool.enough();
+            }
+            if response.double_clicked_by(egui::PointerButton::Primary)
+                || response.clicked_by(egui::PointerButton::Secondary)
+            {
+                self.dim_tool.enough();
+            } else if response.clicked_by(egui::PointerButton::Primary) {
+                if let Some(c) = self.cursor {
+                    let out =
+                        self.dim_tool
+                            .click(&self.ed, self.ed.level, settings, c.point, reach);
+                    let out = match out {
+                        crate::dim_tool::Outcome::Dimension(mut d) => {
+                            d.section = Some(id);
+                            crate::dim_tool::Outcome::Dimension(d)
+                        }
+                        other => other,
+                    };
+                    self.dim_outcome(out);
+                }
+            }
+        }
+        self.draw_selection_in_section(painter, rect);
+        self.draw_dim_preview(painter, rect);
+        self.draw_cad(painter, rect);
+        self.draw_tracking(painter, rect);
+        self.draw_cursor(painter, rect);
+        if let Some(c) = self.cursor {
+            let p = self.view.to_screen(rect, c.point);
+            let s = egui::Stroke::new(1.0, ACCENT);
+            painter.line_segment([p - Vec2::new(10.0, 0.0), p + Vec2::new(10.0, 0.0)], s);
+            painter.line_segment([p - Vec2::new(0.0, 10.0), p + Vec2::new(0.0, 10.0)], s);
+        }
+        if response.hovered() {
+            ctx.set_cursor_icon(egui::CursorIcon::Crosshair);
+        }
+    }
+
+    /// What is selected of what was drawn on the section, outlined.
+    fn draw_selection_in_section(&self, painter: &egui::Painter, rect: Rect) {
+        let model = self.ed.model();
+        for e in &self.ed.selection {
+            let Some(poly) = crate::pick::outline(&self.ed, *e) else {
+                continue;
+            };
+            let drawn_here = match e {
+                Element::Draft(d) => model
+                    .draft(*d)
+                    .is_some_and(|d| matches!(d.view, ViewRef::Section(_))),
+                Element::Dimension(d) => model.dimension(*d).is_some_and(|d| d.section.is_some()),
+                _ => false,
+            };
+            if !drawn_here {
+                continue;
+            }
+            let pts: Vec<egui::Pos2> = poly.iter().map(|q| self.view.to_screen(rect, *q)).collect();
+            painter.add(egui::Shape::closed_line(
+                pts,
+                egui::Stroke::new(1.5, ACCENT),
+            ));
         }
     }
 
