@@ -1620,6 +1620,26 @@ fn wall_parts_mode(idx: &WallIndex, id: WallId, mode: Mode) -> Vec<Solid> {
                 // Below and above.
                 let open_below = r == 0 || !solid(c, r - 1, k) && !filled(c, r - 1, k);
                 let open_above = r + 1 == rows || !solid(c, r + 1, k) && !filled(c, r + 1, k);
+                if between {
+                    // Where a finish wrapping over the top (or over a
+                    // head or under a sill) meets the layer it covers.
+                    let below = r > 0 && solid(c, r - 1, k) && owner(c, r - 1, k) != mine;
+                    let above = r + 1 < rows && solid(c, r + 1, k) && owner(c, r + 1, k) != mine;
+                    for (rr, differs) in [(r, below), (r + 1, above)] {
+                        if differs {
+                            quad(
+                                &mut inner_tris[mine],
+                                [
+                                    v(c, rr, k, k),
+                                    v(c + 1, rr, k, k),
+                                    v(c + 1, rr, k + 1, k),
+                                    v(c, rr, k + 1, k),
+                                ],
+                                inside,
+                            );
+                        }
+                    }
+                }
                 for (rr, open) in [(r, open_below), (r + 1, open_above)] {
                     if open {
                         quad(

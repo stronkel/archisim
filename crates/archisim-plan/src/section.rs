@@ -625,6 +625,28 @@ pub fn section_drawing(model: &Model, sec: &SectionLine) -> SectionDrawing {
     // straight across the others (a finish turned over the top of a wall,
     // its coping, then filled the whole wall).
     let between = layer_joints(model, &all, &depth_of, plane);
+    // A wall whose two faces have the same finish (a parapet rendered on
+    // both sides, a partition lined both sides) gives one solid per face
+    // of the same material; the faces between layers come by owner and
+    // material, so those pieces are cut as one (their loops stay apart).
+    let all = {
+        let mut merged: Vec<archisim_geom::solid::Solid> = Vec::with_capacity(all.len());
+        let mut at: HashMap<(SolidOwner, MaterialId), usize> = HashMap::new();
+        for s in all {
+            let key = (s.owner, s.material);
+            let layered = between.contains_key(&key);
+            match at.get(&key) {
+                Some(&i) if layered => merged[i].triangles.extend(s.triangles),
+                _ => {
+                    if layered {
+                        at.insert(key, merged.len());
+                    }
+                    merged.push(s);
+                }
+            }
+        }
+        merged
+    };
     // Objects with drawings of their own for elevations: those (below).
     let customs: std::collections::HashSet<archisim_core::ObjectId> = model
         .objects()
@@ -3206,6 +3228,93 @@ mod tests {
         .unwrap();
         let svg = render_section(&m, &d, &o);
         assert!(svg.contains("id=\"legend\""));
+    }
+
+    /// A parapet rendered on both faces, three coats each, all turned over
+    /// its top: every coat's cut closes on itself (no straight line across
+    /// the wall where two pieces of the same material were joined), and the
+    /// layers fill the wall.
+    #[test]
+    fn a_parapet_rendered_both_sides_cuts_closed() {
+        let mut m = Model::new("t");
+        let l = m.add_level("PB", 0.0);
+        let coat = |m: &mut Model, n: &str| {
+            m.add_material(n, "render", [240, 240, 235], CutPattern::Solid)
+        };
+        let (c0, c1, c2) = (
+            coat(&mut m, "Acabado"),
+            coat(&mut m, "Malla"),
+            coat(&mut m, "Base"),
+        );
+        let wool = m.add_material(
+            "Lana",
+            "insulation",
+            [220, 200, 120],
+            CutPattern::Insulation,
+        );
+        let layer = |material, thickness, function| Layer {
+            material,
+            thickness,
+            function,
+        };
+        use LayerFunction as F;
+        let wt = m
+            .add_wall_type(
+                "Peto",
+                WallFunction::Exterior,
+                vec![
+                    layer(c0, 0.002, F::Finish),
+                    layer(c1, 0.005, F::Finish),
+                    layer(c2, 0.003, F::Finish),
+                    layer(wool, 0.09, F::Structure),
+                    layer(c2, 0.003, F::Finish),
+                    layer(c1, 0.005, F::Finish),
+                    layer(c0, 0.002, F::Finish),
+                ],
+            )
+            .unwrap();
+        m.set_wall_type_wrap(wt, archisim_core::Wrap::Both, archisim_core::Wrap::Both)
+            .unwrap();
+        m.set_wall_type_wrap_top(wt, archisim_core::Wrap::Exterior)
+            .unwrap();
+        m.set_wall_type_wrap_layers(wt, [3, 3]).unwrap();
+        m.add_wall(NewWall {
+            wall_type: wt,
+            level: l,
+            start: Point2::new(0.0, 0.0),
+            end: Point2::new(4.0, 0.0),
+            reference: ReferenceLine::Center,
+            height: 0.6,
+            base_offset: 0.0,
+            bulge: 0.0,
+            top: WallTop::Unconnected,
+        })
+        .unwrap();
+        let sec = m
+            .add_section(NewSection {
+                name: "A".into(),
+                kind: SectionKind::Section,
+                start: Point2::new(2.0, -1.0),
+                end: Point2::new(2.0, 1.0),
+                depth: 3.0,
+            })
+            .unwrap();
+        let d = section_drawing(&m, m.section(sec).unwrap());
+        for (mat, loops, closed, _) in &d.cuts {
+            assert!(
+                closed.iter().flatten().all(|c| *c),
+                "{}: {loops:?}",
+                m.material(*mat).unwrap().name
+            );
+        }
+        let area: f64 = d
+            .cuts
+            .iter()
+            .flat_map(|c| c.1.iter())
+            .map(|l| twice_area(l).abs() / 2.0)
+            .sum();
+        let whole = 0.11 * 0.6;
+        assert!((area - whole).abs() < 0.005 * whole, "{area} ≠ {whole}");
     }
 
     /// A two-layer wall cut square: two pieces of poché with the thin line

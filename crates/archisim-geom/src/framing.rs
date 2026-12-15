@@ -286,6 +286,9 @@ struct WallLine {
     base: f64,
     /// The undersides of the roof it is trimmed under (`z = a·x + b·y + c`).
     trims: Vec<[f64; 3]>,
+    /// How deep the finishes turned over its top are (a parapet's coping):
+    /// the frame stops under them.
+    cap: f64,
 }
 
 impl WallLine {
@@ -318,13 +321,17 @@ impl WallLine {
     /// The top of the wall at `u` (from project zero): its own, the
     /// upper edge of its profile, or under the roof it is trimmed under.
     fn top_at(&self, u: f64) -> f64 {
+        // (`top` is already under the coping, `cap`.)
         let mut z = match &self.wall.profile {
-            Some(p) => self.base + upper_edge(&p.outline, u).unwrap_or(self.top - self.base),
+            Some(p) => {
+                self.base + upper_edge(&p.outline, u).unwrap_or(self.top + self.cap - self.base)
+                    - self.cap
+            }
             None => self.top,
         };
         let p = self.point(u, 0.0);
         for t in &self.trims {
-            z = z.min(t[0] * p.x + t[1] * p.y + t[2]);
+            z = z.min(t[0] * p.x + t[1] * p.y + t[2] - self.cap);
         }
         z
     }
@@ -377,6 +384,15 @@ fn wall_line(model: &Model, id: WallId) -> Option<WallLine> {
     } else {
         model.wall_top_z(w)
     };
+    let (over_ext, over_int) = t.wrapping_sets(t.wrap_top);
+    let cap: f64 = if over_ext.is_empty() {
+        over_int
+    } else {
+        over_ext
+    }
+    .iter()
+    .map(|&l| t.layers[l].thickness)
+    .sum();
     Some(WallLine {
         wall: w.clone(),
         length,
@@ -384,9 +400,10 @@ fn wall_line(model: &Model, id: WallId) -> Option<WallLine> {
         depth,
         framed,
         curved: w.is_curved(),
-        top,
+        top: top - cap,
         base,
         trims,
+        cap,
     })
 }
 
@@ -623,6 +640,11 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
     // How high a track or plate lies.
     let lay = |s: &FrameSection| if s.is_steel() { s.thickness } else { s.width };
     let tw = lay(f.track_section());
+    // A track's line runs through the middle of its profile (the solid is
+    // built about it), so its web is half its flange width off the line:
+    // that far in from the face it lies on. (A timber plate, half its
+    // thickness: the same.)
+    let tl = f.track_section().width / 2.0;
     let plates = if steel { 1.0 } else { 2.0 };
     let stud_lo = base + tw;
     // Where the studs stop under the top track(s), square to a sloping top.
@@ -903,8 +925,8 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
         for (a, b) in pieces(pa, pb, false, &stations) {
             push(
                 Role::BottomTrack,
-                (a, at(a, base + tw / 2.0)),
-                (b, at(b, base + tw / 2.0)),
+                (a, at(a, base + tl)),
+                (b, at(b, base + tl)),
                 n3((a + b) / 2.0),
                 UP,
                 pi,
@@ -913,7 +935,7 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
         }
         let track_z = |u: f64| {
             let s = line.top_slope(u);
-            line.top_at(u) - (if steel { tw / 2.0 } else { tw * 1.5 }) * (1.0 + s * s).sqrt()
+            line.top_at(u) - (if steel { tl } else { tw * 1.5 }) * (1.0 + s * s).sqrt()
         };
         for (a, b) in pieces(pa, pb, true, &stations) {
             push(
@@ -995,8 +1017,8 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
                     // A track above and below, and studs and diagonals
                     // between them.
                     HeaderKind::Truss => {
-                        let lo = zt + tw / 2.0;
-                        let hi = zt + hd - tw / 2.0;
+                        let lo = zt + tl;
+                        let hi = zt + hd - tl;
                         for (z, up) in [(lo, 1.0), (hi, -1.0)] {
                             push(
                                 Role::Header,
@@ -1040,8 +1062,8 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
             if sill {
                 push(
                     Role::SillTrack,
-                    (a, at(a, zb - tw / 2.0)),
-                    (b, at(b, zb - tw / 2.0)),
+                    (a, at(a, zb - tl)),
+                    (b, at(b, zb - tl)),
                     n3((a + b) / 2.0),
                     UP,
                     pi,
@@ -1293,7 +1315,7 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
         {
             let z = |u: f64| {
                 let s = line.top_slope(u);
-                line.top_at(u) - tw / 2.0 * (1.0 + s * s).sqrt()
+                line.top_at(u) - tl * (1.0 + s * s).sqrt()
             };
             let panel = cuts
                 .windows(2)
@@ -1375,13 +1397,8 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
             let track = f.track_section().clone();
             for (a, b) in runs {
                 for (role, zz, open, panel) in [
-                    (Role::TopTrack, z - tw / 2.0, mul(UP, -1.0), pi),
-                    (
-                        Role::BottomTrack,
-                        z + tw / 2.0,
-                        UP,
-                        pi + SPLIT_PANELS * (k + 1),
-                    ),
+                    (Role::TopTrack, z - tl, mul(UP, -1.0), pi),
+                    (Role::BottomTrack, z + tl, UP, pi + SPLIT_PANELS * (k + 1)),
                 ] {
                     out.push(Member {
                         owner,
@@ -3257,9 +3274,21 @@ pub(crate) mod tests {
             let panels = wall_panels(&m);
             assert!(panels.len() >= 6, "{} panels", panels.len());
             assert!(panels.iter().all(|p| p.length() <= PANEL_MAX + 1e-6));
-            // Every stud stands between the tracks.
+            // Every stud stands between the tracks, and no piece of a wall
+            // pokes out under its base or over its top (a track's web lies
+            // on them).
             for s in members.iter().filter(|x| x.role == Role::Stud) {
                 assert!(s.start[2] > 0.0 && s.end[2] < 2.7, "{s:?}");
+            }
+            for x in members
+                .iter()
+                .filter(|x| matches!(x.owner, SolidOwner::Wall(_)))
+            {
+                for t in member_triangles(x) {
+                    for p in t {
+                        assert!(p[2] > -1e-6 && p[2] < 2.7 + 1e-6, "{material:?} {x:?}");
+                    }
+                }
             }
             let list = cut_list(&m, &members);
             assert!(!list.lines.is_empty() && !list.totals.is_empty());
