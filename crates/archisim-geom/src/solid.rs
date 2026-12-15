@@ -3390,14 +3390,56 @@ pub fn terrain_holes(model: &Model, outline: &[Point2]) -> Vec<archisim_core::Ex
             .into_iter()
             .filter(|h| h.outline.iter().all(|q| inside(*q))),
     );
-    holes
+    let near: Vec<archisim_core::Excavation> = holes
         .into_iter()
         .filter(|e| {
             e.outline
                 .iter()
                 .any(|p| p.x >= lo.x && p.x <= hi.x && p.y >= lo.y && p.y <= hi.y)
         })
-        .collect()
+        .collect();
+    apart(near)
+}
+
+/// Holes that overlap made apart: each one less the deeper ones over it
+/// (a terrace's paving round a house less the house's foundation), so
+/// the ground has one floor at each point, the deepest. Two floors one
+/// over the other, the lower without sides, left the ground open: a
+/// section cut it across, drawing the earth over the foundation.
+fn apart(holes: Vec<archisim_core::Excavation>) -> Vec<archisim_core::Excavation> {
+    use crate::junctions::{difference, Shape};
+    let shapes: Vec<Shape> = holes
+        .iter()
+        .map(|h| (ensure_ccw(h.outline.clone()), Vec::new()))
+        .collect();
+    let boxes: Vec<_> = holes.iter().map(|h| bbox_of(&h.outline)).collect();
+    let mut out = Vec::new();
+    for (i, h) in holes.iter().enumerate() {
+        let deeper: Vec<Shape> = (0..holes.len())
+            .filter(|&j| {
+                j != i
+                    && boxes_meet(boxes[i], boxes[j])
+                    && (holes[j].bottom < h.bottom - 1e-9
+                        || (holes[j].bottom - h.bottom).abs() <= 1e-9 && j < i)
+            })
+            .map(|j| shapes[j].clone())
+            .collect();
+        if deeper.is_empty() {
+            out.push(h.clone());
+            continue;
+        }
+        for (outer, inner) in difference(&[shapes[i].clone()], &deeper) {
+            if outer.len() < 3 {
+                continue;
+            }
+            // A ring round a deeper hole: one outline through a slit.
+            out.push(archisim_core::Excavation {
+                outline: with_holes(&outer, &inner),
+                bottom: h.bottom,
+            });
+        }
+    }
+    out
 }
 
 /// The room the slabs that lie in the ground take out of it: a hole of
@@ -6602,9 +6644,12 @@ pub fn paint_zone_triangles(model: &Model) -> Vec<(archisim_core::WallId, [P3; 3
         let Some(t) = model.wall_type(w.wall_type) else {
             continue;
         };
-        let Some(colour) = model.material(z.material).map(|m| m.cut_color) else {
+        if model.material(z.material).is_none() {
             continue;
-        };
+        }
+        // The colour its material shows in 3D (as a painted face), not
+        // its cut colour.
+        let colour = model.surface_color(z.material);
         let (ext, int) = w.face_offsets(t.thickness());
         let off = match z.side {
             archisim_core::FaceSide::Exterior => ext + ZONE_OFFSET,
@@ -6620,11 +6665,16 @@ pub fn paint_zone_triangles(model: &Model) -> Vec<(archisim_core::WallId, [P3; 3
             archisim_core::FaceSide::Exterior => 1.0,
             archisim_core::FaceSide::Interior => -1.0,
         };
-        for [a, b, c] in triangulate(&z.outline) {
-            let (pa, pb, pc) = (at(z.outline[a]), at(z.outline[b]), at(z.outline[c]));
+        // Counter-clockwise (a zone of an older file may come clockwise:
+        // it would give no triangles).
+        let mut outline = z.outline.clone();
+        if archisim_core::signed_area(&outline) < 0.0 {
+            outline.reverse();
+        }
+        for [a, b, c] in triangulate(&outline) {
+            let (pa, pb, pc) = (at(outline[a]), at(outline[b]), at(outline[c]));
             // Out of the wall on its side, where the triangle is.
-            let f =
-                ((z.outline[a].x + z.outline[b].x + z.outline[c].x) / 3.0 / len).clamp(0.0, 1.0);
+            let f = ((outline[a].x + outline[b].x + outline[c].x) / 3.0 / len).clamp(0.0, 1.0);
             let out_dir = (w.point_at(f, 1.0) - w.point_at(f, 0.0)) * sign;
             let u = [pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]];
             let v = [pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2]];
@@ -7350,6 +7400,39 @@ mod tests {
     }
 
     /// Holes go through every layer of a slab, with faces round them.
+    #[test]
+    fn holes_one_inside_another_keep_one_floor() {
+        use archisim_core::Excavation;
+        let sq = |a: f64, b: f64| {
+            vec![
+                Point2::new(a, a),
+                Point2::new(b, a),
+                Point2::new(b, b),
+                Point2::new(a, b),
+            ]
+        };
+        // A terrace's paving (30 cm) round a house's foundation (58 cm).
+        let holes = super::apart(vec![
+            Excavation {
+                outline: sq(0.0, 10.0),
+                bottom: -0.30,
+            },
+            Excavation {
+                outline: sq(2.0, 8.0),
+                bottom: -0.58,
+            },
+        ]);
+        let area = |b: f64| -> f64 {
+            holes
+                .iter()
+                .filter(|h| (h.bottom - b).abs() < 1e-9)
+                .map(|h| archisim_core::signed_area(&h.outline).abs())
+                .sum()
+        };
+        assert!((area(-0.58) - 36.0).abs() < 1e-6, "{}", area(-0.58));
+        assert!((area(-0.30) - 64.0).abs() < 1e-6, "{}", area(-0.30));
+    }
+
     #[test]
     fn slab_holes_go_through() {
         let (mut m, _) = model();

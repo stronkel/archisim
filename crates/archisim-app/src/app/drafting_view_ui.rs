@@ -156,9 +156,20 @@ impl ArchiSimApp {
         if ctx.memory(|m| m.focused().is_none()) {
             self.drafting_keys(&ctx);
         }
-        crate::profile::time("dibujo: drafting_clicks", || {
-            self.drafting_clicks(&ctx, &response, rect, id)
-        });
+        // The numbers and legend of the section under it, moved by hand.
+        let legend = super::legend_ui::LegendSource::of_detail(self.ed.model(), id);
+        let over = ctx
+            .layer_painter(egui::LayerId::new(
+                egui::Order::Foreground,
+                egui::Id::unique(("legend-drag", id.0)),
+            ))
+            .with_clip_rect(rect);
+        let moving = legend.is_some_and(|src| self.legend_drag(&ctx, &response, &over, rect, src));
+        if !moving {
+            crate::profile::time("dibujo: drafting_clicks", || {
+                self.drafting_clicks(&ctx, &response, rect, id)
+            });
+        }
 
         painter.rect_filled(rect, CornerRadius::ZERO, Color32::WHITE);
         crate::profile::time("dibujo: draw_drafting_image", || {
@@ -582,6 +593,9 @@ impl ArchiSimApp {
                 .ed
                 .transact("Vista de dibujo", |m| m.set_drafting_view(changed));
             self.report(r, "Vista de dibujo cambiada.");
+        }
+        if let Some(src) = super::legend_ui::LegendSource::of_detail(self.ed.model(), id) {
+            self.legend_group(ui, src);
         }
         ui.horizontal(|ui| {
             ui.add_space(4.0);

@@ -28,6 +28,7 @@ mod changes;
 mod concept;
 mod curtain;
 mod decals;
+mod detail_legends;
 mod disciplines;
 mod dormers;
 mod draft_views;
@@ -103,6 +104,7 @@ pub use changes::Changes;
 pub use concept::*;
 pub use curtain::*;
 pub use decals::*;
+pub use detail_legends::*;
 pub use disciplines::*;
 pub use dormers::*;
 pub use draft_views::*;
@@ -1662,6 +1664,9 @@ pub struct ModelParts {
     pub floor_systems: Vec<(SlabTypeId, FloorSystem)>,
     /// The direction of the joists of the slabs that have it by hand.
     pub slab_joists: Vec<(SlabId, f64)>,
+    /// The numbered materials and legends of sections and detail views,
+    /// by the view's id.
+    pub detail_legends: Vec<(u64, DetailLegend)>,
     /// Pad footings off their column, in the column's axes.
     pub footing_offsets: Vec<(FootingId, Vec2)>,
     /// Pile caps: the piles under pad footings.
@@ -1818,6 +1823,7 @@ pub struct Model {
     pub(crate) frame_edits: BTreeMap<u64, FrameEdits>,
     pub(crate) floor_systems: BTreeMap<u64, FloorSystem>,
     pub(crate) slab_joists: BTreeMap<u64, f64>,
+    pub(crate) detail_legends: BTreeMap<u64, DetailLegend>,
     pub(crate) footing_offsets: BTreeMap<u64, Vec2>,
     pub(crate) footing_piles: BTreeMap<u64, Piles>,
     /// The site data of the structural actions (snow, wind, earthquake).
@@ -1943,6 +1949,7 @@ impl Model {
             frame_edits: BTreeMap::new(),
             floor_systems: BTreeMap::new(),
             slab_joists: BTreeMap::new(),
+            detail_legends: BTreeMap::new(),
             footing_offsets: BTreeMap::new(),
             footing_piles: BTreeMap::new(),
             structural_site: StructuralSite::default(),
@@ -4780,6 +4787,10 @@ impl Model {
                 .collect(),
             floor_systems: self.floor_systems().map(|(id, f)| (id, *f)).collect(),
             slab_joists: self.all_slab_joists().collect(),
+            detail_legends: self
+                .detail_legends()
+                .map(|(id, l)| (id, l.clone()))
+                .collect(),
             footing_offsets: self.footing_offsets().collect(),
             footing_piles: self.all_footing_piles().map(|(id, p)| (id, *p)).collect(),
             structural_site: self.structural_site,
@@ -5330,6 +5341,14 @@ impl Model {
                 .set_slab_joists(id, Some(a))
                 .map_err(|error| RestoreError {
                     element: format!("joists of slab {}", id.0),
+                    error,
+                })?;
+        }
+        for (id, l) in parts.detail_legends {
+            model
+                .set_detail_legend(id, Some(l))
+                .map_err(|error| RestoreError {
+                    element: format!("legend of view {id}"),
                     error,
                 })?;
         }

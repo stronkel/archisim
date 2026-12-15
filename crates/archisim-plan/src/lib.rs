@@ -129,6 +129,12 @@ pub struct PlanOptions {
     /// Drawn for presentation (on a sheet with a presentation style):
     /// the rooms' floor patterns are drawn as in a view with one.
     pub presented: bool,
+    /// A section's numbered materials and legend: those of this view (a
+    /// section's or a detail view's id), if it has them.
+    pub legend: Option<u64>,
+    /// The frame the legend is placed beside (a detail's crop); `None`:
+    /// the drawing's extent.
+    pub legend_frame: Option<(Point2, Point2)>,
 }
 
 /// Width of a hairline on paper, in millimetres, for [`PlanOptions::thin_lines`]
@@ -154,6 +160,8 @@ impl Default for PlanOptions {
             ceiling: false,
             skip_underlays: false,
             presented: false,
+            legend: None,
+            legend_frame: None,
         }
     }
 }
@@ -686,7 +694,7 @@ fn render_plan_inner(model: &Model, level: LevelId, options: &PlanOptions) -> St
     }
     // Underlays of the plan (E7), under everything.
     if !options.skip_underlays {
-        drafting_views::draw_underlays(&mut s, model, model.level_underlays(level), options);
+        drafting_views::draw_underlays(&mut s, model, model.level_underlays(level), options, None);
     }
 
     s.push_str("<g id=\"slabs\">\n");

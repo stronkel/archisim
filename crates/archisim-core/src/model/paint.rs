@@ -345,6 +345,12 @@ impl Model {
                 "a painted zone needs three corners",
             ));
         }
+        // Counter-clockwise, as every outline: a zone drawn on the
+        // exterior face, seen from outside, comes mirrored (clockwise).
+        let mut outline = outline;
+        if crate::signed_area(&outline) < 0.0 {
+            outline.reverse();
+        }
         let same = |z: &PaintZone| {
             z.wall == wall
                 && z.side == side

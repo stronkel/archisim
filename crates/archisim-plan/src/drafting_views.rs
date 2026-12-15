@@ -44,9 +44,73 @@ pub fn drafting_extent(model: &Model, id: DraftViewId, k: f64) -> Option<(Point2
 pub fn drafting_region(model: &Model, id: DraftViewId, options: &PlanOptions) -> (Point2, Point2) {
     let k = options.scale / 1000.0;
     let m = options.margin_mm * k;
-    let (lo, hi) =
+    let (mut lo, mut hi) =
         drafting_extent(model, id, k).unwrap_or((Point2::new(0.0, 0.0), Point2::new(1.0, 1.0)));
+    // The legend of the section under it and its numbers, wherever they
+    // are put.
+    if let Some((a, b)) = legend_extent(model, id, k) {
+        lo = Point2::new(lo.x.min(a.x), lo.y.min(a.y));
+        hi = Point2::new(hi.x.max(b.x), hi.y.max(b.y));
+    }
     (lo - Point2::new(m, m), hi + Point2::new(m, m))
+}
+
+/// The box of a detail view's numbers and legend, in the view.
+fn legend_extent(model: &Model, id: DraftViewId, k: f64) -> Option<(Point2, Point2)> {
+    let l = model.detail_legend(id.0).filter(|l| !l.marks.is_empty())?;
+    let v = model.draft_view(id)?;
+    let u = v
+        .underlays
+        .iter()
+        .find(|u| !u.hidden && matches!(u.source, UnderlaySource::Section(_)))?;
+    let frame = u.crop.map(|[a, b]| {
+        (
+            Point2::new(a.x.min(b.x), a.y.min(b.y)),
+            Point2::new(a.x.max(b.x), a.y.max(b.y)),
+        )
+    });
+    let frame = match frame {
+        Some(f) => f,
+        None => {
+            let UnderlaySource::Section(sid) = u.source else {
+                return None;
+            };
+            let d = crate::section::section_drawing(model, model.section(sid)?);
+            (d.lo, d.hi)
+        }
+    };
+    let c = crate::section::legend_corner(l, frame, k);
+    let (w, tall) = crate::section::legend_size(l, k);
+    let r = l.size * k;
+    let pts = [
+        Point2::new(c.x - 2.0 * k, c.y + 1.5 * k),
+        Point2::new(c.x + w, c.y - tall),
+    ]
+    .into_iter()
+    .chain(l.marks.iter().flat_map(|m| {
+        [
+            Point2::new(m.label.x - r, m.label.y - r),
+            Point2::new(m.label.x + r, m.label.y + r),
+        ]
+    }));
+    // Into the view: moved, turned and scaled as the underlay.
+    let (sn, cs) = u.rotation.sin_cos();
+    let place = |p: Point2| {
+        let q = Point2::new(p.x * u.scale, p.y * u.scale);
+        Point2::new(
+            u.offset.x + q.x * cs - q.y * sn,
+            u.offset.y + q.x * sn + q.y * cs,
+        )
+    };
+    let (mut lo, mut hi) = (
+        Point2::new(f64::MAX, f64::MAX),
+        Point2::new(f64::MIN, f64::MIN),
+    );
+    for p in pts.map(place) {
+        lo = Point2::new(lo.x.min(p.x), lo.y.min(p.y));
+        hi = Point2::new(hi.x.max(p.x), hi.y.max(p.y));
+    }
+    Some((lo, hi))
 }
 
 /// Draws a view for drawing as an SVG document: its underlays, then its
@@ -81,7 +145,7 @@ pub fn render_drafting_view(model: &Model, id: DraftViewId, options: &PlanOption
     }
     if !options.skip_underlays {
         if let Some(v) = model.draft_view(id) {
-            draw_underlays(&mut s, model, &v.underlays, options);
+            draw_underlays(&mut s, model, &v.underlays, options, Some(v.id.0));
         }
     }
     s.push_str("<g data-cat=\"drafting\">\n");
@@ -108,20 +172,47 @@ pub fn render_drafting_view(model: &Model, id: DraftViewId, options: &PlanOption
 }
 
 /// Draws `underlays` (first lowest) into `s`, at the scale of `options`.
+/// `view`: the detail view they are drawn in, whose numbered materials
+/// and legend a section shows (none in a plan's underlays).
 pub fn draw_underlays(
     s: &mut String,
     model: &Model,
     underlays: &[Underlay],
     options: &PlanOptions,
+    view: Option<u64>,
 ) {
     for u in underlays.iter().filter(|u| u.opacity > 0.0 && !u.hidden) {
-        let Some(svg) = underlay_svg(model, u.source, options) else {
+        let o = PlanOptions {
+            // A section shows the detail view's legend, beside its zone
+            // (none outside a detail view: `0` is no view).
+            legend: Some(view.unwrap_or(0)),
+            legend_frame: u.crop.map(|[a, b]| {
+                (
+                    Point2::new(a.x.min(b.x), a.y.min(b.y)),
+                    Point2::new(a.x.max(b.x), a.y.max(b.y)),
+                )
+            }),
+            ..options.clone()
+        };
+        let Some(svg) = underlay_svg(model, u.source, &o) else {
             continue;
         };
         let body = body_of(&svg);
+        // A section's legend and numbers: over the drawing, in their own
+        // colours and whole, not clipped to the zone they are beside.
+        let (body, legend) = match body.find("<g id=\"legend\"") {
+            Some(i) => {
+                let end = body[i..].find("</g>").map_or(body.len(), |j| i + j + 4);
+                (
+                    format!("{}{}", &body[..i], &body[end..]),
+                    Some(body[i..end].to_string()),
+                )
+            }
+            None => (body.to_string(), None),
+        };
         let body = match u.color {
-            Some(c) => recolor(body, c),
-            None => body.to_string(),
+            Some(c) => recolor(&body, c),
+            None => body,
         };
         // The drawings have y down (−y): turned the other way round.
         let _ = writeln!(
@@ -153,6 +244,16 @@ pub fn draw_underlays(
             None => s.push_str(&body),
         }
         s.push_str("</g>\n");
+        if let Some(legend) = legend {
+            let _ = writeln!(
+                s,
+                r#"<g transform="translate({} {}) rotate({}) scale({})">{legend}</g>"#,
+                num(u.offset.x),
+                num(-u.offset.y),
+                num(-u.rotation.to_degrees()),
+                num(u.scale)
+            );
+        }
     }
 }
 

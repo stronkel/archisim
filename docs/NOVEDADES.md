@@ -8,6 +8,13 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+## 0.145.0
+
+- **Las secciones enseñan las capas de los muros**, también los petos con el acabado por la coronación, y el terreno ya no se pinta encima de la losa de cimentación.
+- **El entramado no se sale del forjado**: las diagonales de las viguetas en celosía quedan entre sus cordones.
+- **Números de los materiales y leyenda cuando los pidas**: en las propiedades de una sección o de una vista de detalle, «Numerar los materiales cortados». Eliges la forma, el tamaño, la letra y dónde va la leyenda; cambias el texto de cada número y los mueves, como la leyenda, con el ratón.
+- **Dividir cara desde el 3D vuelve al 3D**, y la zona que pintas después se ve.
+
 ## 0.144.0
 
 - **El asistente ve lo que dibuja**: mira la planta, las secciones y el 3D en imagen, y te enseña en la conversación lo que ha mirado.

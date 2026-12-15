@@ -410,6 +410,7 @@ impl Model {
         parts.parameter_values.retain(|(k, _, _)| alive(*k));
         parts.reinforcements.retain(|(k, _)| alive(*k));
         parts.slab_joists.retain(|(k, _)| alive(k.0));
+        parts.detail_legends.retain(|(k, _)| alive(*k));
         parts.footing_offsets.clear();
         parts.footing_piles.clear();
         parts.catalogue = None;

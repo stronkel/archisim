@@ -6,6 +6,21 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-15 (233) · v0.145: secciones con sus capas, detalles numerados a mano, dividir cara en 3D
+
+Rama `bloque/secciones-detalle`. Formato versión 136.
+
+- **Hecho** (Antonio, 15/12, sobre la vivienda tipo 13 de Aljaraque):
+  - **Secciones: cada capa su corte**. Los sólidos de los muros, forjados y cubiertas no llevan las caras entre capas (no se ven en 3D), y el corte de cada capa quedaba abierto y se cerraba en línea recta: un acabado que da la vuelta por la coronación (un peto) se pintaba sobre todo el muro, con una diagonal. La sección añade esas caras (`wall_inner_faces`, `slab_inner_faces`, `roof_inner_faces`, en `section::layer_joints`) solo para el corte.
+  - **El terreno en sección**: dos huecos uno dentro de otro (la solería alrededor de la casa y la losa de cimentación) dejaban dos suelos superpuestos y la tierra pintada sobre la losa. `solid::apart` los separa: cada uno menos los más hondos (un anillo con su ranura), un solo suelo en cada punto, el más hondo.
+  - **Entramado en el canto**: los montantes y diagonales de las viguetas en celosía salían 6 cm por encima y por debajo del forjado (su canto de 250 estaba en el plano de la cercha); ahora el alma va a lo ancho, como los cordones, y quedan entre ellos (`framing::floor_truss`). Pendiente: los cordones de las celosías se dibujan con su perfil U 252 tumbado, 25 cm de ancho.
+  - **Números de los materiales y su leyenda** (formato 136, `model/detail_legends`: `DetailLegend` con `DetailMark`, `MarkShape`, `LegendPlace`; `Model::set_detail_legend` por id de la sección o de la vista de detalle): ya no salen solos a 1:20. Se hacen en las propiedades de la sección o de la vista de detalle («Números y leyenda» → «Numerar los materiales cortados», `section::number_materials`, solo los de la zona del detalle) y luego son del dibujo: forma (círculo, cuadrado, hexágono o solo el número), tamaño, letra, título, el texto de cada número, la leyenda a un lado o donde se deje, y cada número y la leyenda se arrastran en la vista (`app/legend_ui`: `LegendSource`, `legend_drag`). En una vista de detalle la leyenda va fuera del recorte y en su color (`drafting_views::draw_underlays` con la vista; `PlanOptions::legend`/`legend_frame`), y la vista crece para enseñarla.
+  - **Dividir cara empezado en 3D vuelve al 3D** (`SketchState::came_from`), y **la zona pintada se ve**: las zonas dibujadas en la cara exterior (vista desde fuera, reflejada) quedaban en sentido horario y no daban triángulos. Ahora se guardan antihorarias (`set_paint_zone`) y se dibujan con el color de su material en 3D (`surface_color`). Prueba `a_face_divided_in_3d_goes_back_to_3d_and_paints`.
+  - **Plantillas**: «Guardar como plantilla» fallaba en un proyecto con la dirección de las viguetas dada a mano; `template_of` quita también `slab_joists` y las leyendas.
+  - **Vivienda tipo 13** (fuera del repositorio, datos del cliente): petos con su tipo (mortero y Tabihaus por las dos caras, sin trasdosado, acabado por la coronación), forjados dentro de las fachadas, viguetas C 250 en lugar de celosías, entorno (terreno, cerramientos, solerías, porches) y amueblada.
+- **Pendiente**: cordones de las celosías con su ancho real; las zonas pintadas pasan por encima de las ventanas; en el cálculo, los porches de acero (postes y vigas sueltos tocando la casa) reciben cargas horizontales de todo el edificio.
+- **Qué debe probar Antonio**: (1) Una sección a 1:20 por un peto y un forjado: cada capa con su color, sin diagonales; el terreno no pisa la losa. (2) En sus propiedades, «Numerar los materiales cortados»; cambia la forma y el tamaño, arrastra un número y la leyenda. (3) «Vista de detalle de una zona», numera ahí y mira la leyenda al lado del recorte. (4) En 3D, Pintar → «Dividir cara» en una fachada, dibuja un rectángulo, Aceptar (vuelve al 3D) y pinta la zona.
+
 ## 2026-12-15 (232) · v0.144: el asistente ve, lee planos y distribuye; DWG nativo; cotas de sección asociativas
 
 Rama `bloque/asistente-2`. Formato versión 135.

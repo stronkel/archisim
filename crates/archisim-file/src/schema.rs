@@ -251,6 +251,10 @@ pub(crate) struct ProjectFile {
     /// radians]` (version 84).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub slab_joists: Vec<(u64, f64)>,
+    /// The numbered materials and legends of sections and detail views,
+    /// by the view's id (version 136).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub detail_legends: Vec<DetailLegendOf>,
     /// Pad footings off their column, `[footing, [x, y]]` in the
     /// column's axes (version 84).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -4870,6 +4874,11 @@ impl ProjectFile {
                 .map(|(id, f)| FloorSystemOf::out(*id, f))
                 .collect(),
             slab_joists: p.slab_joists.iter().map(|(id, a)| (id.0, *a)).collect(),
+            detail_legends: p
+                .detail_legends
+                .iter()
+                .map(|(id, l)| DetailLegendOf::out(*id, l))
+                .collect(),
             footing_offsets: p
                 .footing_offsets
                 .iter()
@@ -5536,6 +5545,11 @@ impl ProjectFile {
                 .slab_joists
                 .into_iter()
                 .map(|(id, a)| (core::SlabId(id), a))
+                .collect(),
+            detail_legends: self
+                .detail_legends
+                .into_iter()
+                .map(DetailLegendOf::into_core)
                 .collect(),
             footing_offsets: self
                 .footing_offsets
@@ -7823,5 +7837,114 @@ impl ElectricalOf {
             breaking_capacity: self.breaking_capacity,
             curve: core::TripCurve::from_code(&self.curve).unwrap_or_default(),
         })
+    }
+}
+
+/// A view's numbered materials and legend (version 136).
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DetailLegendOf {
+    pub view: u64,
+    #[serde(default)]
+    pub marks: Vec<DetailMarkOf>,
+    #[serde(default = "legend_shape")]
+    pub shape: String,
+    #[serde(default = "legend_size")]
+    pub size: f64,
+    #[serde(default = "legend_text")]
+    pub text_size: f64,
+    /// "right", "left", "above", "below" or "at".
+    #[serde(default = "legend_place")]
+    pub place: String,
+    /// Where it is put, with `place` "at".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<[f64; 2]>,
+    #[serde(default)]
+    pub title: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DetailMarkOf {
+    pub number: u32,
+    pub material: u64,
+    #[serde(default)]
+    pub text: String,
+    pub anchor: [f64; 2],
+    pub label: [f64; 2],
+}
+
+fn legend_shape() -> String {
+    "circle".into()
+}
+fn legend_size() -> f64 {
+    2.0
+}
+fn legend_text() -> f64 {
+    2.5
+}
+fn legend_place() -> String {
+    "right".into()
+}
+
+impl DetailLegendOf {
+    fn out(view: u64, l: &core::DetailLegend) -> Self {
+        let (place, at) = match l.place {
+            core::LegendPlace::Right => ("right", None),
+            core::LegendPlace::Left => ("left", None),
+            core::LegendPlace::Above => ("above", None),
+            core::LegendPlace::Below => ("below", None),
+            core::LegendPlace::At(p) => ("at", Some([p.x, p.y])),
+        };
+        DetailLegendOf {
+            view,
+            marks: l
+                .marks
+                .iter()
+                .map(|m| DetailMarkOf {
+                    number: m.number,
+                    material: m.material.0,
+                    text: m.text.clone(),
+                    anchor: [m.anchor.x, m.anchor.y],
+                    label: [m.label.x, m.label.y],
+                })
+                .collect(),
+            shape: l.shape.key().into(),
+            size: l.size,
+            text_size: l.text_size,
+            place: place.into(),
+            at,
+            title: l.title.clone(),
+        }
+    }
+
+    fn into_core(self) -> (u64, core::DetailLegend) {
+        let p = |a: [f64; 2]| core::Point2::new(a[0], a[1]);
+        let place = match (self.place.as_str(), self.at) {
+            ("left", _) => core::LegendPlace::Left,
+            ("above", _) => core::LegendPlace::Above,
+            ("below", _) => core::LegendPlace::Below,
+            ("at", Some(a)) => core::LegendPlace::At(p(a)),
+            _ => core::LegendPlace::Right,
+        };
+        (
+            self.view,
+            core::DetailLegend {
+                marks: self
+                    .marks
+                    .into_iter()
+                    .map(|m| core::DetailMark {
+                        number: m.number,
+                        material: core::MaterialId(m.material),
+                        text: m.text,
+                        anchor: p(m.anchor),
+                        label: p(m.label),
+                    })
+                    .collect(),
+                shape: core::MarkShape::from_key(&self.shape),
+                size: self.size,
+                text_size: self.text_size,
+                place,
+                title: self.title,
+            },
+        )
     }
 }
