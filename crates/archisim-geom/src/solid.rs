@@ -1128,26 +1128,47 @@ fn wall_parts_mode(idx: &WallIndex, id: WallId, mode: Mode) -> Vec<Solid> {
     // Wrapping (Revit's «Envolver»): the finish that turns round a free
     // end or into a reveal takes a strip as wide as itself; a line across
     // the wall where that strip ends.
-    let (ends_ext, ends_int) = wtype.wrapping_layers(wtype.wrap_ends);
-    let (ins_ext, ins_int) = wtype.wrapping_layers(wtype.wrap_inserts);
-    let width_of = |l: Option<usize>| l.map_or(0.0, |l| wtype.layers[l].thickness);
-    let end_strip = width_of(ends_ext.or(ends_int));
-    if end_strip > 0.0 {
+    // Several layers may wrap (a render in three coats with its mesh):
+    // nested, the outermost nearest the opening or the end, each a strip as
+    // wide as itself; a line at the edge of each strip.
+    let (ends_ext, ends_int) = wtype.wrapping_sets(wtype.wrap_ends);
+    let (ins_ext, ins_int) = wtype.wrapping_sets(wtype.wrap_inserts);
+    let (top_ext, top_int) = wtype.wrapping_sets(wtype.wrap_top);
+    let cumulative = |set: &[usize]| -> Vec<f64> {
+        set.iter()
+            .scan(0.0, |acc, &l| {
+                *acc += wtype.layers[l].thickness;
+                Some(*acc)
+            })
+            .collect()
+    };
+    // At a free end and over the top: the exterior finishes if they wrap
+    // (up to the interior ones, which keep their own), else the interior.
+    let pick = |ext: Vec<usize>, int: Vec<usize>| -> (Vec<usize>, Vec<usize>) {
+        if ext.is_empty() {
+            (int, Vec::new())
+        } else {
+            (ext, int)
+        }
+    };
+    let (end_set, end_keep) = pick(ends_ext, ends_int);
+    let end_cum = cumulative(&end_set);
+    let end_strip = end_cum.last().copied().unwrap_or(0.0);
+    for &f in &end_cum {
         if g.start_cut == EndCut::Square {
-            inner.push(Line::new(a + u * end_strip, n));
+            inner.push(Line::new(a + u * f, n));
         }
         if g.end_cut == EndCut::Square {
-            inner.push(Line::new(a + u * (len - end_strip), n));
+            inner.push(Line::new(a + u * (len - f), n));
         }
     }
-    // Over the top (a parapet's coping): a strip as deep as the finish.
-    let (top_ext, top_int) = wtype.wrapping_layers(wtype.wrap_top);
-    let top_strip = width_of(top_ext.or(top_int));
-    let reveal_strips: Vec<f64> = [ins_ext, ins_int]
-        .into_iter()
-        .flatten()
-        .map(|l| wtype.layers[l].thickness)
-        .collect();
+    // Over the top (a parapet's coping): strips as deep as the finishes.
+    let (top_set, top_keep) = pick(top_ext, top_int);
+    let top_cum = cumulative(&top_set);
+    let top_strip = top_cum.last().copied().unwrap_or(0.0);
+    let ins_ext_cum = cumulative(&ins_ext);
+    let ins_int_cum = cumulative(&ins_int);
+    let reveal_strips: Vec<f64> = ins_ext_cum.iter().chain(&ins_int_cum).copied().collect();
     for o in &openings {
         let (t0, t1) = o.cut_span();
         for f in &reveal_strips {
@@ -1300,8 +1321,10 @@ fn wall_parts_mode(idx: &WallIndex, id: WallId, mode: Mode) -> Vec<Solid> {
             }
         }
     }
-    if top_strip > 0.0 && z_top - top_strip > z_base + EPSILON {
-        zs.push(z_top - top_strip);
+    for &f in &top_cum {
+        if z_top - f > z_base + EPSILON {
+            zs.push(z_top - f);
+        }
     }
     zs.sort_by(f64::total_cmp);
     zs.dedup_by(|x, y| (*x - *y).abs() < EPSILON);
@@ -1366,28 +1389,34 @@ fn wall_parts_mode(idx: &WallIndex, id: WallId, mode: Mode) -> Vec<Solid> {
         })
     };
     // The layer whose material a cell takes: its own, or the finish that
-    // wraps over it at a free end or in the reveal of a door or window.
-    let wrap_into = |k: usize, ext: Option<usize>, int: Option<usize>| -> Option<usize> {
-        match (ext, int) {
-            (Some(e), Some(i)) => (k != e && k != i).then_some(e),
-            (Some(e), None) => (k != e).then_some(e),
-            (None, Some(i)) => (k != i).then_some(i),
-            (None, None) => None,
+    // wraps over it at a free end, over the top or in the reveal of a door
+    // or window. `d` is how far the cell is from the end, the top or the
+    // opening; the finishes wrap nested, the outermost nearest, so a layer
+    // takes the first finish whose strip it is in and that lies outside it.
+    let nested = |k: usize, d: f64, set: &[usize], cum: &[f64], keep: &[usize]| -> Option<usize> {
+        if keep.contains(&k) {
+            return None;
         }
+        let j = cum.iter().position(|c| d < *c)?;
+        let l = set[j];
+        // Exterior finishes count inwards from 0, interior ones outwards.
+        let deeper = if set[0] == 0 { k > l } else { k < l };
+        deeper.then_some(l)
     };
     let owner = |c: usize, r: usize, k: usize| -> usize {
         let off = (offsets[k] + offsets[k + 1]) / 2.0;
         let t = (col_t(c, off, k) + col_t(c + 1, off, k)) / 2.0;
         let z = (zs[r] + zs[r + 1]) / 2.0;
         if top_strip > 0.0 && z > z_top - top_strip {
-            if let Some(o) = wrap_into(k, top_ext, top_int) {
+            if let Some(o) = nested(k, z_top - z, &top_set, &top_cum, &top_keep) {
                 return o;
             }
         }
         let at_start = g.start_cut == EndCut::Square && t < end_strip;
         let at_end = g.end_cut == EndCut::Square && t > len - end_strip;
         if end_strip > 0.0 && (at_start || at_end) {
-            if let Some(o) = wrap_into(k, ends_ext, ends_int) {
+            let d = if at_start { t } else { len - t };
+            if let Some(o) = nested(k, d, &end_set, &end_cum, &end_keep) {
                 return o;
             }
         }
@@ -1396,23 +1425,40 @@ fn wall_parts_mode(idx: &WallIndex, id: WallId, mode: Mode) -> Vec<Solid> {
         for o in openings.iter().filter(|o| o.shape.is_rect()) {
             let (t0, t1) = o.cut_span();
             let (sill, head) = (level + o.sill, level + o.head);
-            // Exterior finish: the layers outside the frame; interior
-            // finish: those inside it.
-            for (l, outside) in [
-                (ins_ext, off > o.frame_exterior + EPSILON),
-                (ins_int, off < o.frame_interior - EPSILON),
+            // How far the cell is from the opening, along and up (beside
+            // a jamb, over the head, under a sill that is not the floor).
+            let dt = if t < t0 {
+                t0 - t
+            } else if t > t1 {
+                t - t1
+            } else {
+                0.0
+            };
+            let dz = if z > head {
+                z - head
+            } else if z < sill {
+                if o.sill > EPSILON {
+                    sill - z
+                } else {
+                    f64::INFINITY
+                }
+            } else {
+                0.0
+            };
+            let d = dt.max(dz);
+            if d <= 0.0 {
+                continue;
+            }
+            // Exterior finishes: the layers outside the frame; interior
+            // finishes: those inside it.
+            for (set, cum, outside) in [
+                (&ins_ext, &ins_ext_cum, off > o.frame_exterior + EPSILON),
+                (&ins_int, &ins_int_cum, off < o.frame_interior - EPSILON),
             ] {
-                let Some(l) = l else { continue };
-                if !outside || k == l {
+                if !outside || set.is_empty() {
                     continue;
                 }
-                let f = wtype.layers[l].thickness;
-                let beside = (t > t0 - f && t < t0) || (t > t1 && t < t1 + f);
-                let within = t > t0 - f && t < t1 + f;
-                let jamb = beside && z > sill - f && z < head + f;
-                let above = within && z > head && z < head + f;
-                let below = o.sill > EPSILON && within && z > sill - f && z < sill;
-                if jamb || above || below {
+                if let Some(l) = nested(k, d, set, cum, &[]) {
                     return l;
                 }
             }
@@ -8244,6 +8290,118 @@ mod tests {
         assert!(render_jamb > 0.02 * 1.0 + 1e-6, "{render_jamb}");
         assert!(brick_jamb < 0.2 * 1.0 - 1e-6, "{brick_jamb}");
         assert!((total(&m) - (0.235 * 4.0 * 3.0 - 0.235 * 1.0 * 1.0)).abs() < 1e-6);
+    }
+
+    /// A render in three coats with its mesh: the three turn into the
+    /// reveals, nested, each as thick as itself, and over the top of the
+    /// wall; the wall keeps its volume.
+    #[test]
+    fn several_coats_wrap_nested() {
+        let mut m = Model::new("Tres manos");
+        let lvl = m.add_level("P1", 0.0);
+        let coat = |m: &mut Model, name: &str| {
+            m.add_material(name, "plaster", [230, 230, 220], CutPattern::Solid)
+        };
+        let c0 = coat(&mut m, "Acabado");
+        let c1 = coat(&mut m, "Mortero con malla");
+        let c2 = coat(&mut m, "Mortero base");
+        let brick = m.add_material("Ladrillo", "brick", [200, 100, 80], CutPattern::Diagonal);
+        let plaster = coat(&mut m, "Yeso");
+        let layer = |material, thickness, function| Layer {
+            material,
+            thickness,
+            function,
+        };
+        let wt = m
+            .add_wall_type(
+                "Fachada",
+                WallFunction::Exterior,
+                vec![
+                    layer(c0, 0.01, LayerFunction::Finish),
+                    layer(c1, 0.005, LayerFunction::Finish),
+                    layer(c2, 0.01, LayerFunction::Finish),
+                    layer(brick, 0.2, LayerFunction::Structure),
+                    layer(plaster, 0.015, LayerFunction::Finish),
+                ],
+            )
+            .unwrap();
+        let w = m
+            .add_wall(NewWall {
+                wall_type: wt,
+                level: lvl,
+                start: Point2::new(0.0, 0.0),
+                end: Point2::new(4.0, 0.0),
+                reference: ReferenceLine::Center,
+                height: 3.0,
+                base_offset: 0.0,
+                bulge: 0.0,
+                top: archisim_core::WallTop::Unconnected,
+            })
+            .unwrap();
+        let glass = m.add_material("Vidrio", "glass", [190, 220, 240], CutPattern::Solid);
+        let t = m
+            .add_opening_type(archisim_core::NewOpeningType {
+                name: "V".into(),
+                kind: archisim_core::OpeningKind::Window(archisim_core::WindowOperation::Fixed),
+                width: 1.0,
+                height: 1.0,
+                frame_width: 0.05,
+                frame_depth: 0.07,
+                frame_material: brick,
+                panel_material: glass,
+            })
+            .unwrap();
+        m.add_opening(archisim_core::NewOpening {
+            opening_type: t,
+            wall: w,
+            along: 2.0,
+            sill: 1.0,
+            opens_to: archisim_core::WallSide::Interior,
+            hand: archisim_core::Hand::Left,
+            setback: Some(0.15),
+        })
+        .unwrap();
+        // Volumes by material from the closed cells.
+        let volume = |m: &Model, mat| -> f64 {
+            wall_cell_solids(&crate::WallIndex::new(m), w)
+                .iter()
+                .filter(|s| s.material == mat)
+                .map(|s| s.volume())
+                .sum()
+        };
+        let total = |m: &Model| -> f64 { wall_solids(m, w).iter().map(|s| s.volume()).sum() };
+        let before = [c0, c1, c2, brick].map(|c| volume(&m, c));
+        let whole = total(&m);
+        m.set_wall_type_wrap_layers(wt, [3, 1]).unwrap();
+        assert_eq!(
+            m.wall_type(wt)
+                .unwrap()
+                .wrapping_sets(archisim_core::Wrap::Exterior)
+                .0,
+            vec![0, 1, 2]
+        );
+        let after = [c0, c1, c2, brick].map(|c| volume(&m, c));
+        // The outer coat as before (it was the one that turned); the two
+        // under it now turn too, out of the brick.
+        assert!((after[0] - before[0]).abs() < 1e-9, "{before:?} {after:?}");
+        assert!(after[1] > before[1] + 1e-6, "{before:?} {after:?}");
+        assert!(after[2] > before[2] + 1e-6, "{before:?} {after:?}");
+        assert!(after[3] < before[3] - 1e-6, "{before:?} {after:?}");
+        assert!((total(&m) - whole).abs() < 1e-9);
+        // The middle coat's leg: a ring 5 mm wide round the window, behind
+        // the outer coat's 10 mm, over the layers under it that lie outside
+        // the frame (the brick's middle is: the whole brick, as the outer
+        // coat always did).
+        let gain = after[1] - before[1];
+        let ring = 1.03f64.powi(2) - 1.02f64.powi(2);
+        let expected = ring * (0.01 + 0.2);
+        assert!((gain - expected).abs() < 1e-9, "{gain} {expected}");
+        // Over the top: the three coats turn round the coping.
+        m.set_wall_type_wrap_top(wt, archisim_core::Wrap::Exterior)
+            .unwrap();
+        let top = [c0, c1, c2].map(|c| volume(&m, c));
+        assert!(top[1] > after[1] + 1e-6 && top[2] > after[2] + 1e-6);
+        assert!((total(&m) - whole).abs() < 1e-9);
     }
 
     /// The system families build the same doors and windows ArchiSim built

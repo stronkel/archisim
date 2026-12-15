@@ -188,6 +188,7 @@ impl Editor {
             };
             m.set_wall_type_wrap(new, ends, src.wrap_inserts)?;
             m.set_wall_type_wrap_top(new, src.wrap_top)?;
+            m.set_wall_type_wrap_layers(new, src.wrap_layers)?;
             m.set_wall_type_sweeps(new, src.sweeps)?;
             m.set_wall_type_facade(new, src.facade)?;
             m.set_wall_type_section(new, src.section)?;

@@ -1772,6 +1772,7 @@ impl<'a> Exporter<'a> {
             // the type, when it is not what ArchiSim does anyway.
             let wraps = t.wrap_ends != archisim_core::Wrap::None
                 || t.wrap_top != archisim_core::Wrap::None
+                || t.wrap_layers != [1, 1]
                 || t.wrap_inserts != archisim_core::Wrap::inserts_by_default(t.function, &t.layers);
             let sets = if wraps || t.facade.is_some() {
                 let mut props: Vec<Ref> = [
@@ -1787,6 +1788,13 @@ impl<'a> Exporter<'a> {
                     ))
                 })
                 .collect();
+                // How many layers wrap on each side, exterior and interior.
+                if t.wrap_layers != [1, 1] {
+                    props.push(self.w.add(format!(
+                        "IFCPROPERTYSINGLEVALUE('WrapLayers',$,IFCLABEL({}),$)",
+                        string(&format!("{} {}", t.wrap_layers[0], t.wrap_layers[1]))
+                    )));
+                }
                 // Its façade (E9), to read it back.
                 if let Some(f) = &t.facade {
                     props.push(self.w.add(format!(
