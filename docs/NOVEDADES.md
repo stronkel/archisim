@@ -8,6 +8,11 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+## 0.147.0
+
+- **Petos y tabiques bien cortados en sección**: los muros con el mismo acabado por las dos caras ya no salen con una línea en diagonal y se ven todas sus capas, también las que dan la vuelta por la coronación.
+- **El steel frame no se sale del muro**: los canales quedan sobre la base y bajo la coronación, debajo de los morteros que la cubren.
+
 ## 0.146.0
 
 - **Varias capas dan la vuelta en los huecos**: en Tipos y materiales → Envolver, «Capas por fuera» y «Capas por dentro». Un revoco de tres manos con su malla gira entero en jambas, dintel y alféizar hasta la carpintería, una capa dentro de otra con su espesor; también en los extremos libres y en la coronación.

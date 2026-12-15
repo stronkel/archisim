@@ -6,6 +6,17 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-15 (235) · v0.147: petos sin cortes en diagonal, entramado dentro del muro y la vivienda tipo 4 con el sistema de la tipo 13
+
+Rama `bloque/petos-seccion`. Sin cambios de formato.
+
+- **Hecho** (Antonio, 15/12: «por qué ocurre que en las secciones sigue apareciendo cortes diagonales … no se ven bien las capas interiores», y pasar la vivienda de una planta al mismo sistema):
+  - **Cortes en diagonal en los petos**: un tipo con el mismo acabado por las dos caras (el peto, revocado por dentro y por fuera; los tabiques con Pladur a los dos lados) da dos piezas del mismo material, y las caras entre capas que cierran cada corte llegaban a las dos: cada corte se quedaba abierto y se cerraba con una recta de una cara a otra. Ahora la sección corta juntas las piezas del mismo material de un elemento (sus contornos siguen separados). Además faltaban las caras entre la capa y el acabado que la cubre por arriba (coronación, dintel, alféizar): `solid::wall_parts_mode` las añade como las de los lados. Prueba `a_parapet_rendered_both_sides_cuts_closed`.
+  - **El entramado se salía del muro**: los canales inferior y superior se colocaban con el alma en la línea del perfil, pero el perfil se construye centrado en ella, así que el canal inferior bajaba 2 cm por debajo del muro y el superior subía 2 cm por encima. Ahora el alma queda sobre la base y bajo la coronación (`framing::wall_members`, `tl`), y bajo las capas que envuelven la coronación (`WallLine::cap`). La prueba `walls_and_floors_are_framed_and_counted` comprueba que nada de un muro sale de su base ni de su coronación.
+  - **Vivienda tipo 4** (fuera del repositorio, datos del cliente): las fachadas pasan a la de la tipo 13 por su cara exterior (las puertas y ventanas en su sitio), petos de 30 cm del mismo tipo que en la tipo 13, tabiques de carga de Pladur con steel frame 90 hasta la cara de abajo de la cubierta, losa de cimentación HA 40, cubierta plana invertida de steel frame 250 dentro de las fachadas y sin pilares. En la tipo 13, la fachada ya no envuelve su coronación (lleva el peto encima).
+- **Pendiente**: lo de la 0.145.
+- **Qué debe probar Antonio**: una sección a 1:10 o 1:5 por un peto de cada vivienda: cada capa con su color y su contorno, sin diagonales, los tres morteros por encima y el canal del entramado dentro del muro.
+
 ## 2026-12-15 (234) · v0.146: varias capas envuelven los huecos, los extremos y la coronación
 
 Rama `bloque/envolver-varias`. Formato versión 137.
