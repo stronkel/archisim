@@ -1317,12 +1317,12 @@ struct JambDetail {
     /// The outer leaf that turns at the jamb to close the cavity, and the
     /// cavity layers it closes (they stop short of the jamb).
     turn: Option<(usize, std::ops::Range<usize>)>,
-    /// The exterior finish (render) that wraps the reveal up to the frame
-    /// (the type's «Envolver en huecos»).
-    wrap: Option<usize>,
-    /// The interior finish that wraps the reveal from the inside up to the
-    /// frame.
-    wrap_in: Option<usize>,
+    /// The exterior finishes (render, mesh, render…) that wrap the reveal
+    /// up to the frame (the type's «Envolver en huecos»), from the face in.
+    wrap: Vec<usize>,
+    /// The interior finishes that wrap the reveal from the inside up to
+    /// the frame, from the face out.
+    wrap_in: Vec<usize>,
 }
 
 impl JambDetail {
@@ -1343,7 +1343,7 @@ impl JambDetail {
             }
             (end > start && end < layers.len()).then_some((i, start..end))
         });
-        let (wrap, wrap_in) = wtype.wrapping_layers(wtype.wrap_inserts);
+        let (wrap, wrap_in) = wtype.wrapping_sets(wtype.wrap_inserts);
         Self {
             turn,
             wrap,
@@ -1662,56 +1662,70 @@ fn draw_layers(
                 line(s, local(t, y_in), local(back, y_in), pens().thin, k);
             }
         }
-        // The render wraps the reveal from the façade to the frame.
-        if let Some(fin) = jamb.wrap {
+        // The render wraps the reveal from the façade to the frame: each
+        // coat a leg as thick as itself, the outermost nearest the opening.
+        let mut from = 0.0;
+        for (wi, &fin) in jamb.wrap.iter().enumerate() {
             let f = wtype.layers[fin].thickness;
             let (y_out, y_in) = (tops[fin + 1], o.frame_exterior);
             if let (Some(mat), true) = (
                 model.material(wtype.layers[fin].material),
                 y_in < y_out - EPSILON,
             ) {
-                let back = t + side * f;
+                let (near, back) = (t + side * from, t + side * (from + f));
                 fill_cut(
                     s,
                     mat,
-                    &rect(t, back, y_in, y_out),
-                    &format!("cut-{gi}-wrap-{ji}"),
+                    &rect(near, back, y_in, y_out),
+                    &format!("cut-{gi}-wrap-{ji}-{wi}"),
                     k,
                 );
                 line(s, local(back, y_out), local(back, y_in), pens().thin, k);
-                line(s, local(t, y_in), local(back, y_in), pens().thin, k);
+                line(s, local(near, y_in), local(back, y_in), pens().thin, k);
             }
+            from += f;
         }
-        // The interior finish wraps the reveal from the room to the frame.
-        if let Some(fin) = jamb.wrap_in {
+        // The interior finishes wrap the reveal from the room to the frame.
+        let mut from = 0.0;
+        for (wi, &fin) in jamb.wrap_in.iter().enumerate() {
             let f = wtype.layers[fin].thickness;
             let (y_in, y_out) = (tops[fin], o.frame_interior);
             if let (Some(mat), true) = (
                 model.material(wtype.layers[fin].material),
                 y_out > y_in + EPSILON,
             ) {
-                let back = t + side * f;
+                let (near, back) = (t + side * from, t + side * (from + f));
                 fill_cut(
                     s,
                     mat,
-                    &rect(t, back, y_in, y_out),
-                    &format!("cut-{gi}-wrapin-{ji}"),
+                    &rect(near, back, y_in, y_out),
+                    &format!("cut-{gi}-wrapin-{ji}-{wi}"),
                     k,
                 );
                 line(s, local(back, y_out), local(back, y_in), pens().thin, k);
-                line(s, local(t, y_out), local(back, y_out), pens().thin, k);
+                line(s, local(near, y_out), local(back, y_out), pens().thin, k);
             }
+            from += f;
         }
     }
 
     // «Envolver en extremos»: at a free end the finish turns round and
     // covers the ends of the other layers, a strip as wide as itself.
-    let (end_ext, end_int) = wtype.wrapping_layers(wtype.wrap_ends);
-    let last = wtype.layers.len().saturating_sub(1);
+    let (end_ext, end_int) = wtype.wrapping_sets(wtype.wrap_ends);
+    let n_layers = wtype.layers.len();
     let ends = [
         (g.start_cut == EndCut::Square, 0.0, 1.0),
         (g.end_cut == EndCut::Square, len, -1.0),
     ];
+    // Each finish a leg as thick as itself, nested from the end inwards,
+    // over the layers deeper than it (with both, the exterior ones cover up
+    // to the interior ones, which keep their own).
+    let legs: Vec<(usize, f64, f64)> = if !end_ext.is_empty() {
+        let stop = tops[n_layers - end_int.len()];
+        end_ext.iter().map(|&e| (e, tops[e + 1], stop)).collect()
+    } else {
+        end_int.iter().map(|&i| (i, tops[i], tops[0])).collect()
+    };
     for (ei, &(free, t, side)) in ends.iter().enumerate() {
         // Only where the end is drawn (not inside a door or window).
         let shown = pieces.iter().any(|p| {
@@ -1724,26 +1738,24 @@ fn draw_layers(
         if !free || !shown {
             continue;
         }
-        let strip = match (end_ext, end_int) {
-            // Both: the exterior finish covers up to the interior one.
-            (Some(e), Some(_)) => Some((e, tops[last], tops[1])),
-            (Some(e), None) => Some((e, tops[last + 1], tops[1])),
-            (None, Some(i)) => Some((i, tops[last], tops[0])),
-            (None, None) => None,
-        };
-        let Some((fin, y0, y1)) = strip else { continue };
-        let Some(mat) = model.material(wtype.layers[fin].material) else {
-            continue;
-        };
-        let back = t + side * wtype.layers[fin].thickness;
-        fill_cut(
-            s,
-            mat,
-            &rect(t, back, y0, y1),
-            &format!("cut-{gi}-endwrap-{ei}"),
-            k,
-        );
-        line(s, local(back, y0), local(back, y1), pens().thin, k);
+        let mut from = 0.0;
+        for (li, &(fin, y0, y1)) in legs.iter().enumerate() {
+            let f = wtype.layers[fin].thickness;
+            let Some(mat) = model.material(wtype.layers[fin].material) else {
+                from += f;
+                continue;
+            };
+            let (near, back) = (t + side * from, t + side * (from + f));
+            fill_cut(
+                s,
+                mat,
+                &rect(near, back, y0, y1),
+                &format!("cut-{gi}-endwrap-{ei}-{li}"),
+                k,
+            );
+            line(s, local(back, y0), local(back, y1), pens().thin, k);
+            from += f;
+        }
     }
 }
 
@@ -3675,14 +3687,14 @@ mod tests {
             .unwrap();
         let detail = JambDetail::for_type(m.wall_type(facade).unwrap());
         assert_eq!(detail.turn, Some((1, 2..3)));
-        assert_eq!(detail.wrap, Some(0));
+        assert_eq!(detail.wrap, vec![0]);
         let none = JambDetail::for_type(m.wall_type(partition).unwrap());
         assert_eq!(
             none,
             JambDetail {
                 turn: None,
-                wrap: None,
-                wrap_in: None,
+                wrap: Vec::new(),
+                wrap_in: Vec::new(),
             }
         );
 
@@ -3728,6 +3740,11 @@ mod tests {
         assert_eq!(svg.matches("id=\"cut-0-wrap-").count(), 2);
         // Two leaves of (1.2 − 2 × 0.06) / 2 = 0.54 m swing into the room.
         assert_eq!(svg.matches(" A0.54,0.54 ").count(), 2);
+        // Two layers wrapping: the brick ends at the frame (13 cm in), so
+        // it has no leg; only the render turns.
+        m.set_wall_type_wrap_layers(facade, [2, 1]).unwrap();
+        let svg = render_plan(&m, lvl, &PlanOptions::default());
+        assert_eq!(svg.matches("id=\"cut-0-wrap-").count(), 2);
     }
 
     #[test]

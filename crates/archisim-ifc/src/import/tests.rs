@@ -1497,14 +1497,16 @@ fn wall_type_wrapping_round_trip() {
     let mut m = model();
     let t = m.walls().next().unwrap().wall_type;
     m.set_wall_type_wrap(t, Wrap::Both, Wrap::Interior).unwrap();
+    m.set_wall_type_wrap_layers(t, [3, 2]).unwrap();
     let ifc = export(&m);
     assert!(ifc.contains("'WrapEnds',$,IFCLABEL('both')"));
+    assert!(ifc.contains("'WrapLayers',$,IFCLABEL('3 2')"));
     let Imported { model, .. } = import_ifc(&ifc).unwrap();
     let name = &m.wall_type(t).unwrap().name;
     let back = model.wall_types().find(|x| &x.name == name).unwrap();
     assert_eq!(
-        (back.wrap_ends, back.wrap_inserts),
-        (Wrap::Both, Wrap::Interior)
+        (back.wrap_ends, back.wrap_inserts, back.wrap_layers),
+        (Wrap::Both, Wrap::Interior, [3, 2])
     );
 }
 

@@ -208,6 +208,7 @@ pub(super) enum Action {
     RemoveWall(WallTypeId),
     /// The finish over the top of a wall type (a parapet's coping).
     WallWrapTop(WallTypeId, archisim_core::Wrap),
+    WallWrapLayers(WallTypeId, [usize; 2]),
     EditWall(WallTypeId, String, WallFunction, Vec<Layer>),
     DuplicateSlab(SlabTypeId),
     RemoveSlab(SlabTypeId),
@@ -1772,6 +1773,47 @@ impl ArchiSimApp {
                     }
                 },
             );
+            // How many layers turn on each side: a render in three coats
+            // with its mesh turns all three, nested.
+            let n = t.layers.len();
+            if n >= 3 {
+                let names: Vec<(usize, String)> = (1..n)
+                    .map(|c| {
+                        let text = if c == 1 {
+                            "1 capa".to_string()
+                        } else {
+                            format!("{c} capas")
+                        };
+                        (c, text)
+                    })
+                    .collect();
+                let options: Vec<(usize, &str)> =
+                    names.iter().map(|(c, s)| (*c, s.as_str())).collect();
+                for (side, label, help, salt) in [
+                    (
+                        0,
+                        "Capas por fuera",
+                        "Cuántas capas de fuera envuelven, de la cara hacia dentro: con un revoco de tres manos y malla, 3. Cada una da la vuelta con su espesor, la de fuera la más cercana al hueco",
+                        "wt-wrap-n-ext",
+                    ),
+                    (
+                        1,
+                        "Capas por dentro",
+                        "Cuántas capas de dentro envuelven, de la cara hacia fuera",
+                        "wt-wrap-n-int",
+                    ),
+                ] {
+                    props::row(ui, label, help, |ui, w| {
+                        let now = t.wrap_layers[side].min(n - 1);
+                        let v = props::choice(ui, (salt, id.0), w, now, &options);
+                        if v != now {
+                            let mut l = t.wrap_layers;
+                            l[side] = v;
+                            actions.push(Action::WallWrapLayers(id, l));
+                        }
+                    });
+                }
+            }
         });
         if let Some(f) = super::framing_ui::framing_group(
             ui,
@@ -2337,6 +2379,15 @@ impl ArchiSimApp {
                 self.report(
                     r,
                     "Coronación cambiada: lo siguen todos los muros del tipo.",
+                );
+            }
+            Action::WallWrapLayers(id, layers) => {
+                let r = self.ed.transact("Capas que envuelven", |m| {
+                    m.set_wall_type_wrap_layers(id, layers)
+                });
+                self.report(
+                    r,
+                    "Capas que envuelven cambiadas: lo siguen todos los muros del tipo.",
                 );
             }
             Action::RemoveWall(id) => {

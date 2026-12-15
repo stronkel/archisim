@@ -6,6 +6,15 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-15 (234) · v0.146: varias capas envuelven los huecos, los extremos y la coronación
+
+Rama `bloque/envolver-varias`. Formato versión 137.
+
+- **Hecho** (Antonio, 15/12: «solo la primera [capa de mortero] gira en los huecos … deberían girar los tres»): el tipo de muro dice cuántas capas envuelven por cada cara (`WallType::wrap_layers`, `[exterior, interior]`, 1 por defecto; `Model::set_wall_type_wrap_layers`; `WallType::wrapping_sets` en lugar de `wrapping_layers`). Las capas giran anidadas, cada una con su espesor y la de fuera la más cercana al hueco, en las jambas, el dintel y el alféizar (hasta la carpintería), en los extremos libres y en la coronación: en 3D y en el corte (`solid::wall_parts_mode`, `nested`, con una columna y una fila en el borde de cada franja), en planta (`JambDetail::wrap`/`wrap_in` como listas, una pata por capa; los extremos igual) y en el IFC (`ArchiSim_WallType.WrapLayers` «3 1», leído al importar). En Tipos y materiales → Envolver, «Capas por fuera» y «Capas por dentro» (con tres capas o más). Pruebas `several_coats_wrap_nested`, `wall_type_wrapping`, `wall_type_wrapping_round_trip`.
+- **Vivienda tipo 13** (fuera del repositorio): fachada con 3 capas por fuera (Morcemcril, Traditerm con malla y Morcem Panel) y peto con 3 por cada cara.
+- **Pendiente**: lo de la 0.145 (cordones de las celosías, zonas pintadas sobre ventanas, porches en el cálculo).
+- **Qué debe probar Antonio**: abre la vivienda, Tipos y materiales → la fachada → Envolver → «Capas por fuera: 3». Mira una jamba en planta a 1:5 o 1:2 y en una sección por un hueco: las tres capas de mortero dan la vuelta, una dentro de otra, hasta la carpintería. En el peto, «Capas por dentro: 3» y mira la coronación.
+
 ## 2026-12-15 (233) · v0.145: secciones con sus capas, detalles numerados a mano, dividir cara en 3D
 
 Rama `bloque/secciones-detalle`. Formato versión 136.

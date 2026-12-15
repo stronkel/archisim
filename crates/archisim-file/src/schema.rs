@@ -3167,6 +3167,10 @@ pub(crate) struct WallType {
     /// Which finish turns over the top (version 134). Absent: none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wrap_top: Option<WrapOf>,
+    /// How many layers wrap on each side, [exterior, interior] (version
+    /// 137). Absent: one each.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wrap_layers: Option<[usize; 2]>,
     /// The bond of its exterior finish and its slab fronts (version 49).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub facade: Option<FacadeOf>,
@@ -3711,6 +3715,7 @@ impl ProjectFile {
                     sweeps: t.sweeps.iter().map(WallSweepOf::out).collect(),
                     wrap_ends: (t.wrap_ends != core::Wrap::None).then(|| WrapOf::out(t.wrap_ends)),
                     wrap_top: (t.wrap_top != core::Wrap::None).then(|| WrapOf::out(t.wrap_top)),
+                    wrap_layers: (t.wrap_layers != [1, 1]).then_some(t.wrap_layers),
                     wrap_inserts: (t.wrap_inserts
                         != core::Wrap::inserts_by_default(t.function, &t.layers))
                     .then(|| WrapOf::out(t.wrap_inserts)),
@@ -5661,6 +5666,7 @@ impl ProjectFile {
                 function,
                 wrap_ends: t.wrap_ends.map_or(core::Wrap::None, WrapOf::into_core),
                 wrap_top: t.wrap_top.map_or(core::Wrap::None, WrapOf::into_core),
+                wrap_layers: t.wrap_layers.map_or([1, 1], |[e, i]| [e.max(1), i.max(1)]),
                 wrap_inserts: t.wrap_inserts.map_or_else(
                     || core::Wrap::inserts_by_default(function, &layers),
                     WrapOf::into_core,

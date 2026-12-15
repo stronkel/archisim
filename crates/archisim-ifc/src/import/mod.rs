@@ -1929,6 +1929,32 @@ impl<'a> Importer<'a> {
         if let Some(top) = top {
             self.model.set_wall_type_wrap_top(id, top)?;
         }
+        // How many layers wrap on each side («3 1»).
+        let wrap_layers = (|| -> Option<[usize; 2]> {
+            let t = self.ent(ifc_type?)?;
+            for s in t.arg(5).refs() {
+                let set = self.ent(s)?;
+                if set.kind != "IFCPROPERTYSET" || set.arg(2).as_str() != Some("ArchiSim_WallType")
+                {
+                    continue;
+                }
+                for p in set.arg(4).as_list() {
+                    let p = self.deref(p)?;
+                    if p.arg(0).as_str() == Some("WrapLayers") {
+                        let v = p.arg(2);
+                        let text = v
+                            .as_str()
+                            .or_else(|| v.as_list().first().and_then(|x| x.as_str()))?;
+                        let mut it = text.split_whitespace().map(|x| x.parse::<usize>().ok());
+                        return Some([it.next()??, it.next()??]);
+                    }
+                }
+            }
+            None
+        })();
+        if let Some(layers) = wrap_layers {
+            self.model.set_wall_type_wrap_layers(id, layers)?;
+        }
         // Its façade (E9), if ArchiSim wrote it.
         let facade_text = (|| -> Option<String> {
             let t = self.ent(ifc_type?)?;

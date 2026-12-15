@@ -290,6 +290,10 @@ pub struct WallType {
     /// Which finish turns over the top and covers the tops of the other
     /// layers (a parapet's coping, «recubrimiento del pretil»; version 134).
     pub wrap_top: Wrap,
+    /// How many layers wrap on each side, [exterior, interior] (version
+    /// 137): a render in three coats with its mesh turns all three into a
+    /// reveal, nested, each as thick as itself. At least 1.
+    pub wrap_layers: [usize; 2],
     /// The bond of its exterior finish and the piece over the slab edges
     /// (E9): `None`, a plain finish.
     pub facade: Option<Facade>,
@@ -333,17 +337,29 @@ impl Wrap {
 }
 
 impl WallType {
-    /// The layer that wraps on the exterior side and on the interior side
-    /// for a given choice (none if the type has a single layer).
-    pub fn wrapping_layers(&self, wrap: Wrap) -> (Option<usize>, Option<usize>) {
+    /// The layers that wrap on the exterior side (from the face inwards)
+    /// and on the interior side (from the face outwards) for a given
+    /// choice, as many as `wrap_layers` says. They never meet: at least one
+    /// layer between them keeps its own end.
+    pub fn wrapping_sets(&self, wrap: Wrap) -> (Vec<usize>, Vec<usize>) {
         let n = self.layers.len();
         if n < 2 {
-            return (None, None);
+            return (Vec::new(), Vec::new());
         }
-        (
-            wrap.exterior().then_some(0),
-            wrap.interior().then_some(n - 1),
-        )
+        let [want_ext, want_int] = self.wrap_layers;
+        let int = if wrap.interior() {
+            want_int.clamp(1, n - 1)
+        } else {
+            0
+        };
+        let ext = if wrap.exterior() {
+            want_ext.clamp(1, (n - int).saturating_sub(1).max(1))
+        } else {
+            0
+        };
+        // Both asked for and only two layers: one each, as before.
+        let int = if ext + int > n { n - ext } else { int };
+        ((0..ext).collect(), (0..int).map(|j| n - 1 - j).collect())
     }
 
     pub fn thickness(&self) -> f64 {
@@ -2388,6 +2404,7 @@ impl Model {
                 wrap_inserts: Wrap::inserts_by_default(function, &layers),
                 wrap_ends: Wrap::None,
                 wrap_top: Wrap::None,
+                wrap_layers: [1, 1],
                 layers,
                 sweeps: Vec::new(),
                 facade: None,
@@ -2421,6 +2438,20 @@ impl Model {
             .get_mut(&id)
             .ok_or(ModelError::UnknownWallType(id))?
             .wrap_top = top;
+        Ok(())
+    }
+
+    /// How many layers of a wall type wrap on each side, [exterior,
+    /// interior]: a three-coat render with its mesh, 3 (at least 1).
+    pub fn set_wall_type_wrap_layers(
+        &mut self,
+        id: WallTypeId,
+        layers: [usize; 2],
+    ) -> Result<(), ModelError> {
+        self.wall_types
+            .get_mut(&id)
+            .ok_or(ModelError::UnknownWallType(id))?
+            .wrap_layers = [layers[0].max(1), layers[1].max(1)];
         Ok(())
     }
 

@@ -8,6 +8,10 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+## 0.146.0
+
+- **Varias capas dan la vuelta en los huecos**: en Tipos y materiales → Envolver, «Capas por fuera» y «Capas por dentro». Un revoco de tres manos con su malla gira entero en jambas, dintel y alféizar hasta la carpintería, una capa dentro de otra con su espesor; también en los extremos libres y en la coronación.
+
 ## 0.145.0
 
 - **Las secciones enseñan las capas de los muros**, también los petos con el acabado por la coronación, y el terreno ya no se pinta encima de la losa de cimentación.
