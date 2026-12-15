@@ -76,7 +76,70 @@ impl Provider {
 }
 
 /// What the assistant is told before the conversation.
-pub const SYSTEM: &str = "Eres el asistente de ArchiSim, un programa BIM de arquitectura, y trabajas con un arquitecto. Habla en español y en términos de arquitectura. Usa las herramientas para leer y cambiar el proyecto abierto: empieza por «resumen» y, si vas a dibujar, por «tipos». Medidas en metros, puntos [x, y] en planta. Los muros se dibujan por su eje y se unen solos en sus extremos. Antes de cambios grandes, di en una frase lo que vas a hacer. Al terminar, resume lo hecho y lo que el arquitecto debería revisar. Cada cambio se puede deshacer en ArchiSim.";
+pub const SYSTEM: &str = "Eres el asistente de ArchiSim, un programa BIM de arquitectura, y trabajas con un arquitecto. Habla en español y en términos de arquitectura. Usa las herramientas para leer y cambiar el proyecto abierto: empieza por «resumen» y, si vas a dibujar, por «tipos». Medidas en metros, puntos [x, y] en planta. Los muros se dibujan por su eje y se unen solos en sus extremos. Usa «ver» para mirar la planta, una sección o el 3D antes de proponer cambios y después de hacerlos, y corrige lo que veas mal. Si te adjuntan un plano DXF o DWG, míralo con «leer_dxf» y modela desde él con «muros_desde_dxf» (con las capas de muros) y «calcar_dxf»; si es un PDF o una imagen, lee de él medidas, estancias y cotas y dibuja con las herramientas, diciendo qué medidas has supuesto. Antes de cambios grandes, di en una frase lo que vas a hacer. Al terminar, resume lo hecho y lo que el arquitecto debería revisar. Cada cambio se puede deshacer en ArchiSim.";
+
+/// What a file sent with a question is.
+#[derive(Debug, Clone, PartialEq)]
+pub enum AttachmentKind {
+    /// A PNG or JPEG: the model sees it.
+    Picture,
+    /// A PDF: the model reads it (text and pages).
+    Pdf,
+    /// A DXF or DWG: the tools read it by its path.
+    Cad,
+}
+
+/// A file sent with a question.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Attachment {
+    pub name: String,
+    pub path: String,
+    pub mime: String,
+    pub kind: AttachmentKind,
+    pub data: Vec<u8>,
+}
+
+impl Attachment {
+    /// A file from disk, by its extension.
+    pub fn from_path(path: &std::path::Path) -> Result<Attachment, String> {
+        let ext = path
+            .extension()
+            .map(|e| e.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
+        let (kind, mime) = match ext.as_str() {
+            "png" => (AttachmentKind::Picture, "image/png"),
+            "jpg" | "jpeg" => (AttachmentKind::Picture, "image/jpeg"),
+            "webp" => (AttachmentKind::Picture, "image/webp"),
+            "gif" => (AttachmentKind::Picture, "image/gif"),
+            "pdf" => (AttachmentKind::Pdf, "application/pdf"),
+            "dxf" | "dwg" => (AttachmentKind::Cad, "application/octet-stream"),
+            _ => {
+                return Err(format!(
+                    "No sé enviar ficheros .{ext}: PDF, PNG, JPG, DXF o DWG."
+                ))
+            }
+        };
+        let data = if kind == AttachmentKind::Cad {
+            Vec::new()
+        } else {
+            let d = std::fs::read(path)
+                .map_err(|e| format!("No se pudo leer {}: {e}", path.display()))?;
+            if d.len() > 30 * 1024 * 1024 {
+                return Err("El fichero pasa de 30 MB.".into());
+            }
+            d
+        };
+        Ok(Attachment {
+            name: path
+                .file_name()
+                .map_or(String::new(), |n| n.to_string_lossy().to_string()),
+            path: path.display().to_string(),
+            mime: mime.into(),
+            kind,
+            data,
+        })
+    }
+}
 
 /// A tool the model asked for.
 #[derive(Debug, Clone, PartialEq)]
@@ -114,6 +177,49 @@ impl Chat {
 
     pub fn ask(&mut self, text: &str) {
         self.messages.push(json!({"role": "user", "content": text}));
+    }
+
+    /// A question with files: pictures and PDFs go as such (the model
+    /// sees them); a DXF or DWG goes as its path, for the tools.
+    pub fn ask_with(&mut self, text: &str, files: &[Attachment]) {
+        if files.is_empty() {
+            return self.ask(text);
+        }
+        let mut content: Vec<Value> = Vec::new();
+        let mut notes = Vec::new();
+        for f in files {
+            match (&f.kind, self.provider) {
+                (AttachmentKind::Picture, Provider::Anthropic) => content.push(json!({
+                    "type": "image",
+                    "source": {"type": "base64", "media_type": f.mime, "data": archisim_core::base64_encode(&f.data)},
+                })),
+                (AttachmentKind::Picture, Provider::OpenAi) => content.push(json!({
+                    "type": "image_url",
+                    "image_url": {"url": format!("data:{};base64,{}", f.mime, archisim_core::base64_encode(&f.data))},
+                })),
+                (AttachmentKind::Pdf, Provider::Anthropic) => content.push(json!({
+                    "type": "document",
+                    "source": {"type": "base64", "media_type": "application/pdf", "data": archisim_core::base64_encode(&f.data)},
+                    "title": f.name,
+                })),
+                (AttachmentKind::Pdf, Provider::OpenAi) => content.push(json!({
+                    "type": "file",
+                    "file": {"filename": f.name, "file_data": format!("data:application/pdf;base64,{}", archisim_core::base64_encode(&f.data))},
+                })),
+                (AttachmentKind::Cad, _) => {}
+            }
+            notes.push(match f.kind {
+                AttachmentKind::Cad => format!(
+                    "Adjunto el plano «{}» (ruta: {}). Para verlo usa «leer_dxf»; para modelar desde él, «muros_desde_dxf» y «calcar_dxf» con esa ruta.",
+                    f.name, f.path
+                ),
+                AttachmentKind::Pdf => format!("Adjunto el PDF «{}».", f.name),
+                AttachmentKind::Picture => format!("Adjunto la imagen «{}».", f.name),
+            });
+        }
+        content.push(json!({"type": "text", "text": format!("{}\n\n{}", notes.join("\n"), text)}));
+        self.messages
+            .push(json!({"role": "user", "content": content}));
     }
 
     /// The body of the next request.
@@ -234,10 +340,17 @@ impl Chat {
                 let content: Vec<Value> = results
                     .iter()
                     .map(|(c, o)| {
+                        let mut inner = vec![json!({"type": "text", "text": o.text})];
+                        for p in &o.images {
+                            inner.push(json!({
+                                "type": "image",
+                                "source": {"type": "base64", "media_type": p.mime, "data": p.base64()},
+                            }));
+                        }
                         json!({
                             "type": "tool_result",
                             "tool_use_id": c.id,
-                            "content": o.text,
+                            "content": inner,
                             "is_error": o.error,
                         })
                     })
@@ -252,6 +365,23 @@ impl Chat {
                         "tool_call_id": c.id,
                         "content": if o.error { format!("Error: {}", o.text) } else { o.text.clone() },
                     }));
+                }
+                // Tool messages carry no pictures: they follow as the
+                // person's, as the API allows.
+                let pictures: Vec<Value> = results
+                    .iter()
+                    .flat_map(|(_, o)| o.images.iter())
+                    .map(|p| {
+                        json!({"type": "image_url", "image_url": {"url": format!("data:{};base64,{}", p.mime, p.base64())}})
+                    })
+                    .collect();
+                if !pictures.is_empty() {
+                    let mut content = vec![
+                        json!({"type": "text", "text": "Las imágenes que han dado las herramientas:"}),
+                    ];
+                    content.extend(pictures);
+                    self.messages
+                        .push(json!({"role": "user", "content": content}));
                 }
             }
         }
@@ -281,6 +411,41 @@ mod tests {
         assert_eq!(chat.messages.len(), 3);
         let again = chat.request();
         assert!(again.to_string().contains("Plantas"));
+    }
+
+    /// A question with a picture, a PDF and a DXF, for both providers.
+    #[test]
+    fn questions_with_files() {
+        let dir = std::env::temp_dir().join(format!("archisim-adjuntos-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let png = dir.join("croquis.png");
+        std::fs::write(&png, b"\x89PNG\r\n\x1a\nfalso").unwrap();
+        let pdf = dir.join("plano.pdf");
+        std::fs::write(&pdf, b"%PDF-1.4 falso").unwrap();
+        let dxf = dir.join("planta.dxf");
+        std::fs::write(&dxf, b"0\nEOF\n").unwrap();
+        let files: Vec<Attachment> = [&png, &pdf, &dxf]
+            .iter()
+            .map(|p| Attachment::from_path(p).unwrap())
+            .collect();
+        assert!(Attachment::from_path(&dir.join("x.doc")).is_err());
+        for provider in Provider::ALL {
+            let mut chat = Chat::new(provider, "x");
+            chat.ask_with("Modela esta vivienda", &files);
+            let text = chat.request().to_string();
+            match provider {
+                Provider::Anthropic => {
+                    assert!(text.contains("\"type\":\"image\""));
+                    assert!(text.contains("\"type\":\"document\""));
+                }
+                Provider::OpenAi => {
+                    assert!(text.contains("image_url"));
+                    assert!(text.contains("\"type\":\"file\""));
+                }
+            }
+            assert!(text.contains("planta.dxf"), "the DXF goes by its path");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

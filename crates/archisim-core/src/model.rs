@@ -951,8 +951,9 @@ pub struct Dimension {
     /// change, as Revit's and ArchiCAD's associative dimensions.
     pub anchors: Vec<Option<Anchor>>,
     /// Drawn in this section or elevation instead of the level's plan: its
-    /// points are then along the section (x) and heights (y), and it has no
-    /// anchors.
+    /// points are then along the section (x) and heights (y), and its
+    /// anchors are the section ones (level heights, slab faces, edges of
+    /// doors and windows).
     pub section: Option<SectionId>,
 }
 
@@ -983,6 +984,25 @@ pub enum Anchor {
     },
     /// A corner of a slab's outline.
     SlabCorner { slab: SlabId, index: usize },
+    /// In a section or elevation: the height of a level's floor.
+    LevelHeight { level: LevelId },
+    /// In a section or elevation: the top or the underside of a slab.
+    SlabFace { slab: SlabId, top: bool },
+    /// In a section or elevation: an edge of a door or window.
+    OpeningEdge {
+        opening: OpeningId,
+        edge: OpeningEdge,
+    },
+}
+
+/// Which edge of a door or window a dimension in a section is tied to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum OpeningEdge {
+    Sill,
+    Head,
+    /// The jamb nearer the wall's start.
+    Start,
+    End,
 }
 
 impl Dimension {

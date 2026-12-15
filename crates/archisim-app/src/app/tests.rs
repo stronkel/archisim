@@ -3819,6 +3819,113 @@ fn lines_and_dimensions_on_a_section() {
     assert_eq!(m.dimensions().count(), 0);
 }
 
+/// A dimension drawn on a section follows the window it measures: its
+/// sill and head, and its jambs.
+#[test]
+fn section_dimensions_follow_what_they_measure() {
+    use archisim_core::{Anchor, NewDimension, NewOpening, OpeningEdge, WallSide};
+    let mut h = Harness::new(Editor::new_project());
+    draw_outline(&mut h);
+    h.key(Key::Escape);
+    h.key(Key::Escape);
+    let m = h.model().clone();
+    // The north wall (y = 9) and a window in it.
+    let wall = m
+        .walls()
+        .find(|w| (w.start.y - 9.0).abs() < 0.01 && (w.end.y - 9.0).abs() < 0.01)
+        .unwrap()
+        .id;
+    let window = m.opening_types().find(|t| !t.is_door()).unwrap().id;
+    let o = h
+        .app
+        .ed
+        .transact("Ventana", |m| {
+            m.add_opening(NewOpening {
+                opening_type: window,
+                wall,
+                along: 6.0,
+                sill: 0.9,
+                opens_to: WallSide::Interior,
+                hand: archisim_core::Hand::Left,
+                setback: None,
+            })
+        })
+        .unwrap();
+    h.type_text("s");
+    h.click_at(p(-0.8, 4.0));
+    h.click_at(p(12.8, 4.0));
+    let sec = h.model().sections().next().unwrap().id;
+    h.key(Key::Escape);
+    let (a, b, sill, head) = {
+        let m = h.model();
+        let g = archisim_geom::opening_geometry(m, o).unwrap();
+        (
+            g.point(g.t0, 0.0).x + 0.8,
+            g.point(g.t1, 0.0).x + 0.8,
+            g.sill,
+            g.head,
+        )
+    };
+    let level = h.model().wall(wall).unwrap().level;
+    let elev = h.model().level(level).unwrap().elevation;
+    // Its height (sill to head) and its width (jamb to jamb).
+    let (up, across) = h
+        .app
+        .ed
+        .transact("Cotas", |m| {
+            let up = m.add_dimension(NewDimension {
+                level,
+                points: vec![p(a, elev + sill), p(a, elev + head)],
+                direction: p(0.0, 1.0),
+                position: p(a - 0.5, 0.0),
+                section: Some(sec),
+            })?;
+            let across = m.add_dimension(NewDimension {
+                level,
+                points: vec![p(a, elev + head), p(b, elev + head)],
+                direction: p(1.0, 0.0),
+                position: p(0.0, elev + head + 0.4),
+                section: Some(sec),
+            })?;
+            Ok((up, across))
+        })
+        .unwrap();
+    let anchors = &h.model().dimension(up).unwrap().anchors;
+    assert_eq!(
+        anchors,
+        &vec![
+            Some(Anchor::OpeningEdge {
+                opening: o,
+                edge: OpeningEdge::Sill
+            }),
+            Some(Anchor::OpeningEdge {
+                opening: o,
+                edge: OpeningEdge::Head
+            }),
+        ]
+    );
+    // The window goes up 30 cm and along 1 m: the dimensions go with it.
+    h.app
+        .ed
+        .transact("Mover", |m| m.move_opening(o, 7.0, 1.2))
+        .unwrap();
+    let m = h.model();
+    let v = m.dimension(up).unwrap().values();
+    assert!((v[0] - (head - sill)).abs() < 1e-6, "{v:?}");
+    assert!((m.dimension(up).unwrap().points[0].y - (elev + 1.2)).abs() < 1e-6);
+    let x = m
+        .dimension(across)
+        .unwrap()
+        .points
+        .iter()
+        .map(|q| q.x)
+        .fold(f64::INFINITY, f64::min);
+    assert!((x - (a + 1.0)).abs() < 1e-6, "{x} {a}");
+    // Saved and read back with their anchors.
+    let back = archisim_file::from_str(&archisim_file::to_string(m)).unwrap();
+    assert_eq!(back.dimension(up).unwrap().anchors.len(), 2);
+}
+
 #[test]
 fn lines_rectangles_and_typed_coordinates() {
     let mut h = Harness::new(Editor::new_project());

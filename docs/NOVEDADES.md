@@ -8,6 +8,15 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+## 0.144.0
+
+- **El asistente ve lo que dibuja**: mira la planta, las secciones y el 3D en imagen, y te enseña en la conversación lo que ha mirado.
+- **Mándale planos**: con «Adjuntar…» (o soltándolos sobre su ventana) le pasas PDF, imágenes, DXF y DWG. De un DXF o DWG levanta los muros (con el tipo de grueso más parecido, esquinas, puertas y ventanas en los huecos) o lo pone como calco.
+- **Distribuye una vivienda desde un programa de necesidades**: te propone tres opciones en imagen y construye la que elijas, con tabiques, puertas, ventanas y locales.
+- **Más órdenes para el asistente**: tipos de muro capa a capa, cambiar tipos, cubiertas, escaleras, secciones, cotas y planos.
+- **Abre DWG** (AutoCAD R13 a 2018) sin programas aparte, también en Importar y en el levantamiento topográfico.
+- **Las cotas de las secciones y alzados siguen a lo que miden**: alféizar, dintel y jambas, caras de forjado y cotas de planta.
+
 ## 0.143.0
 
 - **Asistente** (Colaboración → Asistente…): conversa con Claude, ChatGPT o un modelo de tu ordenador que lee y cambia el proyecto: revisarlo, dibujar desde un programa de necesidades, sacar tablas y mediciones, exportar el IFC. Cada cambio se deshace con Ctrl+Z.
