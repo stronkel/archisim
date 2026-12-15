@@ -6,6 +6,21 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-15 (232) · v0.144: el asistente ve, lee planos y distribuye; DWG nativo; cotas de sección asociativas
+
+Rama `bloque/asistente-2`. Formato versión 135.
+
+- **Hecho** (Antonio, 15/12: seguir con 2 y 3 de la propuesta, y «que se le pueda mandar a las conversaciones planos en pdf o dxf o imágenes … o decirle directamente que lo modele en base a eso (que este programa termine abriendo dwg sería lo suyo, igual que han conseguido hacer en cadcraft)»):
+  - **Cotas en secciones y alzados que siguen a lo que miden**: anclajes nuevos `LevelHeight`, `SlabFace` y `OpeningEdge` (alféizar, dintel y jambas), en `archisim_geom::anchors::find_in_section`/`resolve_in_section`; `follow` ya no busca anclajes de planta para las cotas de sección. Formato 135.
+  - **El asistente ve**: herramienta `ver` (planta con rejilla de coordenadas, sección o axonometría como PNG); las imágenes llegan a Claude (en el resultado de la herramienta), a OpenAI (como mensaje con imágenes después de las herramientas) y por MCP (`image`), y salen en la conversación de la ventana.
+  - **Más herramientas**: materiales, crear y editar tipos de muro capa a capa, cambiar tipo (por ids o todos los de un tipo), plantas, cubiertas, escaleras, secciones, cotas y planos (27 herramientas en total).
+  - **Planos adjuntos**: «Adjuntar…» y soltar ficheros sobre la ventana del asistente: PDF e imágenes los ve el modelo; DXF y DWG van por su ruta a `leer_dxf` (capas, textos, imagen con rejilla), `calcar_dxf` (líneas bajo la planta) y `muros_desde_dxf` (parejas de líneas paralelas → muros del tipo de grueso más parecido, esquinas, fachada hacia fuera, puertas y ventanas en los cortes).
+  - **Distribución desde un programa de necesidades**: `proponer_distribucion` (tres opciones en imagen sin tocar el proyecto) y `distribuir_vivienda` (fachada, tabiques, puertas que abren hacia dentro, ventanas, entrada y locales).
+  - **DWG nativo** con `acadrust` (Rust puro, MPL-2.0 compatible con la GPL, el lector de CADCraft; R13–R2018) en el asistente, en Importar DXF o DWG y en el levantamiento; si falla, el ODA File Converter si está instalado.
+  - Probado: un plano DXF y el mismo en DWG (lejos del origen, en mm, con muebles y textos) levantan 4 fachadas de 30, un tabique de 10, una ventana y una puerta; la distribución de 4 estancias da 5 locales cerrados.
+- **Pendiente**: calcar un PDF o una imagen a escala bajo la planta; distribuciones en L o de dos plantas; DWG posteriores a 2018 sin el conversor.
+- **Qué debe probar Antonio**: (1) en una sección, acota alféizar y dintel de una ventana y súbela en planta: la cota la sigue. (2) Asistente → «Adjuntar…» un DXF o DWG del estudio y «Levanta los muros de este plano»; revisa la imagen que mira y el resultado. (3) «Propónme una vivienda de 90 m² con salón-cocina de 35, tres dormitorios y dos baños» y elige una. (4) Archivo → Importar DXF o DWG con un DWG real.
+
 ## 2026-12-14 (231) · v0.143: BIM agéntico — ArchiSim manejado por Claude, ChatGPT u otro modelo
 
 Rama `bloque/bim-agentico`, sobre la 0.142. Sin cambios de formato. Descrito en `docs/AGENTES.md`.

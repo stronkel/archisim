@@ -39,9 +39,7 @@ fn unit_name(u: f64) -> &'static str {
 
 impl ArchiSimApp {
     pub(super) fn open_dxf_import(&mut self, path: &Path) {
-        let read = std::fs::read(path)
-            .map_err(|e| format!("no se pudo leer el DXF: {e}"))
-            .and_then(|b| archisim_export::dxf_read::read(&b));
+        let read = archisim_export::dwg::read_cad(path);
         match read {
             Ok(drawing) if drawing.items.is_empty() => self.complain(
                 "No se pudo importar: el DXF no tiene nada que ArchiSim sepa dibujar en 2D.",

@@ -81,10 +81,11 @@ impl Session {
                         out.error = true;
                     }
                 }
-                Ok(json!({
-                    "content": [{"type": "text", "text": out.text}],
-                    "isError": out.error,
-                }))
+                let mut content = vec![json!({"type": "text", "text": out.text})];
+                for p in &out.images {
+                    content.push(json!({"type": "image", "data": p.base64(), "mimeType": p.mime}));
+                }
+                Ok(json!({"content": content, "isError": out.error}))
             }
             _ if id.is_none() => return None,
             other => {

@@ -8,7 +8,7 @@
 
 use std::sync::mpsc::{channel, Receiver};
 
-use archisim_agent::chat::{Call, Chat, Provider};
+use archisim_agent::chat::{Attachment, Call, Chat, Provider};
 use archisim_agent::Outcome;
 use eframe::egui::{self, RichText, Ui};
 use serde_json::Value;
@@ -24,6 +24,9 @@ enum Who {
     Assistant,
     Tool,
     Error,
+    /// A picture a tool gave the model (what it looked at); the text is
+    /// its key in `pictures`.
+    Picture,
 }
 
 #[derive(Default)]
@@ -35,6 +38,12 @@ pub struct AssistantWindow {
     waiting: Option<Receiver<Result<Value, String>>>,
     steps: usize,
     settings: bool,
+    /// Files to send with the next question.
+    attached: Vec<std::path::PathBuf>,
+    /// The pictures the model has looked at, shown in the conversation.
+    pictures: Vec<(egui::TextureHandle, [usize; 2])>,
+    /// Pictures waiting to become textures: PNG bytes.
+    new_pictures: Vec<Vec<u8>>,
 }
 
 /// Sends one request on a thread.
@@ -113,11 +122,25 @@ impl ArchiSimApp {
         }
     }
 
+    /// Files for the next question (dropped on the window or picked).
+    pub(super) fn assistant_attach(&mut self, files: Vec<std::path::PathBuf>) {
+        self.assistant.attached.extend(files);
+    }
+
     pub(super) fn assistant_dialog(&mut self, ctx: &egui::Context) {
         if !self.assistant.open {
             return;
         }
         self.assistant_poll();
+        for png in std::mem::take(&mut self.assistant.new_pictures) {
+            if let Some(px) = archisim_geom::decals::decode_png(&png) {
+                let img = egui::ColorImage::from_rgba_unmultiplied([px.width, px.height], &px.rgba);
+                let t = ctx.load_texture("assistant-picture", img, egui::TextureOptions::LINEAR);
+                self.assistant.pictures.push((t, [px.width, px.height]));
+                let i = self.assistant.pictures.len() - 1;
+                self.assistant.log.push((Who::Picture, i.to_string()));
+            }
+        }
         if self.assistant.waiting.is_some() {
             ctx.request_repaint_after(std::time::Duration::from_millis(200));
         }
@@ -150,6 +173,8 @@ impl ArchiSimApp {
                     self.assistant.chat = None;
                     self.assistant.log.clear();
                     self.assistant.waiting = None;
+                    self.assistant.pictures.clear();
+                    self.assistant.attached.clear();
                 }
             });
         });
@@ -168,7 +193,7 @@ impl ArchiSimApp {
             .show(ui, |ui| {
                 if self.assistant.log.is_empty() {
                     ui.label(
-                        RichText::new("Pídele lo que quieras sobre el proyecto abierto: «Revisa el proyecto y dime qué no cumple», «Dibuja una vivienda de 90 m² con salón, cocina, dos dormitorios y baño», «Pon un local en cada recinto cerrado», «¿Cuánta superficie de cada material hay en los muros?». Lo que cambie se deshace con Ctrl+Z.")
+                        RichText::new("Pídele lo que quieras sobre el proyecto abierto: «Revisa el proyecto y dime qué no cumple», «Dibuja una vivienda de 90 m² con salón, cocina, dos dormitorios y baño», «Pon un local en cada recinto cerrado», «¿Cuánta superficie de cada material hay en los muros?». Con «Adjuntar…» le mandas planos en PDF, DXF o DWG e imágenes: «Modela la planta de este DXF». Lo que cambie se deshace con Ctrl+Z.")
                             .small()
                             .color(p.muted),
                     );
@@ -179,8 +204,20 @@ impl ArchiSimApp {
                         Who::Assistant => ("Asistente", p.accent),
                         Who::Tool => ("·", p.muted),
                         Who::Error => ("Error", p.bad),
+                        Who::Picture => ("", p.muted),
                     };
-                    if *who == Who::Tool {
+                    if *who == Who::Picture {
+                        if let Some((t, size)) = text
+                            .parse::<usize>()
+                            .ok()
+                            .and_then(|i| self.assistant.pictures.get(i))
+                        {
+                            let w = ui.available_width().min(420.0);
+                            let h = w * size[1] as f32 / size[0].max(1) as f32;
+                            let r = ui.add(egui::Image::new((t.id(), egui::vec2(w, h))).sense(egui::Sense::click()));
+                            r.on_hover_text("Lo que ha mirado el asistente");
+                        }
+                    } else if *who == Who::Tool {
                         ui.label(RichText::new(text).small().color(color));
                     } else {
                         ui.add_space(4.0);
@@ -197,6 +234,26 @@ impl ArchiSimApp {
             });
         ui.separator();
         let busy = self.assistant.waiting.is_some();
+        if !self.assistant.attached.is_empty() {
+            let mut drop = None;
+            ui.horizontal_wrapped(|ui| {
+                for (i, f) in self.assistant.attached.iter().enumerate() {
+                    let name = f
+                        .file_name()
+                        .map_or(String::new(), |n| n.to_string_lossy().to_string());
+                    if ui
+                        .small_button(format!("📎 {name}  ✕"))
+                        .on_hover_text("Quitar")
+                        .clicked()
+                    {
+                        drop = Some(i);
+                    }
+                }
+            });
+            if let Some(i) = drop {
+                self.assistant.attached.remove(i);
+            }
+        }
         let edit = ui.add_enabled(
             !busy,
             egui::TextEdit::multiline(&mut self.assistant.input)
@@ -207,6 +264,22 @@ impl ArchiSimApp {
         let enter =
             edit.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter) && !i.modifiers.shift);
         ui.horizontal(|ui| {
+            if ui
+                .add_enabled(!busy, egui::Button::new("Adjuntar…"))
+                .on_hover_text("Planos en PDF, DXF o DWG e imágenes, para que el asistente los vea o modele a partir de ellos")
+                .clicked()
+            {
+                if let Some(files) = crate::file_dialog::FileDialog::new()
+                    .set_title("Adjuntar al asistente")
+                    .add_filter(
+                        "Planos e imágenes",
+                        &["pdf", "PDF", "dxf", "DXF", "dwg", "DWG", "png", "PNG", "jpg", "JPG", "jpeg", "JPEG"],
+                    )
+                    .pick_files()
+                {
+                    self.assistant.attached.extend(files);
+                }
+            }
             if (ui.add_enabled(!busy, egui::Button::new("Enviar")).clicked() || enter)
                 && !self.assistant.input.trim().is_empty()
             {
@@ -278,9 +351,22 @@ impl ArchiSimApp {
         {
             self.assistant.chat = Some(Chat::new(provider, &model));
         }
-        self.assistant.log.push((Who::Person, text.clone()));
+        let mut files = Vec::new();
+        for path in std::mem::take(&mut self.assistant.attached) {
+            match Attachment::from_path(&path) {
+                Ok(a) => files.push(a),
+                Err(e) => self.assistant.log.push((Who::Error, e)),
+            }
+        }
+        let names: Vec<String> = files.iter().map(|f| format!("📎 {}", f.name)).collect();
+        let shown = if names.is_empty() {
+            text.clone()
+        } else {
+            format!("{}\n{text}", names.join("  "))
+        };
+        self.assistant.log.push((Who::Person, shown));
         if let Some(chat) = &mut self.assistant.chat {
-            chat.ask(&text);
+            chat.ask_with(&text, &files);
         }
         self.assistant.steps = 0;
         self.assistant_send();
@@ -332,6 +418,11 @@ impl ArchiSimApp {
             .iter()
             .map(|c| (c.clone(), self.assistant_run(c)))
             .collect();
+        for (_, o) in &results {
+            for pic in &o.images {
+                self.assistant.new_pictures.push(pic.data.clone());
+            }
+        }
         for (c, o) in &results {
             let first = o.text.lines().next().unwrap_or("");
             let mark = if o.error { "✗" } else { "→" };
@@ -371,10 +462,7 @@ impl ArchiSimApp {
                 .transact(&label, move |m| Ok(archisim_agent::call(m, &name, &args)))
             {
                 Ok(o) => o,
-                Err(e) => Outcome {
-                    text: e.to_string(),
-                    error: true,
-                },
+                Err(e) => Outcome::fail(e.to_string()),
             }
         } else {
             let mut m = self.ed.model().clone();

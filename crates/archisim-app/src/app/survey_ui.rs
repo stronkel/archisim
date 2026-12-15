@@ -47,17 +47,19 @@ enum Source {
 impl SurveyImport {
     /// Reads a file: a DXF drawing, or else a list of points.
     pub fn open(path: &Path) -> Result<Self, String> {
-        let bytes = std::fs::read(path).map_err(|e| format!("no se puede leer: {e}"))?;
         let file = path
             .file_name()
             .map_or(String::new(), |f| f.to_string_lossy().into_owned());
         let ext = path
             .extension()
             .map_or(String::new(), |e| e.to_string_lossy().to_lowercase());
-        if ext == "dwg" {
-            return Err("los DWG son un formato cerrado: guárdalo como DXF desde tu programa de CAD (o con el conversor gratuito ODA File Converter) e impórtalo".into());
-        }
-        let source = if ext == "dxf" {
+        // A DWG through the ODA converter, if it is installed.
+        let bytes = if ext == "dwg" {
+            archisim_export::dwg::dwg_to_dxf(path)?
+        } else {
+            std::fs::read(path).map_err(|e| format!("no se puede leer: {e}"))?
+        };
+        let source = if ext == "dxf" || ext == "dwg" {
             Source::Drawing(archisim_dxf::read_bytes(&bytes).map_err(|e| e.to_string())?)
         } else {
             Source::Points(archisim_dxf::decode(&bytes))

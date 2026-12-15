@@ -1704,6 +1704,22 @@ impl ArchiSimApp {
         if paths.is_empty() {
             return;
         }
+        // With the assistant open, plans and pictures are for it.
+        let paths = if self.assistant.open {
+            let (mine, rest): (Vec<PathBuf>, Vec<PathBuf>) = paths
+                .into_iter()
+                .partition(|p| archisim_agent::chat::Attachment::from_path(p).is_ok());
+            if !mine.is_empty() {
+                self.say(format!("{} ficheros adjuntos al asistente.", mine.len()));
+                self.assistant_attach(mine);
+            }
+            rest
+        } else {
+            paths
+        };
+        if paths.is_empty() {
+            return;
+        }
         // DXF drawings dropped on the window go into the view shown; with
         // the terrain tool (or a terrain selected) a DXF or DWG is a
         // survey for the terrain.
@@ -1734,8 +1750,7 @@ impl ArchiSimApp {
                 .is_some_and(|e| e.eq_ignore_ascii_case("dxf") || e.eq_ignore_ascii_case("dwg"))
         });
         for d in &cad {
-            let dwg = d.extension().is_some_and(|e| e.eq_ignore_ascii_case("dwg"));
-            if survey || dwg {
+            if survey {
                 self.open_survey(d);
             } else {
                 self.import_dxf_from(d);
@@ -2212,8 +2227,8 @@ impl ArchiSimApp {
     /// Brings a DXF into the view shown (plan or sheet) as 2D drafting.
     fn import_dxf(&mut self) {
         let mut d = crate::file_dialog::FileDialog::new()
-            .set_title("Importar DXF en la vista")
-            .add_filter("DXF", &["dxf"]);
+            .set_title("Importar DXF o DWG en la vista")
+            .add_filter("DXF o DWG", &["dxf", "DXF", "dwg", "DWG"]);
         if let Some(dir) = self.start_dir() {
             d = d.set_directory(dir);
         }

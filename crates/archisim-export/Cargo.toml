@@ -16,6 +16,9 @@ archisim-geom.workspace = true
 # The drawings are SVG; usvg reads them into plain paths for PDF and DXF.
 resvg = { version = "0.48", default-features = false, features = ["raster-images"] }
 miniz_oxide = "0.8"
+# DWG read natively (pure Rust, MPL-2.0, compatible with the GPL; the same
+# reader CADCraft uses): the DWG is turned into a DXF in memory.
+acadrust = "0.4"
 
 [dev-dependencies]
 archisim-library.workspace = true

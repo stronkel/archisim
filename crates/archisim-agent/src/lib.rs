@@ -9,7 +9,11 @@
 //! Levels and types are named by their id or by their name (or part of it).
 
 pub mod chat;
+pub mod layout;
 pub mod mcp;
+mod more;
+pub mod see;
+pub mod trace;
 
 use archisim_core::{
     Hand, LevelId, Model, NewObject, NewOpening, NewRoom, NewSlab, NewWall, ObjectId, OpeningId,
@@ -33,20 +37,44 @@ pub struct Tool {
 pub struct Outcome {
     pub text: String,
     pub error: bool,
+    /// Pictures for the model to look at (a plan, a section, the 3D).
+    pub images: Vec<Picture>,
 }
 
-impl Outcome {
-    fn ok(text: impl Into<String>) -> Self {
-        Outcome {
-            text: text.into(),
-            error: false,
+/// A picture: its bytes and their kind ("image/png", "image/jpeg").
+#[derive(Debug, Clone, PartialEq)]
+pub struct Picture {
+    pub mime: String,
+    pub data: Vec<u8>,
+}
+
+impl Picture {
+    pub fn png(data: Vec<u8>) -> Picture {
+        Picture {
+            mime: "image/png".into(),
+            data,
         }
     }
 
-    fn fail(text: impl Into<String>) -> Self {
+    pub fn base64(&self) -> String {
+        archisim_core::base64_encode(&self.data)
+    }
+}
+
+impl Outcome {
+    pub fn ok(text: impl Into<String>) -> Self {
+        Outcome {
+            text: text.into(),
+            error: false,
+            images: Vec::new(),
+        }
+    }
+
+    pub fn fail(text: impl Into<String>) -> Self {
         Outcome {
             text: text.into(),
             error: true,
+            images: Vec::new(),
         }
     }
 }
@@ -67,7 +95,7 @@ fn name_or_id(description: &str) -> Value {
 
 /// Every tool, in the order an agent would usually need them.
 pub fn tools() -> Vec<Tool> {
-    vec![
+    let mut list = vec![
         Tool {
             name: "resumen",
             description: "Resumen del proyecto: nombre, plantas con su cota, cuántos muros, forjados, puertas y ventanas, objetos y locales hay, y los tipos disponibles. Empieza por aquí.",
@@ -234,11 +262,63 @@ pub fn tools() -> Vec<Tool> {
             }),
             changes: false,
         },
-    ]
+    ];
+    list.push(Tool {
+        name: "ver",
+        description: "Mira el proyecto como una imagen: la planta de un nivel, una sección o alzado, o una axonometría en 3D. Úsala para revisar lo dibujado (choques, proporciones, lo que falta) antes y después de cambiarlo.",
+        schema: see::schema(),
+        changes: false,
+    });
+    for (name, description, schema, changes) in more::tools()
+        .into_iter()
+        .chain(trace::tools())
+        .chain(layout::tools())
+    {
+        list.push(Tool {
+            name,
+            description,
+            schema,
+            changes,
+        });
+    }
+    list
 }
 
 /// Runs the tool `name` with `args` on `model`.
 pub fn call(model: &mut Model, name: &str, args: &Value) -> Outcome {
+    if name == "ver" {
+        return match see::see(model, args) {
+            Ok((text, picture)) => Outcome {
+                images: vec![picture],
+                ..Outcome::ok(text)
+            },
+            Err(e) => Outcome::fail(e),
+        };
+    }
+    if let Some(r) = layout::call(model, name, args) {
+        return match r {
+            Ok((text, images)) => Outcome {
+                images,
+                ..Outcome::ok(text)
+            },
+            Err(e) => Outcome::fail(e),
+        };
+    }
+    if let Some(r) = trace::call(model, name, args) {
+        return match r {
+            Ok((text, picture)) => Outcome {
+                images: picture.into_iter().collect(),
+                ..Outcome::ok(text)
+            },
+            Err(e) => Outcome::fail(e),
+        };
+    }
+    if let Some(r) = more::call(model, name, args) {
+        return match r {
+            Ok(t) => Outcome::ok(t),
+            Err(e) => Outcome::fail(e),
+        };
+    }
     let r = match name {
         "resumen" => Ok(summary(model)),
         "tipos" => types(model, args),
@@ -268,23 +348,27 @@ pub fn changes(name: &str) -> bool {
     tools().iter().any(|t| t.name == name && t.changes)
 }
 
-type R = Result<String, String>;
+pub(crate) type R = Result<String, String>;
 
-fn f(args: &Value, key: &str) -> Option<f64> {
+pub(crate) fn f(args: &Value, key: &str) -> Option<f64> {
     args.get(key).and_then(Value::as_f64)
 }
 
-fn point(args: &Value, key: &str) -> Result<Point2, String> {
+pub(crate) fn point(args: &Value, key: &str) -> Result<Point2, String> {
     point_of(args.get(key)).ok_or_else(|| format!("Falta «{key}» como [x, y]."))
 }
 
-fn point_of(v: Option<&Value>) -> Option<Point2> {
+pub(crate) fn point_of(v: Option<&Value>) -> Option<Point2> {
     let a = v?.as_array()?;
     Some(Point2::new(a.first()?.as_f64()?, a.get(1)?.as_f64()?))
 }
 
 /// An id or a name (exact, then contained, ignoring case) among `items`.
-fn find<T: Copy>(v: Option<&Value>, items: &[(T, u64, String)], what: &str) -> Result<T, String> {
+pub(crate) fn find<T: Copy>(
+    v: Option<&Value>,
+    items: &[(T, u64, String)],
+    what: &str,
+) -> Result<T, String> {
     let v = v.ok_or_else(|| format!("Falta {what}."))?;
     if let Some(id) = v.as_u64() {
         return items
@@ -310,7 +394,7 @@ fn find<T: Copy>(v: Option<&Value>, items: &[(T, u64, String)], what: &str) -> R
         })
 }
 
-fn level(model: &Model, v: Option<&Value>) -> Result<LevelId, String> {
+pub(crate) fn level(model: &Model, v: Option<&Value>) -> Result<LevelId, String> {
     let items: Vec<_> = model
         .levels()
         .into_iter()
@@ -319,7 +403,7 @@ fn level(model: &Model, v: Option<&Value>) -> Result<LevelId, String> {
     find(v, &items, "planta")
 }
 
-fn m(x: f64) -> String {
+pub(crate) fn m(x: f64) -> String {
     format!("{x:.2}")
 }
 

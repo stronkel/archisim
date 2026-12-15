@@ -2894,6 +2894,26 @@ pub(crate) enum Anchor {
         slab: u64,
         index: usize,
     },
+    LevelHeight {
+        level: u64,
+    },
+    SlabFace {
+        slab: u64,
+        top: bool,
+    },
+    OpeningEdge {
+        opening: u64,
+        edge: OpeningEdge,
+    },
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+pub(crate) enum OpeningEdge {
+    Sill,
+    Head,
+    Start,
+    End,
 }
 
 impl Anchor {
@@ -2926,6 +2946,17 @@ impl Anchor {
                 slab: slab.0,
                 index,
             },
+            core::Anchor::LevelHeight { level } => Anchor::LevelHeight { level: level.0 },
+            core::Anchor::SlabFace { slab, top } => Anchor::SlabFace { slab: slab.0, top },
+            core::Anchor::OpeningEdge { opening, edge } => Anchor::OpeningEdge {
+                opening: opening.0,
+                edge: match edge {
+                    core::OpeningEdge::Sill => OpeningEdge::Sill,
+                    core::OpeningEdge::Head => OpeningEdge::Head,
+                    core::OpeningEdge::Start => OpeningEdge::Start,
+                    core::OpeningEdge::End => OpeningEdge::End,
+                },
+            },
         }
     }
 
@@ -2957,6 +2988,22 @@ impl Anchor {
             Anchor::SlabCorner { slab, index } => core::Anchor::SlabCorner {
                 slab: core::SlabId(slab),
                 index,
+            },
+            Anchor::LevelHeight { level } => core::Anchor::LevelHeight {
+                level: core::LevelId(level),
+            },
+            Anchor::SlabFace { slab, top } => core::Anchor::SlabFace {
+                slab: core::SlabId(slab),
+                top,
+            },
+            Anchor::OpeningEdge { opening, edge } => core::Anchor::OpeningEdge {
+                opening: core::OpeningId(opening),
+                edge: match edge {
+                    OpeningEdge::Sill => core::OpeningEdge::Sill,
+                    OpeningEdge::Head => core::OpeningEdge::Head,
+                    OpeningEdge::Start => core::OpeningEdge::Start,
+                    OpeningEdge::End => core::OpeningEdge::End,
+                },
             },
         }
     }

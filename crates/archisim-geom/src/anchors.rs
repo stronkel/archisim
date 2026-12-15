@@ -4,7 +4,10 @@
 
 use std::collections::BTreeMap;
 
-use archisim_core::{Anchor, AnchorSide, DimensionId, LevelId, Model, Point2, WallId};
+use archisim_core::{
+    Anchor, AnchorSide, DimensionId, LevelId, Model, OpeningEdge, Point2, SectionId, SectionLine,
+    WallId,
+};
 
 use crate::{opening_geometry, wall_geometry, WallGeometry};
 
@@ -61,7 +64,176 @@ fn resolve_in(model: &Model, cache: &mut Cache, anchor: Anchor) -> Option<Point2
             }
         }
         Anchor::SlabCorner { slab, index } => model.slab(slab)?.outline.get(index).copied(),
+        // Section anchors are resolved with their section.
+        Anchor::LevelHeight { .. } | Anchor::SlabFace { .. } | Anchor::OpeningEdge { .. } => None,
     }
+}
+
+/// How close a point of a dimension in a section must be to a height or a
+/// jamb to be tied to it (the drawing's corners carry rounding).
+pub const SECTION_TOL: f64 = 2e-3;
+
+/// Where a section's x of a plan point is: along its line from its start.
+fn along_section(s: &SectionLine, p: Point2) -> Option<f64> {
+    let u = s.along()?;
+    Some((p.x - s.start.x) * u.x + (p.y - s.start.y) * u.y)
+}
+
+/// The heights of a slab's top and underside, and its x range in a section.
+fn slab_in_section(
+    model: &Model,
+    s: &SectionLine,
+    slab: archisim_core::SlabId,
+) -> Option<(f64, f64, f64, f64)> {
+    let x = model.slab(slab)?;
+    let level = model.level(x.level)?.elevation;
+    let top = level + x.top_offset;
+    let bottom = top - model.slab_type(x.slab_type).map_or(0.0, |t| t.thickness());
+    let xs: Vec<f64> = x
+        .outline
+        .iter()
+        .filter_map(|p| along_section(s, *p))
+        .collect();
+    let lo = xs.iter().copied().fold(f64::INFINITY, f64::min);
+    let hi = xs.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    Some((top, bottom, lo, hi))
+}
+
+/// A door or window as a section sees it: its x span and heights.
+fn opening_in_section(
+    model: &Model,
+    s: &SectionLine,
+    opening: archisim_core::OpeningId,
+) -> Option<(f64, f64, f64, f64)> {
+    let g = opening_geometry(model, opening)?;
+    let w = model.wall(g.wall)?;
+    let level = model.level(w.level)?.elevation;
+    let a = along_section(s, g.point(g.t0, 0.0))?;
+    let b = along_section(s, g.point(g.t1, 0.0))?;
+    Some((a, b, level + g.sill, level + g.head))
+}
+
+/// Where a section anchor puts the point `p` of a dimension that measures
+/// along `direction`: only the measured coordinate moves.
+pub fn resolve_in_section(
+    model: &Model,
+    section: SectionId,
+    anchor: Anchor,
+    p: Point2,
+    direction: Point2,
+) -> Option<Point2> {
+    let s = model.section(section)?;
+    let q = match anchor {
+        Anchor::LevelHeight { level } => Point2::new(p.x, model.level(level)?.elevation),
+        Anchor::SlabFace { slab, top } => {
+            let (t, b, ..) = slab_in_section(model, s, slab)?;
+            Point2::new(p.x, if top { t } else { b })
+        }
+        Anchor::OpeningEdge { opening, edge } => {
+            let (a, b, sill, head) = opening_in_section(model, s, opening)?;
+            match edge {
+                OpeningEdge::Sill => Point2::new(p.x, sill),
+                OpeningEdge::Head => Point2::new(p.x, head),
+                OpeningEdge::Start => Point2::new(a, p.y),
+                OpeningEdge::End => Point2::new(b, p.y),
+            }
+        }
+        _ => return None,
+    };
+    let k = (q.x - p.x) * direction.x + (q.y - p.y) * direction.y;
+    Some(Point2::new(p.x + direction.x * k, p.y + direction.y * k))
+}
+
+/// The section anchor at a point of a dimension drawn in a section: a
+/// sill, head or jamb of a door or window, a slab's top or underside, or a
+/// level's floor.
+pub fn find_in_section(
+    model: &Model,
+    section: SectionId,
+    p: Point2,
+    direction: Point2,
+) -> Option<Anchor> {
+    let s = model.section(section)?;
+    let reach = s.depth + 0.5;
+    let near = |a: f64, b: f64| (a - b).abs() <= SECTION_TOL;
+    let seen = |q: Point2| {
+        let Some(u) = s.along() else { return false };
+        let n = u.perp_left();
+        let d = (q.x - s.start.x) * n.x + (q.y - s.start.y) * n.y;
+        (-0.5..=reach).contains(&d)
+    };
+    let heights = direction.y.abs() > 0.9;
+    let mut openings: Vec<_> = model
+        .openings()
+        .filter(|o| {
+            opening_geometry(model, o.id).is_some_and(|g| seen(g.point((g.t0 + g.t1) / 2.0, 0.0)))
+        })
+        .map(|o| o.id)
+        .collect();
+    openings.sort();
+    for o in openings {
+        let Some((a, b, sill, head)) = opening_in_section(model, s, o) else {
+            continue;
+        };
+        let (lo, hi) = (a.min(b), a.max(b));
+        if heights {
+            if p.x >= lo - 0.05 && p.x <= hi + 0.05 {
+                if near(p.y, sill) {
+                    return Some(Anchor::OpeningEdge {
+                        opening: o,
+                        edge: OpeningEdge::Sill,
+                    });
+                }
+                if near(p.y, head) {
+                    return Some(Anchor::OpeningEdge {
+                        opening: o,
+                        edge: OpeningEdge::Head,
+                    });
+                }
+            }
+        } else if p.y >= sill - 0.05 && p.y <= head + 0.05 {
+            if near(p.x, a) {
+                return Some(Anchor::OpeningEdge {
+                    opening: o,
+                    edge: OpeningEdge::Start,
+                });
+            }
+            if near(p.x, b) {
+                return Some(Anchor::OpeningEdge {
+                    opening: o,
+                    edge: OpeningEdge::End,
+                });
+            }
+        }
+    }
+    if !heights {
+        return None;
+    }
+    for x in model.slabs() {
+        let Some((top, bottom, lo, hi)) = slab_in_section(model, s, x.id) else {
+            continue;
+        };
+        if p.x < lo - 0.05 || p.x > hi + 0.05 {
+            continue;
+        }
+        if near(p.y, top) {
+            return Some(Anchor::SlabFace {
+                slab: x.id,
+                top: true,
+            });
+        }
+        if near(p.y, bottom) {
+            return Some(Anchor::SlabFace {
+                slab: x.id,
+                top: false,
+            });
+        }
+    }
+    model
+        .levels()
+        .into_iter()
+        .find(|l| near(p.y, l.elevation))
+        .map(|l| Anchor::LevelHeight { level: l.id })
 }
 
 /// The anchor at a point of a level, if a wall corner, a jamb or a slab
@@ -140,6 +312,7 @@ pub fn follow(model: &mut Model, before: &BTreeMap<DimensionId, Vec<Point2>>) {
         Vec<Option<Anchor>>,
         Point2,
         Point2,
+        Option<SectionId>,
     );
     let dims: Vec<Row> = model
         .dimensions()
@@ -151,15 +324,19 @@ pub fn follow(model: &mut Model, before: &BTreeMap<DimensionId, Vec<Point2>>) {
                 d.anchors.clone(),
                 d.position,
                 d.direction,
+                d.section,
             )
         })
         .collect();
-    for (id, level, points, anchors, position, direction) in dims {
+    for (id, level, points, anchors, position, direction, section) in dims {
         let edited = before.get(&id) != Some(&points);
         if edited {
             let found: Vec<Option<Anchor>> = points
                 .iter()
-                .map(|p| find_in(model, &mut cache, level, *p, direction))
+                .map(|p| match section {
+                    Some(sid) => find_in_section(model, sid, *p, direction),
+                    None => find_in(model, &mut cache, level, *p, direction),
+                })
                 .collect();
             if found != anchors {
                 let _ = model.set_dimension_anchors(id, found);
@@ -173,7 +350,11 @@ pub fn follow(model: &mut Model, before: &BTreeMap<DimensionId, Vec<Point2>>) {
         let mut kept = anchors.clone();
         for (i, a) in anchors.iter().enumerate() {
             let Some(a) = a else { continue };
-            match resolve_in(model, &mut cache, *a) {
+            let now = match section {
+                Some(sid) => resolve_in_section(model, sid, *a, points[i], direction),
+                None => resolve_in(model, &mut cache, *a),
+            };
+            match now {
                 Some(q) => moved[i] = q,
                 // Its element is gone: the point stays where it was.
                 None => kept[i] = None,
