@@ -9807,6 +9807,112 @@ fn wall_faces_and_profiles_are_sketched_in_elevation() {
     assert!(matches!(h.app.mode, ViewMode::Plan));
 }
 
+/// «Dividir cara» started in 3D: the face is divided in elevation, on a
+/// view of its own, and back in the 3D at the end (not in a plan); Pintar
+/// then paints the zone clicked, and the 3D draws it in its colour.
+#[test]
+fn a_face_divided_in_3d_goes_back_to_3d_and_paints() {
+    use super::concept_ui::ConceptPick;
+    use super::toolbox::Pick;
+    use archisim_core::FaceSide;
+    let mut ed = Editor::new_project();
+    let level = ed.level;
+    let wt = ed.model().wall_types().next().unwrap().id;
+    let w = ed
+        .transact("Muro", |m| {
+            m.add_wall(archisim_core::NewWall {
+                wall_type: wt,
+                level,
+                start: Point2::new(0.0, 0.0),
+                end: Point2::new(6.0, 0.0),
+                reference: archisim_core::ReferenceLine::Center,
+                height: 3.0,
+                base_offset: 0.0,
+                bulge: 0.0,
+                top: archisim_core::WallTop::Unconnected,
+            })
+        })
+        .unwrap();
+    let mut h = Harness::new(ed);
+    h.frame();
+    h.key(Key::F3);
+    h.frame();
+    assert_eq!(h.app.mode, ViewMode::ThreeD);
+    // From the north: the wall's exterior face (on its left, +y).
+    h.app.v3d.camera.target = glam::Vec3::new(3.0, 0.0, 1.5);
+    h.app.v3d.camera.yaw = 1.57;
+    h.app.v3d.camera.pitch = 0.2;
+    h.app.v3d.camera.distance = 12.0;
+    h.frame();
+    h.app.pick(Pick::Concept(ConceptPick::Paint));
+    h.app.divide_face_pick = true;
+    h.frame();
+    h.click_screen(screen_3d(&h, 3.0, 0.2, 1.5));
+    let ViewMode::Drafting(v) = h.app.mode else {
+        panic!("the face is divided in elevation: {:?}", h.app.mode);
+    };
+    let st = h.app.sketch.as_ref().expect("in sketch mode");
+    assert!(matches!(
+        st.sketch.target,
+        crate::sketch::SketchTarget::WallFace(x, FaceSide::Exterior) if x == w
+    ));
+    // A rectangle in the middle of the face (from 2 to 4 m, up to 2 m).
+    let layer = h.model().draw_layer_by_name("Boceto").unwrap().id;
+    h.app
+        .ed
+        .transact("Líneas", |m| {
+            let c = [p(2.0, 0.5), p(4.0, 0.5), p(4.0, 2.5), p(2.0, 2.5)];
+            for i in 0..4 {
+                m.add_draft(archisim_core::NewDraft::new(
+                    archisim_core::ViewRef::Drafting(v),
+                    layer,
+                    archisim_core::Shape::Line {
+                        a: c[i],
+                        b: c[(i + 1) % 4],
+                    },
+                ))?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    h.key(Key::Enter);
+    assert!(
+        h.app.sketch.is_none(),
+        "{:?}",
+        h.app.message.as_ref().map(|m| &m.text)
+    );
+    assert_eq!(
+        h.app.mode,
+        ViewMode::ThreeD,
+        "back in the 3D it started from"
+    );
+    assert_eq!(h.model().paint_zones().count(), 1);
+    // Painted in another material: the zone takes it, and the 3D draws it.
+    let other = h
+        .model()
+        .materials()
+        .filter(|m| m.category != "vegetation")
+        .last()
+        .unwrap()
+        .clone();
+    h.app.mass_settings.material = other.id;
+    h.app.pick(Pick::Concept(ConceptPick::Paint));
+    h.frame();
+    h.click_screen(screen_3d(&h, 3.0, 0.2, 1.5));
+    let zones: Vec<_> = h.model().paint_zones().cloned().collect();
+    assert_eq!(zones.len(), 1, "{zones:?}");
+    assert_eq!(zones[0].material, other.id);
+    let tris = archisim_geom::solid::paint_zone_triangles(h.model());
+    assert!(
+        !tris.is_empty()
+            && tris
+                .iter()
+                .all(|t| t.2 == h.model().surface_color(other.id)),
+        "{:?} {zones:?}",
+        tris.first()
+    );
+}
+
 /// A side of a column divided in its own elevation (a face standing up):
 /// the zone sketched there is painted on that side in 3D, a hair out of
 /// it. And the treads of a stair are painted all at once, by material.

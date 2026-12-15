@@ -63,6 +63,9 @@ pub(crate) struct SketchState {
     pub split: (usize, bool),
     /// «Juntas cada…»: the step, m, and whether the joints are upright.
     pub step: (f64, bool),
+    /// The view it was started from (the 3D, a plan, a section): an
+    /// elevation sketch goes back to it when it ends.
+    came_from: Option<super::tabs::TabKind>,
 }
 
 /// What a click on a piece does, in a face composed by hand (M20).
@@ -415,6 +418,7 @@ impl ArchiSimApp {
             }
         };
         let view = elevation.map_or(level_view, |(v, _)| ViewRef::Drafting(v));
+        let came_from = self.tabs.get(self.active_tab).map(|t| t.kind);
         if let Some((v, _)) = elevation {
             self.open_view(super::tabs::TabKind::Drafting(v));
             self.fit_requested = true;
@@ -455,6 +459,7 @@ impl ArchiSimApp {
             stroke: Vec::new(),
             split: (2, true),
             step: (1.2, true),
+            came_from,
         });
     }
 
@@ -579,10 +584,16 @@ impl ArchiSimApp {
 
     fn leave_sketch(&mut self, st: SketchState) {
         if st.elevation.is_some() {
-            // Its view is gone: back to where the wall was chosen.
+            // Its view is gone: back to the view the sketch was started
+            // from (the 3D, a plan, a section), or else a plan.
             self.sync_tabs();
-            if !matches!(self.mode, ViewMode::Plan | ViewMode::ThreeD) {
-                self.show_plan();
+            let back = st
+                .came_from
+                .and_then(|k| self.tabs.iter().position(|t| t.kind == k));
+            match back {
+                Some(i) => self.activate_tab(i),
+                None if !matches!(self.mode, ViewMode::Plan | ViewMode::ThreeD) => self.show_plan(),
+                None => {}
             }
         }
         self.ed.unhide([st.sketch.element()]);

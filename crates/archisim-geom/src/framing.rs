@@ -1777,15 +1777,18 @@ fn floor_truss(j: &Member, chord: &FrameSection, depth: f64) -> Vec<Member> {
     let mut web = |x0: f64, k0: f64, x1: f64, k1: f64| {
         let (p0, p1) = (at(x0, k0), at(x1, k1));
         let a = sub(p1, p0);
-        let across = cross(side, a);
-        let across = mul(across, 1.0 / len(across).max(1e-9));
+        let normal = cross(side, a);
+        let normal = mul(normal, 1.0 / len(normal).max(1e-9));
+        // Its web across the joist, as the chords': it stands in the
+        // truss's plane by its flanges only, between the chords (its
+        // depth in the plane would put its corners out of the floor).
         out.push(Member {
             role: Role::Web,
             section: j.section.clone(),
             start: p0,
             end: p1,
-            across,
-            open: side,
+            across: side,
+            open: normal,
             along: [along(x0), along(x1)],
             ..j.clone()
         });

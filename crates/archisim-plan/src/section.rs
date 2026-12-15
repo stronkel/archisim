@@ -619,6 +619,12 @@ pub fn section_drawing(model: &Model, sec: &SectionLine) -> SectionDrawing {
             })
         })
     });
+    // The faces between the layers of the walls, floors and roofs the line
+    // cuts: the 3D solids leave them out (they are hidden in 3D), and
+    // without them each layer's cut is an open line that would be closed
+    // straight across the others (a finish turned over the top of a wall,
+    // its coping, then filled the whole wall).
+    let between = layer_joints(model, &all, &depth_of, plane);
     // Objects with drawings of their own for elevations: those (below).
     let customs: std::collections::HashSet<archisim_core::ObjectId> = model
         .objects()
@@ -740,7 +746,10 @@ pub fn section_drawing(model: &Model, sec: &SectionLine) -> SectionDrawing {
         // The cut: one segment per triangle crossing the plane, oriented
         // with the solid's outside on its right.
         let mut segments: Vec<(Point2, Point2)> = Vec::new();
-        for (i, t) in solid.triangles.iter().enumerate() {
+        let joints = between
+            .get(&(solid.owner, solid.material))
+            .map_or(&[][..], |v| v.as_slice());
+        for (i, t) in solid.triangles.iter().chain(joints).enumerate() {
             let s: Vec<f64> = t.iter().map(|p| depth_of(*p) - plane).collect();
             let mut pts: Vec<P3> = Vec::new();
             for e in 0..3 {
@@ -757,7 +766,11 @@ pub fn section_drawing(model: &Model, sec: &SectionLine) -> SectionDrawing {
             if p.distance(q) < 1e-7 {
                 continue;
             }
-            let n = normals[i];
+            let n = normals.get(i).copied().unwrap_or_else(|| {
+                let n = cross(sub(t[1], t[0]), sub(t[2], t[0]));
+                let l = len(n).max(1e-30);
+                [n[0] / l, n[1] / l, n[2] / l]
+            });
             let n2 = Point2::new(n[0] * u.x + n[1] * u.y, n[2]);
             let dir = q - p;
             let right = Point2::new(dir.y, -dir.x);
@@ -1792,6 +1805,60 @@ fn clip(
 /// other starts (a layer whose inner faces are shared with the next layer)
 /// are joined to the nearest free start; those joins are marked `false`
 /// (a thin line between layers), the segments themselves `true`.
+/// The faces between the layers of the walls, floors and roofs that the
+/// section plane crosses, by element and material: a layer's own share of
+/// them closes its cut.
+#[allow(clippy::type_complexity)]
+fn layer_joints(
+    model: &Model,
+    all: &[archisim_geom::solid::Solid],
+    depth_of: &dyn Fn(P3) -> f64,
+    plane: f64,
+) -> HashMap<(SolidOwner, MaterialId), Vec<[P3; 3]>> {
+    let mut owners: Vec<SolidOwner> = all
+        .iter()
+        .filter(|s| {
+            matches!(
+                s.owner,
+                SolidOwner::Wall(_) | SolidOwner::Slab(_) | SolidOwner::Roof(_)
+            )
+        })
+        .filter(|s| {
+            let (mut a, mut b) = (f64::MAX, f64::MIN);
+            for t in &s.triangles {
+                for p in t {
+                    let d = depth_of(*p) - plane;
+                    a = a.min(d);
+                    b = b.max(d);
+                }
+            }
+            a < 0.0 && b > 0.0
+        })
+        .map(|s| s.owner)
+        .collect();
+    owners.sort();
+    owners.dedup();
+    let mut out: HashMap<(SolidOwner, MaterialId), Vec<[P3; 3]>> = HashMap::new();
+    if owners.is_empty() {
+        return out;
+    }
+    let idx = archisim_geom::WallIndex::new(model);
+    for owner in owners {
+        let faces = match owner {
+            SolidOwner::Wall(w) => archisim_geom::solid::wall_inner_faces(&idx, w),
+            SolidOwner::Slab(s) => archisim_geom::solid::slab_inner_faces(&idx, s),
+            SolidOwner::Roof(r) => archisim_geom::solid::roof_inner_faces(model, r),
+            _ => Vec::new(),
+        };
+        for f in faces {
+            out.entry((owner, f.material))
+                .or_default()
+                .extend(f.triangles);
+        }
+    }
+    out
+}
+
 fn chain(segments: Vec<(Point2, Point2)>) -> (Vec<Vec<Point2>>, Vec<Vec<bool>>) {
     let mut by_start: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
     for (i, (a, _)) in segments.iter().enumerate() {
@@ -2334,17 +2401,9 @@ fn draw_annotations(
     }
 }
 
-/// From this scale down (1:20, 1:10, 1:5), a section is a construction
-/// detail: its cut materials numbered, with a legend (W10, as ArchKit).
+/// The usual scale of a construction detail: its numbered materials are
+/// first made for it (W10, as ArchKit).
 pub const LEGEND_SCALE: f64 = 20.0;
-
-/// A numbered material of a detail: its number, its name and the point of
-/// the cut its leader starts from.
-struct Callout {
-    number: usize,
-    name: String,
-    anchor: Point2,
-}
 
 /// The cut materials of a detail, numbered left to right as they are
 /// first met, each with a point inside its largest piece.
@@ -2388,7 +2447,18 @@ fn clip_to_box(poly: &[Point2], lo: Point2, hi: Point2) -> Vec<Point2> {
     out
 }
 
-fn callouts(model: &Model, d: &SectionDrawing, frame: Option<(Point2, Point2)>) -> Vec<Callout> {
+/// The materials a section cuts, numbered left to right as they are
+/// first met, each with a point inside its largest piece and its number a
+/// little up and to its right (clear of the others), on paper at `scale`:
+/// what a view's legend starts from (`Model::set_detail_legend`). Within
+/// `frame` only, if given (a detail's zone).
+pub fn number_materials(
+    model: &Model,
+    d: &SectionDrawing,
+    frame: Option<(Point2, Point2)>,
+    scale: f64,
+) -> Vec<archisim_core::DetailMark> {
+    let k = scale / 1000.0;
     let mut best: HashMap<MaterialId, (f64, Point2)> = HashMap::new();
     for (mat, loops, _, owner) in &d.cuts {
         if crate::dim::is_hidden(owner.id()) {
@@ -2424,112 +2494,189 @@ fn callouts(model: &Model, d: &SectionDrawing, frame: Option<(Point2, Point2)>) 
     }
     let mut list: Vec<(MaterialId, Point2)> = best.into_iter().map(|(m, (_, p))| (m, p)).collect();
     list.sort_by(|a, b| a.1.x.total_cmp(&b.1.x).then(b.1.y.total_cmp(&a.1.y)));
+    let r = archisim_core::DetailLegend::default().size * k;
+    let mut placed: Vec<Point2> = Vec::new();
     list.into_iter()
-        .filter_map(|(m, p)| Some((model.material(m)?.name.clone(), p)))
+        .filter_map(|(m, p)| Some((m, model.material(m)?.name.clone(), p)))
         .take(40)
         .enumerate()
-        .map(|(i, (name, anchor))| Callout {
-            number: i + 1,
-            name,
-            anchor,
+        .map(|(i, (material, text, anchor))| {
+            let mut label = Point2::new(anchor.x + 3.5 * k, anchor.y + 3.5 * k);
+            while placed.iter().any(|q| q.distance(label) < 2.0 * r + 0.6 * k) {
+                label.y += 2.0 * r + 0.8 * k;
+            }
+            placed.push(label);
+            archisim_core::DetailMark {
+                number: i as u32 + 1,
+                material,
+                text,
+                anchor,
+                label,
+            }
         })
         .collect()
 }
 
-/// The radius of a detail's numbers (paper millimetres).
-const LEGEND_BALL_MM: f64 = 2.0;
-
-fn legend_width(callouts: &[Callout], k: f64) -> f64 {
-    let h = annotate::TEXT_HEIGHT * k;
-    callouts
+/// The legend's size on paper at `k`: its width and height (metres of
+/// the drawing).
+pub fn legend_size(l: &archisim_core::DetailLegend, k: f64) -> (f64, f64) {
+    let h = l.text_size * k;
+    let lines = l.marks.len() + usize::from(!l.title.is_empty());
+    let w = l
+        .marks
         .iter()
-        .map(|c| crate::lettering::text_width(&format!("{}  {}", c.number, c.name), h))
+        .map(|m| format!("{}  {}", m.number, m.text))
+        .chain((!l.title.is_empty()).then(|| l.title.clone()))
+        .map(|t| crate::lettering::text_width(&t, h))
         .fold(0.0, f64::max)
-        + 12.0 * k
+        + 4.0 * k;
+    (w, lines as f64 * 1.7 * h + 1.6 * k)
 }
 
-/// The numbers beside their materials with their leaders, and the legend.
-fn draw_callouts(s: &mut String, callouts: &[Callout], legend_x: f64, legend_top: f64, k: f64) {
-    if callouts.is_empty() {
+/// Where a legend's top left corner goes, beside `frame` (lower left and
+/// upper right corners) as it says, or where it was put.
+pub fn legend_corner(l: &archisim_core::DetailLegend, frame: (Point2, Point2), k: f64) -> Point2 {
+    let (w, tall) = legend_size(l, k);
+    let (lo, hi) = frame;
+    let gap = 4.0 * k;
+    match l.place {
+        archisim_core::LegendPlace::Right => Point2::new(hi.x + gap, hi.y),
+        archisim_core::LegendPlace::Left => Point2::new(lo.x - gap - w, hi.y),
+        archisim_core::LegendPlace::Above => Point2::new(lo.x, hi.y + gap + tall),
+        archisim_core::LegendPlace::Below => Point2::new(lo.x, lo.y - gap),
+        archisim_core::LegendPlace::At(p) => p,
+    }
+}
+
+/// The outline of a number's shape round `c`, radius `r`.
+fn mark_outline(shape: archisim_core::MarkShape, c: Point2, r: f64) -> Option<Vec<Point2>> {
+    use archisim_core::MarkShape;
+    let corners = |n: usize, turn: f64| {
+        (0..n)
+            .map(|i| {
+                let a = turn + std::f64::consts::TAU * i as f64 / n as f64;
+                Point2::new(c.x + r * a.cos(), c.y + r * a.sin())
+            })
+            .collect::<Vec<_>>()
+    };
+    match shape {
+        MarkShape::Circle => None,
+        MarkShape::Square => Some(vec![
+            Point2::new(c.x - r, c.y - r),
+            Point2::new(c.x + r, c.y - r),
+            Point2::new(c.x + r, c.y + r),
+            Point2::new(c.x - r, c.y + r),
+        ]),
+        MarkShape::Hexagon => Some(corners(6, 0.0)),
+        MarkShape::Plain => Some(Vec::new()),
+    }
+}
+
+/// A view's numbers by their materials, with their leaders, and its
+/// legend with its top left corner at `corner`.
+fn draw_legend(s: &mut String, l: &archisim_core::DetailLegend, corner: Point2, k: f64) {
+    if l.marks.is_empty() {
         return;
     }
-    s.push_str("<g id=\"legend\">\n");
-    let r = LEGEND_BALL_MM * k;
-    let h = annotate::TEXT_HEIGHT * k;
-    // The legend, on the right, top down, on white so it reads over the
-    // drawing of a detail.
-    let w = legend_width(callouts, k) - 6.0 * k;
-    let tall = callouts.len() as f64 * 1.7 * h + 1.6 * k;
+    s.push_str("<g id=\"legend\" data-cat=\"annotations\">\n");
+    let r = l.size * k;
+    let h = l.text_size * k;
+    let (w, tall) = legend_size(l, k);
     let _ = writeln!(
         s,
         r#"<rect x="{}" y="{}" width="{}" height="{}" fill="white" fill-opacity="0.92" stroke="{INK}" stroke-width="{}"/>"#,
-        num(legend_x - 2.0 * k),
-        num(-(legend_top + 1.5 * k)),
-        num(w + 4.0 * k),
+        num(corner.x - 2.0 * k),
+        num(-(corner.y + 1.5 * k)),
+        num(w + 2.0 * k),
         num(tall + 1.5 * k),
         num(pens().thin * k)
     );
-    let mut y = legend_top;
-    for c in callouts {
+    let x = corner.x;
+    let mut y = corner.y;
+    let line = |s: &mut String, text: &str, y: f64| {
         let _ = writeln!(
             s,
             r#"<path d="{}" {}/>"#,
             text_path(
-                &format!("{}  {}", c.number, c.name),
-                Point2::new(legend_x, y - h),
+                text,
+                Point2::new(x, y - h),
                 Point2::new(1.0, 0.0),
                 h,
                 Align::Left
             ),
             crate::lettering::paint(h, INK)
         );
+    };
+    if !l.title.is_empty() {
+        line(s, &l.title.to_uppercase(), y);
         y -= 1.7 * h;
     }
-    // Each number a little up and to the right of its point, moved up
-    // until it is clear of those already placed.
-    let mut placed: Vec<Point2> = Vec::new();
-    for c in callouts {
-        let mut ball = Point2::new(c.anchor.x + 3.5 * k, c.anchor.y + 3.5 * k);
-        while placed.iter().any(|q| q.distance(ball) < 2.0 * r + 0.6 * k) {
-            ball.y += 2.0 * r + 0.8 * k;
-        }
-        placed.push(ball);
-        let toward = Point2::new(ball.x - c.anchor.x, ball.y - c.anchor.y);
+    for m in &l.marks {
+        line(s, &format!("{}  {}", m.number, m.text), y);
+        y -= 1.7 * h;
+    }
+    for m in &l.marks {
+        let ball = m.label;
+        let toward = Point2::new(ball.x - m.anchor.x, ball.y - m.anchor.y);
         let len = (toward.x * toward.x + toward.y * toward.y).sqrt().max(1e-9);
-        let edge = Point2::new(ball.x - toward.x / len * r, ball.y - toward.y / len * r);
-        let _ = writeln!(
-            s,
-            r#"<path class="callout" d="M{} L{}" fill="none" stroke="{INK}" stroke-width="{}"/>"#,
-            pt(c.anchor),
-            pt(edge),
-            num(pens().thin * k)
+        // The leader stops at the shape (or under the number alone).
+        let stop = match l.shape {
+            archisim_core::MarkShape::Plain => 0.6 * h,
+            _ => r,
+        };
+        let edge = Point2::new(
+            ball.x - toward.x / len * stop,
+            ball.y - toward.y / len * stop,
         );
+        if len > stop {
+            let _ = writeln!(
+                s,
+                r#"<path class="callout" d="M{} L{}" fill="none" stroke="{INK}" stroke-width="{}"/>"#,
+                pt(m.anchor),
+                pt(edge),
+                num(pens().thin * k)
+            );
+        }
         let _ = writeln!(
             s,
             r#"<circle cx="{}" cy="{}" r="{}" fill="{INK}"/>"#,
-            num(c.anchor.x),
-            num(-c.anchor.y),
+            num(m.anchor.x),
+            num(-m.anchor.y),
             num(0.45 * k)
         );
-        let _ = writeln!(
-            s,
-            r#"<circle cx="{}" cy="{}" r="{}" fill="white" stroke="{INK}" stroke-width="{}"/>"#,
-            num(ball.x),
-            num(-ball.y),
-            num(r),
-            num(pens().thin * k)
-        );
+        match mark_outline(l.shape, ball, r) {
+            None => {
+                let _ = writeln!(
+                    s,
+                    r#"<circle cx="{}" cy="{}" r="{}" fill="white" stroke="{INK}" stroke-width="{}"/>"#,
+                    num(ball.x),
+                    num(-ball.y),
+                    num(r),
+                    num(pens().thin * k)
+                );
+            }
+            Some(p) if p.len() >= 3 => {
+                let _ = writeln!(
+                    s,
+                    r#"<path d="{}" fill="white" stroke="{INK}" stroke-width="{}"/>"#,
+                    path(&p),
+                    num(pens().thin * k)
+                );
+            }
+            Some(_) => {}
+        }
+        let size = (0.9 * h).min(1.3 * r);
         let _ = writeln!(
             s,
             r#"<path d="{}" {}/>"#,
             text_path(
-                &c.number.to_string(),
-                Point2::new(ball.x, ball.y - 0.45 * h),
+                &m.number.to_string(),
+                Point2::new(ball.x, ball.y - 0.45 * size),
                 Point2::new(1.0, 0.0),
-                0.9 * h,
+                size,
                 Align::Centre
             ),
-            crate::lettering::paint(0.9 * h, INK)
+            crate::lettering::paint(size, INK)
         );
     }
     s.push_str("</g>\n");
@@ -2538,16 +2685,14 @@ fn draw_callouts(s: &mut String, callouts: &[Callout], legend_x: f64, legend_top
 fn render_section_inner(model: &Model, d: &SectionDrawing, options: &PlanOptions) -> String {
     let k = options.scale / 1000.0;
     let margin = options.margin_mm * k;
-    let callouts = if options.scale <= LEGEND_SCALE + 1e-9 {
-        callouts(model, d, options.viewport)
-    } else {
-        Vec::new()
-    };
-    let (legend_w, legend_h) = if callouts.is_empty() {
-        (0.0, 0.0)
-    } else {
-        (legend_width(&callouts, k), 2.0 * k)
-    };
+    // The view's numbered materials and legend, if it has them.
+    let legend = options
+        .legend
+        .or(d.section.map(|s| s.0))
+        .and_then(|v| model.detail_legend(v))
+        .filter(|l| !l.marks.is_empty());
+    let frame = options.legend_frame.unwrap_or((d.lo, d.hi));
+    let corner = legend.map(|l| legend_corner(l, frame, k));
     let (vb_x, vb_y, vb_w, vb_h) = match options.viewport {
         Some((lo, hi)) => (
             lo.x,
@@ -2557,12 +2702,28 @@ fn render_section_inner(model: &Model, d: &SectionDrawing, options: &PlanOptions
         ),
         None => {
             let extra = d.labels_reach(options.scale); // the level labels
-            (
-                d.lo.x - margin,
-                -d.hi.y - margin - legend_h,
-                (d.hi.x - d.lo.x) + 2.0 * margin + extra + legend_w,
-                (d.hi.y - d.lo.y) + 2.0 * margin + 4.0 * TEXT_SIZE * k + legend_h,
-            )
+            let (mut lo, mut hi) = (
+                Point2::new(d.lo.x - margin, d.lo.y - margin - 4.0 * TEXT_SIZE * k),
+                Point2::new(d.hi.x + margin + extra, d.hi.y + margin),
+            );
+            // The legend and the numbers on the page too.
+            if let (Some(l), Some(c)) = (legend, corner) {
+                let (w, tall) = legend_size(l, k);
+                let r = l.size * k;
+                let pts = [c, Point2::new(c.x + w, c.y - tall)].into_iter().chain(
+                    l.marks.iter().flat_map(|m| {
+                        [
+                            Point2::new(m.label.x - r, m.label.y - r),
+                            Point2::new(m.label.x + r, m.label.y + r),
+                        ]
+                    }),
+                );
+                for p in pts {
+                    lo = Point2::new(lo.x.min(p.x - margin), lo.y.min(p.y - margin));
+                    hi = Point2::new(hi.x.max(p.x + margin), hi.y.max(p.y + margin));
+                }
+            }
+            (lo.x, -hi.y, hi.x - lo.x, hi.y - lo.y)
         }
     };
     let mut s = String::new();
@@ -2902,37 +3063,9 @@ fn render_section_inner(model: &Model, d: &SectionDrawing, options: &PlanOptions
         );
     }
     s.push_str("</g>\n");
-    // The legend beside the drawing, or inside the frame of a detail.
-    // Inside a detail's frame, in the corner with fewest numbered points.
-    let (legend_x, legend_top) = match options.viewport {
-        Some((lo, hi)) => {
-            let w = legend_width(&callouts, k);
-            let tall = callouts.len() as f64 * 1.7 * annotate::TEXT_HEIGHT * k + 6.0 * k;
-            let corners = [
-                (hi.x - w, hi.y - 3.0 * k),
-                (lo.x + 4.0 * k, hi.y - 3.0 * k),
-                (hi.x - w, lo.y + tall),
-                (lo.x + 4.0 * k, lo.y + tall),
-            ];
-            let crowd = |(x, top): (f64, f64)| {
-                callouts
-                    .iter()
-                    .filter(|c| {
-                        c.anchor.x > x - 8.0 * k
-                            && c.anchor.x < x + w + 8.0 * k
-                            && c.anchor.y < top + 8.0 * k
-                            && c.anchor.y > top - tall - 8.0 * k
-                    })
-                    .count()
-            };
-            corners
-                .into_iter()
-                .min_by_key(|c| crowd(*c))
-                .unwrap_or(corners[0])
-        }
-        None => (d.hi.x + d.labels_reach(options.scale) + 4.0 * k, d.hi.y),
-    };
-    draw_callouts(&mut s, &callouts, legend_x, legend_top, k);
+    if let (Some(l), Some(c)) = (legend, corner) {
+        draw_legend(&mut s, l, c, k);
+    }
     // What was drawn and dimensioned over it by hand.
     if let Some(id) = d.section {
         draw_annotations(&mut s, model, id, options);
@@ -2974,6 +3107,106 @@ mod tests {
     use archisim_core::{
         CutPattern, Layer, LayerFunction, NewWall, ReferenceLine, WallFunction, WallTop,
     };
+
+    /// A wall whose finish turns over its top (a parapet's coping) cut
+    /// square: each layer its own closed piece, the finish an L over the
+    /// others, none spread across the wall; numbered only on request.
+    #[test]
+    fn a_coped_wall_shows_its_layers_cut() {
+        let mut m = Model::new("t");
+        let l = m.add_level("PB", 0.0);
+        let render = m.add_material("Revoco", "render", [240, 240, 235], CutPattern::Solid);
+        let wool = m.add_material(
+            "Lana",
+            "insulation",
+            [220, 200, 120],
+            CutPattern::Insulation,
+        );
+        let board = m.add_material("Placa", "plaster", [250, 250, 250], CutPattern::Solid);
+        let wt = m
+            .add_wall_type(
+                "Peto",
+                WallFunction::Exterior,
+                vec![
+                    Layer {
+                        material: render,
+                        thickness: 0.01,
+                        function: LayerFunction::Finish,
+                    },
+                    Layer {
+                        material: wool,
+                        thickness: 0.09,
+                        function: LayerFunction::Structure,
+                    },
+                    Layer {
+                        material: board,
+                        thickness: 0.015,
+                        function: LayerFunction::Finish,
+                    },
+                ],
+            )
+            .unwrap();
+        m.set_wall_type_wrap_top(wt, archisim_core::Wrap::Exterior)
+            .unwrap();
+        m.add_wall(NewWall {
+            wall_type: wt,
+            level: l,
+            start: Point2::new(0.0, 0.0),
+            end: Point2::new(4.0, 0.0),
+            reference: ReferenceLine::Center,
+            height: 1.0,
+            base_offset: 0.0,
+            bulge: 0.0,
+            top: WallTop::Unconnected,
+        })
+        .unwrap();
+        let sec = m
+            .add_section(NewSection {
+                name: "A".into(),
+                kind: SectionKind::Section,
+                start: Point2::new(2.0, -1.0),
+                end: Point2::new(2.0, 1.0),
+                depth: 3.0,
+            })
+            .unwrap();
+        let d = section_drawing(&m, m.section(sec).unwrap());
+        let area = |mat: MaterialId| -> f64 {
+            d.cuts
+                .iter()
+                .filter(|c| c.0 == mat)
+                .flat_map(|c| c.1.iter())
+                .map(|l| twice_area(l).abs() / 2.0)
+                .sum()
+        };
+        let whole = 0.115 * 1.0;
+        let (r, w, b) = (area(render), area(wool), area(board));
+        assert!(
+            (r + w + b - whole).abs() < 0.01 * whole,
+            "{r} + {w} + {b} ≠ {whole}"
+        );
+        assert!(
+            r < 0.25 * whole && w > 0.6 * whole && b > 0.0,
+            "{r} {w} {b}"
+        );
+        // No numbers at 1:20 until asked for.
+        let o = PlanOptions {
+            scale: 20.0,
+            ..Default::default()
+        };
+        assert!(!render_section(&m, &d, &o).contains("id=\"legend\""));
+        let marks = number_materials(&m, &d, None, 20.0);
+        assert_eq!(marks.len(), 3);
+        m.set_detail_legend(
+            sec.0,
+            Some(archisim_core::DetailLegend {
+                marks,
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+        let svg = render_section(&m, &d, &o);
+        assert!(svg.contains("id=\"legend\""));
+    }
 
     /// A two-layer wall cut square: two pieces of poché with the thin line
     /// between them, and a wall beyond drawn with its edges.

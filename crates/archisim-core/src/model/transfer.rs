@@ -148,6 +148,7 @@ impl Model {
         parts.parameter_values.retain(|(k, _, _)| alive(*k));
         parts.reinforcements.retain(|(k, _)| alive(*k));
         parts.slab_joists.retain(|(k, _)| alive(k.0));
+        parts.detail_legends.retain(|(k, _)| alive(*k));
         let mut clip = Model::from_parts(parts).map_err(|e| e.error)?;
         clip.purge_unused_types();
         Ok(clip)

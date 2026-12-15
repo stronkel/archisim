@@ -3706,6 +3706,7 @@ mod hatch_ui;
 mod icons;
 mod inspector;
 mod keypad_ui;
+mod legend_ui;
 mod levels_ui;
 mod library_ui;
 mod logo;

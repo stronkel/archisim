@@ -180,6 +180,8 @@ impl Model {
             frame_edits,
             floor_systems,
             slab_joists,
+            // Drawn in sections and detail views only.
+            detail_legends: _,
             modular_site,
             catalogue,
             board_layouts,

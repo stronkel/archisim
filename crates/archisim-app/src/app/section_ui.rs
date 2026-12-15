@@ -385,6 +385,11 @@ impl ArchiSimApp {
             self.section_annotate(&ctx, &response, &painter, rect, id);
             return;
         }
+        // The numbers of its materials and their legend, moved by hand.
+        let src = super::legend_ui::LegendSource::of_section(id, self.plan_scale);
+        if self.legend_drag(&ctx, &response, &painter, rect, src) {
+            return;
+        }
         // Selection, as in plan: click an element cut or seen (Shift adds
         // or takes it), click nothing to clear. Where several are on top of
         // each other, Tab (Shift+Tab back) or a second click in the same
@@ -1376,6 +1381,10 @@ impl ArchiSimApp {
                 self.detail_pick = if picking { None } else { Some((s.id, None)) };
             }
         });
+        self.legend_group(
+            ui,
+            super::legend_ui::LegendSource::of_section(s.id, self.plan_scale),
+        );
         if let Some(p) = self.section_hover {
             group(ui, "section-view-cursor", "Cursor", |ui| {
                 text_row(
