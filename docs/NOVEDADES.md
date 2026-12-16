@@ -8,6 +8,10 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+## 0.148.0
+
+- **Pilares y vigas de steel frame en el IFC**: sus perfiles van dentro de su pilar o su viga, como los de los muros, así que en un visor se eligen juntos.
+
 ## 0.147.0
 
 - **Petos y tabiques bien cortados en sección**: los muros con el mismo acabado por las dos caras ya no salen con una línea en diagonal y se ven todas sus capas, también las que dan la vuelta por la coronación.
