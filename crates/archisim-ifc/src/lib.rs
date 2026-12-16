@@ -43,6 +43,7 @@
 //! model twice gives the same file apart from the header timestamp.
 
 mod accessories;
+mod analytical;
 mod boxes;
 mod ceilings;
 mod curtain;
@@ -68,6 +69,7 @@ pub mod step_read;
 mod terrain;
 mod urban;
 
+pub use analytical::{analytical_counts, export_analytical};
 pub use import::{differences, import_ifc, ImportError, ImportReport, Imported};
 
 use std::collections::BTreeMap;

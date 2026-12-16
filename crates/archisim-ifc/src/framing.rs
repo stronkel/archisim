@@ -203,6 +203,10 @@ impl Exporter<'_> {
             let taken = match owner {
                 SolidOwner::Wall(id) => model.wall_facade(id).is_some(),
                 SolidOwner::Slab(id) => model.reinforcement(id.0).is_some(),
+                // A framed post or beam is its members (unless it also has
+                // bars, which aggregate to it).
+                SolidOwner::Column(id) => model.reinforcement(id.0).is_some(),
+                SolidOwner::Beam(id) => model.reinforcement(id.0).is_some(),
                 _ => true,
             };
             if taken {

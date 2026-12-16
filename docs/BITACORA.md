@@ -6,6 +6,28 @@ Formato de cada entrada: fecha · bloque · qué se hizo · qué quedó pendient
 
 ---
 
+## 2026-12-16 (237) · v0.149: modelo analítico de la estructura y botón Guardar en la barra de arriba
+
+Rama `bloque/modelo-analitico` (sobre la 0.148). Sin cambios de formato.
+
+- **Hecho** (Antonio, 16/12: «haz lo que necesitamos en archisim para lo que comentamos del modelo analítico»; el calculista usa probablemente CYPE):
+  - **Modelo analítico en IFC4 de análisis estructural** (`archisim-ifc::analytical`, `export_analytical`, `analytical_counts`): un `IfcStructuralAnalysisModel` con sus nudos (`IfcStructuralPointConnection`; los del pie de la estructura, apoyos articulados con `IfcBoundaryNodeCondition`), sus barras (`IfcStructuralCurveMember` sobre un `IfcEdge` entre los vértices de los nudos, con su eje y su sección como `IfcMaterialProfileSetUsage`: C con `IfcCShapeProfileDef`, U con `IfcUShapeProfileDef`, madera rectangular, y las secciones de los pilares y vigas que no son de entramado) y `IfcRelConnectsStructuralMember` en cada extremo; sin cargas. Es lo que lee la «Introducción automática IFC» de CYPE 3D.
+  - **La red de barras** (`archisim-geom::analytical::frame_network`): cada perfil del entramado (menos flejes y cartelas) y cada pilar o viga sin entramado es una barra sobre su eje; los extremos se llevan al eje en el que apoyan, los perfiles de elementos distintos que se cruzan se unen en el cruce, los nudos de un elemento se unen a la barra de otro que tienen al lado (el montante de esquina contra el del muro siguiente, el zuncho del forjado contra el muro), dentro del tamaño de las dos secciones y 10 cm más (`REACH_MARGIN`); los nudos a menos de 2 cm se juntan (`SHORTEST`), y lo que no llega a un apoyo se queda fuera (`Network::loose`). Prueba `a_framed_wall_is_one_frame_on_its_supports` y, en el IFC, `the_analytical_model_has_its_nodes_bars_and_sections`.
+  - `archisim analitico <proyecto> [modelo.ifc]` y, en la app, Archivo → Exportar → «Modelo analítico de la estructura…».
+  - **Viviendas de Aljaraque**: tipo 4, 5.101 barras, 2.536 nudos y 250 apoyos, en una sola pieza; tipo 13, 6.140 barras, 3.075 nudos y 162 apoyos.
+- **Hecho**: el botón Guardar vuelve a la barra de arriba de la interfaz nueva, junto a Deshacer (`drawing_frame::undo_buttons`).
+- **Pendiente**: cargas en el modelo analítico (casos y combinaciones de `archisim-struct`), el SAF para SCIA y RFEM, y lo que diga el calculista al abrirlo; lo de la 0.145.
+- **Qué debe probar Antonio**: Archivo → Exportar → «Modelo analítico de la estructura…» con la tipo 4, y pasarle el fichero al calculista para que lo abra en CYPE 3D con Nuevo → «Introducción automática IFC»; en la barra de arriba, el disquete junto a Deshacer guarda.
+
+## 2026-12-16 (236) · v0.148: los pilares y vigas de entramado llevan sus perfiles en el IFC
+
+Rama `bloque/pilares-entramado`. Sin cambios de formato.
+
+- **Hecho** (Antonio, 16/12: las HEB de las pérgolas, las vigas que vuelan y sus pilares «son en realidad todo steel-frame»): en el IFC, los perfiles de los pilares y vigas con entramado se agregan a su `IfcColumn`/`IfcBeam` como los de los muros (`archisim-ifc::framing`: antes quedaban sueltos en la planta, junto al pilar). Prueba `framed_posts_and_beams_hold_their_members`.
+- **Viviendas de Aljaraque** (fuera del repositorio): en la tipo 13, los postes de los porches (cajón de dos C 250 o C 150), los marcos (cajón de dos C 250), las lamas (C 150) y la viga del forjado sobre la cocina (antes HEB 220, ahora cajón de dos C 250 dentro del canto del forjado) son de steel frame; en la tipo 4, las vigas del porche («Coronación de cubierta 30») con montantes C 250. IFC de estructura sola para el calculista: los perfiles y la losa de cimentación.
+- **Pendiente**: el modelo analítico para el calculista (IFC de análisis estructural o SAF), cuando Antonio diga qué programa usa; lo de la 0.145.
+- **Qué debe probar Antonio**: abre el IFC de la tipo 13 en un visor y elige un poste del porche: debajo deben salir sus dos montantes; con «Entramado a la vista» en la Maqueta, los postes, marcos y lamas salen como perfiles.
+
 ## 2026-12-15 (235) · v0.147: petos sin cortes en diagonal, entramado dentro del muro y la vivienda tipo 4 con el sistema de la tipo 13
 
 Rama `bloque/petos-seccion`. Sin cambios de formato.

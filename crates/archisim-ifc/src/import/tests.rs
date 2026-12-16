@@ -2116,3 +2116,118 @@ fn louvre_panels_round_trip() {
         assert!((a - b).abs() < 1e-6, "{turns:?}");
     }
 }
+
+/// A post and a beam of steel frame: their members aggregate to them (as a
+/// wall's do), and the file reads back as one post and one beam.
+#[test]
+fn framed_posts_and_beams_hold_their_members() {
+    use archisim_core::{
+        FrameMaterial, FrameSection, Framing, JoistKind, MemberUsage, NewBeam, NewColumn, PostKind,
+        Profile,
+    };
+    let mut m = model();
+    let l = m.levels()[0].id;
+    let mat = m.materials().next().unwrap().id;
+    let framed = |m: &mut Model, name: &str, usage, profile| {
+        let t = m.add_member_type(name, usage, mat, profile).unwrap();
+        let mut f = Framing::for_depth(FrameMaterial::Steel, 0.15);
+        f.stud = FrameSection::steel(150.0, 50.0, 15.0, 2.0);
+        f.layout.ends = PostKind::Box;
+        f.layout.joists = JoistKind::Box;
+        m.set_type_framing(t.0, Some(f)).unwrap();
+        t
+    };
+    let pt = framed(
+        &mut m,
+        "Poste",
+        MemberUsage::Column,
+        Profile::Rectangle {
+            width: 0.3,
+            depth: 0.3,
+        },
+    );
+    let bt = framed(
+        &mut m,
+        "Viga",
+        MemberUsage::Beam,
+        Profile::Rectangle {
+            width: 0.2,
+            depth: 0.3,
+        },
+    );
+    let c = m
+        .add_column(NewColumn {
+            member_type: pt,
+            level: l,
+            position: Point2::new(12.0, 2.0),
+            rotation: 0.0,
+            base_offset: 0.0,
+            top: archisim_core::WallTop::Unconnected,
+            height: 3.0,
+        })
+        .unwrap();
+    let b = m
+        .add_beam(NewBeam {
+            member_type: bt,
+            level: l,
+            start: Point2::new(12.0, 2.0),
+            end: Point2::new(12.0, 6.0),
+            top_offset: 3.0,
+        })
+        .unwrap();
+    let ifc = export(&m);
+    let file = crate::step_read::parse(&ifc).unwrap();
+    for guid in [&m.column(c).unwrap().guid, &m.beam(b).unwrap().guid] {
+        let host = file
+            .entities
+            .iter()
+            .find(|(_, e)| e.arg(0).as_str() == Some(guid.as_str()))
+            .map(|(id, _)| *id)
+            .unwrap();
+        let held = ifc
+            .lines()
+            .find(|l| l.contains("IFCRELAGGREGATES(") && l.contains(&format!(",#{host},(")))
+            .unwrap_or_else(|| panic!("nothing aggregates to #{host}"));
+        assert!(held.contains("'Entramado'"), "{held}");
+    }
+    let Imported { model, .. } = import_ifc(&ifc).unwrap();
+    assert!(model.columns().any(|x| x.guid == m.column(c).unwrap().guid));
+    assert!(model.beams().any(|x| x.guid == m.beam(b).unwrap().guid));
+}
+
+/// The analytical model of a framed house: an IFC4 file with an
+/// `IfcStructuralAnalysisModel`, its nodes (some of them supports) and its
+/// bars with their sections, every bar joined to its two nodes.
+#[test]
+fn the_analytical_model_has_its_nodes_bars_and_sections() {
+    use archisim_core::{FrameMaterial, Framing};
+    let mut m = model();
+    let wt = m.walls().next().unwrap().wall_type;
+    m.set_type_framing(wt.0, Some(Framing::for_depth(FrameMaterial::Steel, 0.09)))
+        .unwrap();
+    let ifc = crate::export_analytical(
+        &m,
+        &ExportOptions {
+            timestamp: Some("2026-12-16T12:00:00".into()),
+            ..Default::default()
+        },
+    );
+    assert!(ifc.contains("FILE_SCHEMA(('IFC4'))"));
+    assert!(ifc.contains("StructuralAnalysisView"));
+    let file = crate::step_read::parse(&ifc).unwrap();
+    let count = |k: &str| file.of_kind(k).len();
+    assert_eq!(count("IFCSTRUCTURALANALYSISMODEL"), 1);
+    let (nodes, supports, bars, _) = crate::analytical_counts(&m);
+    assert_eq!(count("IFCSTRUCTURALPOINTCONNECTION"), nodes);
+    assert_eq!(count("IFCSTRUCTURALCURVEMEMBER"), bars);
+    assert_eq!(count("IFCRELCONNECTSSTRUCTURALMEMBER"), 2 * bars);
+    assert!(supports > 0 && bars > 50, "{nodes} {supports} {bars}");
+    assert!(count("IFCCSHAPEPROFILEDEF") > 0 && count("IFCUSHAPEPROFILEDEF") > 0);
+    // Every bar has a section.
+    let with_section: usize = file
+        .of_kind("IFCRELASSOCIATESMATERIAL")
+        .iter()
+        .map(|id| file.get(*id).unwrap().arg(4).as_list().len())
+        .sum();
+    assert_eq!(with_section, bars);
+}

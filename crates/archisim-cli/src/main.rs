@@ -395,6 +395,11 @@ Uso:
       materiales (1600 píxeles de ancho si no se dice otra cosa). Al
       atardecer y de noche se encienden las lámparas, con sus sombras.
 
+  archisim analitico <proyecto.archisim> [modelo.ifc]
+      El modelo analítico de la estructura en IFC4 (vista de análisis
+      estructural): nudos, apoyos y barras con su sección, para empezar el
+      cálculo en CYPE 3D u otro programa de estructuras.
+
   archisim glb <proyecto.archisim> [modelo.glb]
       El proyecto entero en glTF (.glb) para D5, Twinmotion o Blender: un
       objeto por elemento, los materiales con su nombre, color y textura.
@@ -467,6 +472,20 @@ fn main() -> ExitCode {
                 }
             }
         }
+        Some("analitico") | Some("analítico") => match args.get(1) {
+            Some(project) => {
+                let project = PathBuf::from(project);
+                let out = args.get(2).map(PathBuf::from).unwrap_or_else(|| {
+                    let stem = project.file_stem().unwrap_or_default().to_string_lossy();
+                    project.with_file_name(format!("{stem} · analítico.ifc"))
+                });
+                report(run_analytical(&project, &out))
+            }
+            None => {
+                eprintln!("Falta el proyecto: archisim analitico <proyecto.archisim> [modelo.ifc]");
+                ExitCode::FAILURE
+            }
+        },
         Some("glb") => match args.get(1) {
             Some(project) => {
                 let project = PathBuf::from(project);
@@ -1984,6 +2003,35 @@ fn run_cte(project: &Path, csv: Option<&Path>) -> Result<(), Box<dyn std::error:
     if let Some(csv) = csv {
         std::fs::write(csv, r.to_csv(&model))?;
         println!("\nInforme CSV: {}", csv.display());
+    }
+    Ok(())
+}
+
+fn run_analytical(project: &Path, out: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    let model = archisim_file::open(project)
+        .map_err(|e| format!("no se puede abrir {}: {e}", project.display()))?;
+    if let Some(dir) = out.parent().filter(|d| !d.as_os_str().is_empty()) {
+        std::fs::create_dir_all(dir)?;
+    }
+    let name = out
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let text = archisim_ifc::export_analytical(
+        &model,
+        &archisim_ifc::ExportOptions {
+            file_name: name,
+            ..Default::default()
+        },
+    );
+    std::fs::write(out, &text)?;
+    let (nodes, supports, bars, loose) = archisim_ifc::analytical_counts(&model);
+    println!(
+        "Modelo analítico: {bars} barras, {nodes} nudos ({supports} apoyos): {}",
+        out.display()
+    );
+    if loose > 0 {
+        println!("  {loose} barras sueltas (sin llegar a un apoyo) quedan fuera");
     }
     Ok(())
 }

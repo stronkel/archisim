@@ -14,87 +14,92 @@ use std::collections::BTreeMap;
 
 use archisim_core::{LevelId, MaterialId, MemberTypeId, MemberUsage, Profile};
 
-use crate::step::{list, real, string, Ref};
+use crate::step::{list, real, string, Ref, StepWriter};
 use crate::{derived_guid, Exporter};
+
+/// A section as an IFC profile definition.
+pub(crate) fn profile_entity(w: &mut StepWriter, profile: Profile, name: &str) -> Ref {
+    match profile {
+        Profile::Rectangle { width, depth } => w.add(format!(
+            "IFCRECTANGLEPROFILEDEF(.AREA.,{},$,{},{})",
+            string(name),
+            real(width),
+            real(depth)
+        )),
+        Profile::Circle { diameter } => w.add(format!(
+            "IFCCIRCLEPROFILEDEF(.AREA.,{},$,{})",
+            string(name),
+            real(diameter / 2.0)
+        )),
+        Profile::IShape {
+            width,
+            depth,
+            web,
+            flange,
+        } => w.add(format!(
+            "IFCISHAPEPROFILEDEF(.AREA.,{},$,{},{},{},{},$,$,$)",
+            string(name),
+            real(width),
+            real(depth),
+            real(web),
+            real(flange)
+        )),
+        Profile::UShape {
+            width,
+            depth,
+            web,
+            flange,
+        } => w.add(format!(
+            "IFCUSHAPEPROFILEDEF(.AREA.,{},$,{},{},{},{},$,$,$)",
+            string(name),
+            real(depth),
+            real(width),
+            real(web),
+            real(flange)
+        )),
+        Profile::TShape {
+            width,
+            depth,
+            web,
+            flange,
+        } => w.add(format!(
+            "IFCTSHAPEPROFILEDEF(.AREA.,{},$,{},{},{},{},$,$,$,$,$)",
+            string(name),
+            real(depth),
+            real(width),
+            real(web),
+            real(flange)
+        )),
+        Profile::LShape {
+            width,
+            depth,
+            thickness,
+        } => w.add(format!(
+            "IFCLSHAPEPROFILEDEF(.AREA.,{},$,{},{},{},$,$,$)",
+            string(name),
+            real(depth),
+            real(width),
+            real(thickness)
+        )),
+        Profile::RectHollow { width, depth, wall } => w.add(format!(
+            "IFCRECTANGLEHOLLOWPROFILEDEF(.AREA.,{},$,{},{},{},$,$)",
+            string(name),
+            real(width),
+            real(depth),
+            real(wall)
+        )),
+        Profile::CircleHollow { diameter, wall } => w.add(format!(
+            "IFCCIRCLEHOLLOWPROFILEDEF(.AREA.,{},$,{},{})",
+            string(name),
+            real(diameter / 2.0),
+            real(wall)
+        )),
+    }
+}
 
 impl Exporter<'_> {
     fn profile_def(&mut self, profile: Profile, name: &str) -> Ref {
-        match profile {
-            Profile::Rectangle { width, depth } => self.w.add(format!(
-                "IFCRECTANGLEPROFILEDEF(.AREA.,{},$,{},{})",
-                string(name),
-                real(width),
-                real(depth)
-            )),
-            Profile::Circle { diameter } => self.w.add(format!(
-                "IFCCIRCLEPROFILEDEF(.AREA.,{},$,{})",
-                string(name),
-                real(diameter / 2.0)
-            )),
-            Profile::IShape {
-                width,
-                depth,
-                web,
-                flange,
-            } => self.w.add(format!(
-                "IFCISHAPEPROFILEDEF(.AREA.,{},$,{},{},{},{},$,$,$)",
-                string(name),
-                real(width),
-                real(depth),
-                real(web),
-                real(flange)
-            )),
-            Profile::UShape {
-                width,
-                depth,
-                web,
-                flange,
-            } => self.w.add(format!(
-                "IFCUSHAPEPROFILEDEF(.AREA.,{},$,{},{},{},{},$,$,$)",
-                string(name),
-                real(depth),
-                real(width),
-                real(web),
-                real(flange)
-            )),
-            Profile::TShape {
-                width,
-                depth,
-                web,
-                flange,
-            } => self.w.add(format!(
-                "IFCTSHAPEPROFILEDEF(.AREA.,{},$,{},{},{},{},$,$,$,$,$)",
-                string(name),
-                real(depth),
-                real(width),
-                real(web),
-                real(flange)
-            )),
-            Profile::LShape {
-                width,
-                depth,
-                thickness,
-            } => self.w.add(format!(
-                "IFCLSHAPEPROFILEDEF(.AREA.,{},$,{},{},{},$,$,$)",
-                string(name),
-                real(depth),
-                real(width),
-                real(thickness)
-            )),
-            Profile::RectHollow { width, depth, wall } => self.w.add(format!(
-                "IFCRECTANGLEHOLLOWPROFILEDEF(.AREA.,{},$,{},{},{},$,$)",
-                string(name),
-                real(width),
-                real(depth),
-                real(wall)
-            )),
-            Profile::CircleHollow { diameter, wall } => self.w.add(format!(
-                "IFCCIRCLEHOLLOWPROFILEDEF(.AREA.,{},$,{},{})",
-                string(name),
-                real(diameter / 2.0),
-                real(wall)
-            )),
-        }
+        profile_entity(&mut self.w, profile, name)
     }
 
     /// Writes member types, columns and beams; adds them to the storeys.
