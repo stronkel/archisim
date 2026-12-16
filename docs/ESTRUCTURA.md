@@ -251,6 +251,8 @@ El cálculo es el de la estructura tal como queda: lo que se derriba (fase «Dem
   8. Alcance y limitaciones
 - **Planos de estructura** (Archivo → Exportar → Planos de estructura…, y en `archisim estructura` como `<proyecto>-planos-estructura.pdf`), en A3: cuadro de pilares y vigas, plano de cimentación con zapatas, vigas centradoras y pilotes, una planta de forjados por nivel con las viguetas, los negativos y los ábacos, y despiece de vigas. Lo que sale del armado propuesto (no dibujado) lleva un asterisco.
 
+- **Modelo analítico para otro programa** (Archivo → Exportar → «Modelo analítico de la estructura…», o `archisim analitico <proyecto> [modelo.ifc]`): la estructura como barras y nudos en IFC4 de análisis estructural, lo que lee CYPE 3D con Nuevo → «Introducción automática IFC» y otros programas de cálculo. Cada perfil del entramado (menos flejes y cartelas) y cada pilar o viga es una barra sobre su eje, con su sección (C, U, rectángulo de madera o la del tipo de pilar o viga); las barras que apoyan unas en otras se unen en un nudo aunque sus ejes no se toquen (un montante en su canal, un zuncho contra el muro), los nudos del pie de la estructura son apoyos articulados, y lo que no llega a un apoyo se deja fuera con un aviso. Sin cargas: las pone el calculista.
+
 ## 8. Lo que no hace (todavía)
 
 - **Plasticidad**: el cálculo es elástico, a propósito (es lo prudente para un programa de ayuda al proyecto).

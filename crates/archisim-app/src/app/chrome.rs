@@ -232,6 +232,13 @@ impl ArchiSimApp {
                     self.export_ifc(archisim_ifc::Schema::Ifc4);
                 }
                 if ui
+                    .add(shortcut_button("Modelo analítico de la estructura…", ".ifc"))
+                    .on_hover_text("Barras, nudos y apoyos del entramado y de los pilares y vigas, en IFC4 de análisis estructural, para empezar el cálculo en CYPE 3D u otro programa")
+                    .clicked()
+                {
+                    self.export_analytical();
+                }
+                if ui
                     .add(shortcut_button("Modelo 3D para render…", ".glb"))
                     .clicked()
                 {
@@ -501,6 +508,13 @@ impl ArchiSimApp {
                 .clicked()
             {
                 self.export_ifc(archisim_ifc::Schema::Ifc4);
+            }
+            if ui
+                .button("Exportar modelo analítico de la estructura (IFC)…")
+                .on_hover_text("Barras, nudos y apoyos del entramado y de los pilares y vigas, en IFC4 de análisis estructural, para empezar el cálculo en CYPE 3D u otro programa")
+                .clicked()
+            {
+                self.export_analytical();
             }
             if ui
                 .button("Exportar modelo 3D (glTF) para programas de render…")

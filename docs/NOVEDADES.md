@@ -8,6 +8,11 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+## 0.149.0
+
+- **Modelo analítico para el calculista**: Archivo → Exportar → «Modelo analítico de la estructura…» saca la estructura como barras, nudos y apoyos en IFC de análisis estructural (el que lee CYPE 3D), con la sección de cada perfil, para empezar el cálculo sin dibujarla otra vez.
+- **Guardar en la barra de arriba**, junto a Deshacer.
+
 ## 0.148.0
 
 - **Pilares y vigas de steel frame en el IFC**: sus perfiles van dentro de su pilar o su viga, como los de los muros, así que en un visor se eligen juntos.

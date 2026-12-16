@@ -501,6 +501,24 @@ impl ArchiSimApp {
     /// Deshacer and Rehacer, by the project's name. Held (or with the right
     /// button), Deshacer shows the history.
     fn undo_buttons(&mut self, ui: &mut Ui) {
+        // Save, without the keyboard (as in the classic bar).
+        let save_hint = if self.ed.is_modified() {
+            "Guardar (Ctrl S): hay cambios sin guardar"
+        } else {
+            "Guardar (Ctrl S)"
+        };
+        if super::widgets::icon_button_sized(
+            ui,
+            Icon::Save,
+            save_hint,
+            false,
+            Vec2::new(28.0, 26.0),
+            true,
+        )
+        .clicked()
+        {
+            self.save_quick();
+        }
         let undo_hint = match self.ed.undo_label() {
             Some(l) => format!("Deshacer «{l}» (Ctrl Z) · mantén pulsado: historial"),
             None => "Nada que deshacer".into(),

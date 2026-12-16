@@ -2063,6 +2063,55 @@ impl ArchiSimApp {
         }
     }
 
+    /// The structure's analytical model (IFC4, Structural Analysis View),
+    /// for the engineer's program to start from.
+    fn export_analytical(&mut self) {
+        let name = format!("{} · analítico.ifc", self.file_name_stem());
+        let options = archisim_ifc::ExportOptions {
+            file_name: name.clone(),
+            ..Default::default()
+        };
+        let model = self.ed.model().clone();
+        #[cfg(target_arch = "wasm32")]
+        {
+            let text = archisim_ifc::export_analytical(&model, &options);
+            crate::web::deliver(&name, text.as_bytes(), "application/x-step");
+            return;
+        }
+        #[allow(unreachable_code)]
+        {
+            let mut d = crate::file_dialog::FileDialog::new()
+                .set_title("Exportar modelo analítico de la estructura")
+                .add_filter("IFC", &["ifc"])
+                .set_file_name(name);
+            if let Some(dir) = self.start_dir() {
+                d = d.set_directory(dir);
+            }
+            if let Some(path) = d.save_file() {
+                let text = archisim_ifc::export_analytical(&model, &options);
+                let (nodes, supports, bars, loose) = archisim_ifc::analytical_counts(&model);
+                match std::fs::write(&path, text) {
+                    Ok(()) if bars == 0 => self.complain(
+                        "El modelo no tiene estructura que exportar: ni entramado ni pilares o vigas."
+                            .to_string(),
+                    ),
+                    Ok(()) => {
+                        let loose = if loose > 0 {
+                            format!(" {loose} barras sueltas, sin llegar a un apoyo, quedan fuera.")
+                        } else {
+                            String::new()
+                        };
+                        self.say(format!(
+                            "Modelo analítico exportado en {}: {bars} barras, {nodes} nudos, {supports} apoyos.{loose}",
+                            path.display()
+                        ))
+                    }
+                    Err(e) => self.complain(format!("No se pudo exportar: {e}.")),
+                }
+            }
+        }
+    }
+
     /// The project as a `.glb`, for D5, Twinmotion or Blender.
     fn export_glb(&mut self) {
         let mut d = crate::file_dialog::FileDialog::new()

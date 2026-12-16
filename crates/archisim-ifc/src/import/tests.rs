@@ -2194,3 +2194,40 @@ fn framed_posts_and_beams_hold_their_members() {
     assert!(model.columns().any(|x| x.guid == m.column(c).unwrap().guid));
     assert!(model.beams().any(|x| x.guid == m.beam(b).unwrap().guid));
 }
+
+/// The analytical model of a framed house: an IFC4 file with an
+/// `IfcStructuralAnalysisModel`, its nodes (some of them supports) and its
+/// bars with their sections, every bar joined to its two nodes.
+#[test]
+fn the_analytical_model_has_its_nodes_bars_and_sections() {
+    use archisim_core::{FrameMaterial, Framing};
+    let mut m = model();
+    let wt = m.walls().next().unwrap().wall_type;
+    m.set_type_framing(wt.0, Some(Framing::for_depth(FrameMaterial::Steel, 0.09)))
+        .unwrap();
+    let ifc = crate::export_analytical(
+        &m,
+        &ExportOptions {
+            timestamp: Some("2026-12-16T12:00:00".into()),
+            ..Default::default()
+        },
+    );
+    assert!(ifc.contains("FILE_SCHEMA(('IFC4'))"));
+    assert!(ifc.contains("StructuralAnalysisView"));
+    let file = crate::step_read::parse(&ifc).unwrap();
+    let count = |k: &str| file.of_kind(k).len();
+    assert_eq!(count("IFCSTRUCTURALANALYSISMODEL"), 1);
+    let (nodes, supports, bars, _) = crate::analytical_counts(&m);
+    assert_eq!(count("IFCSTRUCTURALPOINTCONNECTION"), nodes);
+    assert_eq!(count("IFCSTRUCTURALCURVEMEMBER"), bars);
+    assert_eq!(count("IFCRELCONNECTSSTRUCTURALMEMBER"), 2 * bars);
+    assert!(supports > 0 && bars > 50, "{nodes} {supports} {bars}");
+    assert!(count("IFCCSHAPEPROFILEDEF") > 0 && count("IFCUSHAPEPROFILEDEF") > 0);
+    // Every bar has a section.
+    let with_section: usize = file
+        .of_kind("IFCRELASSOCIATESMATERIAL")
+        .iter()
+        .map(|id| file.get(*id).unwrap().arg(4).as_list().len())
+        .sum();
+    assert_eq!(with_section, bars);
+}
