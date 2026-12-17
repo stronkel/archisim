@@ -66,7 +66,7 @@ pub struct SteelOptions {
 impl Default for SteelOptions {
     fn default() -> Self {
         SteelOptions {
-            system: SteelSystem::Lattice,
+            system: SteelSystem::Corners,
             walls: true,
             partitions: false,
             floors: true,

@@ -82,10 +82,13 @@ pub enum Role {
     Stringer,
     /// A track under a tread or across a landing of a steel frame stair.
     Tread,
+    /// A post or diagonal of a floor's rim made a truss (its chords stay
+    /// rims): it bears on the wall under it, so it is no spanning truss.
+    RimWeb,
 }
 
 impl Role {
-    pub const ALL: [Role; 29] = [
+    pub const ALL: [Role; 30] = [
         Role::BottomTrack,
         Role::TopTrack,
         Role::TopPlate,
@@ -115,6 +118,7 @@ impl Role {
         Role::Knee,
         Role::Stringer,
         Role::Tread,
+        Role::RimWeb,
     ];
 
     /// Its name, as each trade calls it.
@@ -155,6 +159,7 @@ impl Role {
             Role::Knee => "Tornapunta",
             Role::Stringer => "Zanca",
             Role::Tread => "Soporte de peldaño",
+            Role::RimWeb => "Montante o diagonal del zuncho",
         }
     }
 
@@ -168,6 +173,7 @@ impl Role {
                 | Role::SillTrack
                 | Role::Noggin
                 | Role::Rim
+                | Role::RimWeb
                 | Role::Blocking
                 | Role::RoofRim
         )
@@ -1890,8 +1896,20 @@ pub fn slab_members(model: &Model, id: archisim_core::SlabId) -> Vec<Member> {
             .flat_map(|j| {
                 // The rims too: the edge of the floor is a truss as deep
                 // as the joists, the band of V webs of the photographs.
-                if j.role == Role::Joist || j.role == Role::Rim {
+                if j.role == Role::Joist {
                     floor_truss(&j, &f.track, j.section.depth)
+                } else if j.role == Role::Rim {
+                    floor_truss(&j, &f.track, j.section.depth)
+                        .into_iter()
+                        .map(|mut x| {
+                            x.role = match x.role {
+                                Role::Chord => Role::Rim,
+                                Role::Web => Role::RimWeb,
+                                r => r,
+                            };
+                            x
+                        })
+                        .collect()
                 } else {
                     vec![j]
                 }
@@ -4028,8 +4046,9 @@ pub(crate) mod tests {
         // Trusses: the rims too, the band of V webs round the floor.
         set(&mut m, &|l| l.joists = JoistKind::Truss);
         assert_eq!(joists(&m, Role::Joist), 0);
-        assert_eq!(joists(&m, Role::Rim), 0);
-        assert_eq!(joists(&m, Role::Chord), (plain + rims) * 2);
+        assert_eq!(joists(&m, Role::Rim), rims * 2);
+        assert!(joists(&m, Role::RimWeb) > rims * 2);
+        assert_eq!(joists(&m, Role::Chord), plain * 2);
         assert!(joists(&m, Role::Web) > plain * 6);
         for x in slab_members(&m, slab)
             .iter()
