@@ -3425,8 +3425,8 @@ mod tests {
             Err(FileError::NotAProject)
         ));
         assert!(matches!(
-            edited("\"version\": 138", "\"version\": 138"),
-            Err(FileError::TooNew { version: 138 })
+            edited("\"version\": 138", "\"version\": 139"),
+            Err(FileError::TooNew { version: 139 })
         ));
         assert!(matches!(
             edited("\"version\": 138", "\"version\": 0"),
