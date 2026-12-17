@@ -141,6 +141,9 @@ fn dot(a: P3, b: P3) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
+/// Corners closer than this are one corner for [`triangulate`].
+const SAME_CORNER: f64 = 1e-6;
+
 /// Ear-clipping triangulation of a simple counter-clockwise polygon.
 /// Returns index triples, counter-clockwise.
 pub fn triangulate(poly: &[Point2]) -> Vec<[usize; 3]> {
@@ -148,7 +151,26 @@ pub fn triangulate(poly: &[Point2]) -> Vec<[usize; 3]> {
     if n < 3 {
         return Vec::new();
     }
-    let mut idx: Vec<usize> = (0..n).collect();
+    // Corners a hair apart (the steps a boolean in single precision leaves,
+    // 1e-8 m) are one corner: kept, they make a reflex corner of nothing
+    // that the clipping below cannot get past, and it ends closing the
+    // polygon across a notch.
+    let mut idx: Vec<usize> = Vec::with_capacity(n);
+    for i in 0..n {
+        if idx
+            .last()
+            .is_some_and(|&j: &usize| (poly[i] - poly[j]).length() < SAME_CORNER)
+        {
+            continue;
+        }
+        idx.push(i);
+    }
+    while idx.len() > 1 && (poly[idx[0]] - poly[*idx.last().unwrap()]).length() < SAME_CORNER {
+        idx.pop();
+    }
+    if idx.len() < 3 {
+        return Vec::new();
+    }
     let mut out = Vec::with_capacity(n - 2);
     let area2 = |a: Point2, b: Point2, c: Point2| (b - a).cross(c - a);
     let inside = |p: Point2, a: Point2, b: Point2, c: Point2| {
@@ -7087,6 +7109,39 @@ pub fn level_solids(model: &Model, level: LevelId) -> Vec<Solid> {
 mod tests {
     use super::*;
     use crate::wall_geometry;
+
+    /// A step of a hundredth of a micron, as a boolean leaves at a notch,
+    /// does not close the slab across the notch: every triangle keeps the
+    /// polygon's turn and they add up to its area.
+    #[test]
+    fn a_hair_step_does_not_bridge_a_notch() {
+        let p = |x: f64, y: f64| Point2::new(x, y);
+        let poly = vec![
+            p(0.17, 16.03),
+            p(0.17, 4.37),
+            p(1.9326, 4.37),
+            p(1.6326, 0.17),
+            p(8.73, 0.17),
+            p(8.73, 12.33),
+            p(4.115658, 12.33),
+            p(4.115658, 12.330000015),
+            p(4.415658, 16.03),
+        ];
+        let tris = triangulate(&poly);
+        let mut area = 0.0;
+        for [a, b, c] in tris {
+            let t = (poly[b] - poly[a]).cross(poly[c] - poly[a]) / 2.0;
+            assert!(t > -1e-12, "a triangle turns the wrong way: {t}");
+            area += t;
+        }
+        let whole: f64 = (0..poly.len())
+            .map(|i| {
+                poly[i].x * poly[(i + 1) % poly.len()].y - poly[(i + 1) % poly.len()].x * poly[i].y
+            })
+            .sum::<f64>()
+            / 2.0;
+        assert!((area - whole).abs() < 1e-6, "{area} vs {whole}");
+    }
 
     /// R19: painting one face of a volume colours that face only.
     #[test]

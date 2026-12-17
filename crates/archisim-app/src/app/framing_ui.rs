@@ -715,6 +715,7 @@ impl super::ArchiSimApp {
         let mut table = false;
         let mut between = false;
         let mut elevation = false;
+        let mut by_hand = false;
         let title = if walls.len() > 1 {
             format!("Entramado de estos {} muros", walls.len())
         } else {
@@ -722,6 +723,53 @@ impl super::ArchiSimApp {
         };
         props::group(ui, "wall-frame-edits", &title, |ui| {
             let mut e = now.clone();
+            // Its own bracing, and the frame drawn whole by hand.
+            props::row(
+                ui,
+                "Arriostramiento",
+                "Cómo se arriostra este muro; «Como el tipo» toma el de su tipo",
+                |ui, w| {
+                    let mut all: Vec<(Option<archisim_core::Bracing>, &str)> =
+                        vec![(None, "Como el tipo")];
+                    all.extend(
+                        archisim_core::Bracing::ALL
+                            .iter()
+                            .map(|b| (Some(*b), b.name())),
+                    );
+                    e.bracing =
+                        props::choice(ui, ("wall-frame-bracing", id.0), w, now.bracing, &all);
+                },
+            );
+            props::row(ui, "", "", |ui, _| {
+                let label = if now.own {
+                    "Seguir dibujándolo cara a cara…"
+                } else {
+                    "Dibujar el entramado cara a cara…"
+                };
+                if ui
+                    .button(label)
+                    .on_hover_text("Todo el entramado del muro como líneas sobre su alzado visto desde fuera: montantes, diagonales, travesaños, flejes y placas. Muévelas, bórralas, cópialas en serie o dibuja nuevas con las órdenes de siempre y pulsa Aceptar; desde entonces el muro tiene el entramado que dibujaste")
+                    .clicked()
+                {
+                    by_hand = true;
+                }
+                if now.own
+                    && ui
+                        .button("Volver al entramado del tipo")
+                        .on_hover_text("Quita el entramado dibujado a mano: el muro vuelve a tener el de su tipo, con sus cambios")
+                        .clicked()
+                {
+                    e.own = false;
+                    e.pieces.clear();
+                }
+            });
+            if now.own {
+                ui.label(
+                    egui::RichText::new("Dibujado a mano: el entramado es el de sus piezas.")
+                        .size(11.0)
+                        .weak(),
+                );
+            }
             for (name, hint, key, list) in LISTS {
                 props::row(ui, name, hint, |ui, w| {
                     let mem = egui::Id::unique(("wall-frame-edit", key, id.0));
@@ -850,6 +898,10 @@ impl super::ArchiSimApp {
         }
         if elevation {
             self.start_sketch(crate::sketch::SketchTarget::FramePieces(id));
+            return;
+        }
+        if by_hand {
+            self.start_sketch(crate::sketch::SketchTarget::Frame(id));
             return;
         }
         if between {

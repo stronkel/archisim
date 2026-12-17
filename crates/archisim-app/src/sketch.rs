@@ -48,6 +48,11 @@ pub enum SketchTarget {
     /// and plates put by hand), drawn on its elevation seen from outside:
     /// one line each, moved and stretched with the drawing orders.
     FramePieces(archisim_core::WallId),
+    /// The whole light frame of a wall drawn face to face: every member
+    /// laid out from its type (or drawn before) as a line on its
+    /// elevation seen from outside; once accepted the wall's frame is
+    /// what was drawn.
+    Frame(archisim_core::WallId),
 }
 
 /// A contour being edited.
@@ -187,12 +192,14 @@ impl Sketch {
                     new_kind: archisim_core::LooseKind::Stud,
                 });
             }
-            SketchTarget::FramePieces(w) => {
+            SketchTarget::FramePieces(w) | SketchTarget::Frame(w) => {
                 model.type_framing(model.wall(w)?.wall_type.0)?;
-                let pieces = model
-                    .frame_edits(w)
-                    .map(|e| e.pieces.clone())
-                    .unwrap_or_default();
+                let edits = model.frame_edits(w).cloned().unwrap_or_default();
+                let pieces = if matches!(target, SketchTarget::Frame(_)) && !edits.own {
+                    frame_as_pieces(model, w)
+                } else {
+                    edits.pieces
+                };
                 return Some(Sketch {
                     target,
                     loops: pieces
@@ -340,12 +347,16 @@ impl Sketch {
                 | SketchTarget::BoardFace(..)
                 | SketchTarget::BoardPlan(..)
                 | SketchTarget::FramePieces(_)
+                | SketchTarget::Frame(_)
         )
     }
 
     /// Whether it is a wall's loose frame pieces, one line each.
     pub fn is_loose(&self) -> bool {
-        matches!(self.target, SketchTarget::FramePieces(_))
+        matches!(
+            self.target,
+            SketchTarget::FramePieces(_) | SketchTarget::Frame(_)
+        )
     }
 
     /// Whether it is loose joint lines, any number of them (a face
@@ -368,7 +379,7 @@ impl Sketch {
     /// Puts the sketch into the model: the element's contour as sketched.
     /// The model checks it (a crossing outline, a hole outside the slab).
     pub fn apply(&self, m: &mut Model) -> Result<(), SketchError> {
-        if let SketchTarget::FramePieces(w) = self.target {
+        if let SketchTarget::FramePieces(w) | SketchTarget::Frame(w) = self.target {
             let lines: Vec<(Point2, Point2)> = self
                 .loops
                 .iter()
@@ -377,6 +388,9 @@ impl Sketch {
                 .collect();
             let mut edits = m.frame_edits(w).cloned().unwrap_or_default();
             edits.pieces = loose_pieces(&lines, &self.pieces, self.new_kind);
+            if matches!(self.target, SketchTarget::Frame(_)) {
+                edits.own = true;
+            }
             return m.set_frame_edits(w, edits).map_err(SketchError::Model);
         }
         if let SketchTarget::BoardFace(w, layer) = self.target {
@@ -539,6 +553,7 @@ impl Sketch {
             | SketchTarget::BoardFace(..)
             | SketchTarget::BoardPlan(..)
             | SketchTarget::FramePieces(_)
+            | SketchTarget::Frame(_)
             | SketchTarget::Road(_)
             | SketchTarget::RoadEdges(_) => {}
             SketchTarget::TerrainPad(id, i) => {
@@ -838,7 +853,8 @@ impl Sketch {
             SketchTarget::WallFace(w, _)
             | SketchTarget::WallProfile(w)
             | SketchTarget::BoardFace(w, _)
-            | SketchTarget::FramePieces(w) => crate::pick::Element::Wall(w),
+            | SketchTarget::FramePieces(w)
+            | SketchTarget::Frame(w) => crate::pick::Element::Wall(w),
             SketchTarget::Road(id) | SketchTarget::RoadEdges(id) => crate::pick::Element::Road(id),
             SketchTarget::BoardPlan(archisim_core::PlanHost::Slab(id), _) => {
                 crate::pick::Element::Slab(id)
@@ -891,6 +907,43 @@ fn segment_distance(p: Point2, a: Point2, b: Point2) -> f64 {
 /// The loose frame pieces of the lines of a sketch: each line takes the
 /// kind of the piece it was (the nearest by its ends, either way round,
 /// each piece once), and the lines left over, `new_kind`.
+/// A wall's frame as laid out (from its type and its changes) as loose
+/// pieces on its elevation: the studs and diagonals as profiles like the
+/// studs, tracks, noggins and headers like the tracks, the straps and
+/// gussets flat, each by its axis along the wall and up from its base.
+pub fn frame_as_pieces(m: &Model, w: archisim_core::WallId) -> Vec<archisim_core::LoosePiece> {
+    use archisim_core::LooseKind;
+    use archisim_geom::framing::Role;
+    let Some(wall) = m.wall(w) else {
+        return Vec::new();
+    };
+    let base = m.level(wall.level).map_or(0.0, |l| l.elevation) + wall.base_offset;
+    archisim_geom::framing::wall_members(m, w)
+        .into_iter()
+        .filter_map(|x| {
+            let kind = match x.role {
+                Role::BottomTrack
+                | Role::TopTrack
+                | Role::TopPlate
+                | Role::Header
+                | Role::SillTrack
+                | Role::Noggin
+                | Role::Blocking => LooseKind::Track,
+                Role::Strap | Role::Brace => LooseKind::Strap,
+                Role::Gusset => LooseKind::Plate,
+                _ => LooseKind::Stud,
+            };
+            let from = (x.along[0], x.start[2] - base);
+            let to = (x.along[1], x.end[2] - base);
+            ((from.0 - to.0).hypot(from.1 - to.1) > 0.02).then_some(archisim_core::LoosePiece {
+                kind,
+                from,
+                to,
+            })
+        })
+        .collect()
+}
+
 pub fn loose_pieces(
     lines: &[(Point2, Point2)],
     was: &[archisim_core::LoosePiece],
@@ -919,7 +972,18 @@ pub fn loose_pieces(
         .iter()
         .zip(kind)
         .map(|((a, b), k)| archisim_core::LoosePiece {
-            kind: k.unwrap_or(new_kind),
+            // A new line lying flat is a track, unless another kind is
+            // asked for.
+            kind: k.unwrap_or(
+                if new_kind == archisim_core::LooseKind::Stud
+                    && (b.y - a.y).abs() < 0.01
+                    && (b.x - a.x).abs() > 0.05
+                {
+                    archisim_core::LooseKind::Track
+                } else {
+                    new_kind
+                },
+            ),
             from: (a.x, a.y),
             to: (b.x, b.y),
         })

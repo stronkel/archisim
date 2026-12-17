@@ -15078,6 +15078,100 @@ fn loose_frame_pieces_move_on_the_elevation() {
     assert!((e.pieces[0].from.0 - 2.0).abs() < 1e-9);
 }
 
+/// The whole frame of a wall drawn face to face: every member a line on
+/// its elevation; taking two away and adding a diagonal makes the wall's
+/// frame what was drawn, and «Volver al entramado del tipo» lays it out
+/// again.
+#[test]
+fn a_frame_is_drawn_face_to_face() {
+    let mut ed = Editor::new_project();
+    let level = ed.level;
+    let wall_type = ed.model().wall_types().next().unwrap().id;
+    let wall = ed
+        .transact("Muro", |m| {
+            archisim_library::frame_material(m, archisim_core::FrameMaterial::Steel);
+            let mut f = archisim_core::Framing::steel();
+            f.layout.bracing = archisim_core::Bracing::Corners;
+            m.set_type_framing(wall_type.0, Some(f))?;
+            m.add_wall(archisim_core::NewWall {
+                wall_type,
+                level,
+                start: Point2::new(0.0, 0.0),
+                end: Point2::new(6.0, 0.0),
+                reference: archisim_core::ReferenceLine::Center,
+                height: 2.7,
+                base_offset: 0.0,
+                bulge: 0.0,
+                top: archisim_core::WallTop::Unconnected,
+            })
+        })
+        .unwrap();
+    let laid_out = archisim_geom::framing::wall_members(h_model(&ed), wall).len();
+    let mut h = Harness::new(ed);
+    h.frame();
+    h.app.start_sketch(crate::sketch::SketchTarget::Frame(wall));
+    h.frame();
+    let ViewMode::Drafting(v) = h.app.mode else {
+        panic!("drawn on the wall's elevation");
+    };
+    let view = archisim_core::ViewRef::Drafting(v);
+    let layer = h.model().draw_layer_by_name("Boceto").unwrap().id;
+    let lines: Vec<_> = h
+        .model()
+        .drafts_in(view)
+        .filter(|d| d.layer == layer)
+        .map(|d| d.id)
+        .collect();
+    assert_eq!(lines.len(), laid_out, "every member a line");
+    h.app
+        .ed
+        .transact("Editar", |m| {
+            m.remove_draft(lines[0])?;
+            m.remove_draft(lines[1])?;
+            m.add_draft(archisim_core::NewDraft::new(
+                view,
+                layer,
+                archisim_core::Shape::Line {
+                    a: p(1.0, 0.05),
+                    b: p(2.0, 2.6),
+                },
+            ))?;
+            Ok(())
+        })
+        .unwrap();
+    h.frame();
+    h.key(Key::Enter);
+    assert!(
+        h.app.sketch.is_none(),
+        "{:?}",
+        h.app.message.as_ref().map(|m| &m.text)
+    );
+    assert_eq!(h.app.ed.undo_label(), Some("Entramado dibujado a mano"));
+    let e = h.model().frame_edits(wall).unwrap().clone();
+    assert!(e.own);
+    assert_eq!(e.pieces.len(), laid_out - 1);
+    let members = archisim_geom::framing::wall_members(h.model(), wall);
+    assert_eq!(members.len(), laid_out - 1, "the frame is what was drawn");
+    assert!(members
+        .iter()
+        .any(|x| x.role == archisim_geom::framing::Role::Diagonal));
+    // Back to the type's.
+    h.app
+        .ed
+        .transact("Volver", |m| {
+            m.set_frame_edits(wall, archisim_core::FrameEdits::default())
+        })
+        .unwrap();
+    assert_eq!(
+        archisim_geom::framing::wall_members(h.model(), wall).len(),
+        laid_out
+    );
+}
+
+fn h_model(ed: &Editor) -> &archisim_core::Model {
+    ed.model()
+}
+
 #[test]
 fn a_recent_project_opened_from_the_start_screen_is_drawn() {
     let dir = std::env::temp_dir().join(format!("archisim-recent-{}", std::process::id()));
