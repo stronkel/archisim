@@ -104,6 +104,13 @@ fn wall_references(m: &archisim_core::Model, target: SketchTarget) -> Vec<Vec<Po
     if let SketchTarget::FramePieces(w) = target {
         return frame_references(m, w);
     }
+    if let SketchTarget::Frame(w) = target {
+        // Drawn whole: only the face and its holes behind.
+        let mut refs = frame_references(m, w);
+        let holes = m.openings().filter(|o| o.wall == w).count();
+        refs.truncate(1 + holes);
+        return refs;
+    }
     let (w, up) = match target {
         SketchTarget::WallFace(w, _) | SketchTarget::BoardFace(w, _) => (w, 0.0),
         SketchTarget::WallProfile(w) => (w, 1.0),
@@ -296,7 +303,8 @@ impl ArchiSimApp {
         let mirror = match sketch.target {
             SketchTarget::WallFace(w, archisim_core::FaceSide::Exterior)
             | SketchTarget::BoardFace(w, _)
-            | SketchTarget::FramePieces(w) => self.ed.model().wall(w).map(|w| w.length()),
+            | SketchTarget::FramePieces(w)
+            | SketchTarget::Frame(w) => self.ed.model().wall(w).map(|w| w.length()),
             _ => None,
         };
         let title = match sketch.target {
@@ -319,6 +327,7 @@ impl ArchiSimApp {
                 board_layer_name(self.ed.model(), w, layer)
             ),
             SketchTarget::FramePieces(w) => format!("Piezas sueltas · muro {}", w.0),
+            SketchTarget::Frame(w) => format!("Entramado cara a cara · muro {}", w.0),
             SketchTarget::Zones(..) => "Boceto · cara".to_string(),
             SketchTarget::BoardPlan(..) => format!(
                 "Despiece en planta · {}",
@@ -542,6 +551,7 @@ impl ArchiSimApp {
                     SketchTarget::RoadEdges(_) => "Editar bordillos y fachadas",
                     SketchTarget::BoardFace(..) | SketchTarget::BoardPlan(..) => "Despiece a mano",
                     SketchTarget::FramePieces(_) => "Piezas sueltas del entramado",
+                    SketchTarget::Frame(_) => "Entramado dibujado a mano",
                     _ if zones => "Dividir cara",
                     _ => "Editar contorno",
                 };
@@ -553,6 +563,7 @@ impl ArchiSimApp {
                     SketchTarget::BoardFace(..) => "Despiece a mano guardado: placas, compra, fábrica y 3D lo siguen.",
                     SketchTarget::BoardPlan(..) => "Despiece a mano guardado: placas, compra y fábrica lo siguen.",
                     SketchTarget::FramePieces(_) => "Piezas sueltas colocadas: el entramado, el despiece y la fábrica las siguen.",
+                    SketchTarget::Frame(_) => "Entramado dibujado: el 3D, el IFC, el despiece y la fábrica son ya lo que has dibujado.",
                     _ if zones => "Cara dividida: pinta cada zona con Pintar.",
                     _ => "Contorno cambiado.",
                 };
@@ -692,6 +703,7 @@ impl ArchiSimApp {
             }
             SketchTarget::BoardPlan(..) => "despiece a mano del falso techo (en planta)",
             SketchTarget::FramePieces(_) => "piezas sueltas del entramado (vista desde fuera)",
+            SketchTarget::Frame(_) => "entramado del muro, pieza a pieza (vista desde fuera)",
         };
         let note = if st.sketch.is_joints() {
             match st.piece {
@@ -702,8 +714,10 @@ impl ArchiSimApp {
                 Some(PieceMode::Step) => "Clic en un punto (una jamba, un borde, una junta: se engancha): juntas a ese paso hasta los dos bordes de la cara.",
                 None => "Cada línea es una junta: corta las piezas que cruza de lado a lado (llévala hasta otra junta o el borde). Luego pinta piezas o márcalas en obra.",
             }
+        } else if matches!(st.sketch.target, SketchTarget::Frame(_)) {
+            "Cada línea es una pieza del entramado, de un extremo a otro: bórrala, muévela, cópiala en serie o dibuja nuevas con las órdenes de siempre. Las líneas nuevas de pie o inclinadas son montantes o diagonales, las tumbadas travesaños; su clase se cambia después en las propiedades del muro. Al aceptar, el muro tiene el entramado dibujado."
         } else if st.sketch.is_loose() {
-            "Cada línea es una pieza, de un extremo a otro: muévela con Mover o arrastrándola, estira sus extremos con los pinzamientos o con su cota. Las líneas nuevas son montantes; su clase se cambia después en las propiedades del muro. En gris, el entramado y los huecos."
+            "Cada línea es una pieza, de un extremo a otro: muévela con Mover o arrastrándola, estira sus extremos con los pinzamientos o con su cota. Las líneas nuevas de pie son montantes y las tumbadas travesaños; su clase se cambia después en las propiedades del muro. En gris, el entramado y los huecos."
         } else if matches!(st.sketch.target, SketchTarget::RoadEdges(_)) {
             "Cuatro líneas abiertas, de un extremo de la calle al otro: bordillo y fachada de cada lado. Donde las muevas, la calle cambia de sección con su transición; la calzada se queda en su sitio."
         } else if matches!(st.sketch.target, SketchTarget::Road(_)) {

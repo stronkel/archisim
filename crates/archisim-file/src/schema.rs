@@ -4871,6 +4871,8 @@ impl ProjectFile {
                             to: [p.to.0, p.to.1],
                         })
                         .collect(),
+                    own: e.own,
+                    bracing: e.bracing.map(|b| b.code().to_string()),
                 })
                 .collect(),
             floor_systems: p
@@ -5528,6 +5530,15 @@ impl ProjectFile {
                             })
                         })
                         .collect::<Result<Vec<_>, FileError>>()?;
+                    let bracing = match &e.bracing {
+                        None => None,
+                        Some(code) => Some(core::Bracing::from_code(code).ok_or_else(|| {
+                            FileError::Value {
+                                element: format!("framing of wall {}", e.wall),
+                                message: format!("bracing «{code}»"),
+                            }
+                        })?),
+                    };
                     Ok((
                         core::WallId(e.wall),
                         core::FrameEdits {
@@ -5537,6 +5548,8 @@ impl ProjectFile {
                             rows: e.rows,
                             splits: e.splits,
                             pieces,
+                            own: e.own,
+                            bracing,
                         },
                     ))
                 })
@@ -6848,6 +6861,12 @@ pub(crate) struct FrameEditsOf {
     pub splits: Vec<f64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pieces: Vec<LoosePieceOf>,
+    /// Drawn by hand: only its pieces (version 138).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub own: bool,
+    /// Its own bracing (version 138): a `Bracing` code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bracing: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

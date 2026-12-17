@@ -82,10 +82,13 @@ pub enum Role {
     Stringer,
     /// A track under a tread or across a landing of a steel frame stair.
     Tread,
+    /// A post or diagonal of a floor's rim made a truss (its chords stay
+    /// rims): it bears on the wall under it, so it is no spanning truss.
+    RimWeb,
 }
 
 impl Role {
-    pub const ALL: [Role; 29] = [
+    pub const ALL: [Role; 30] = [
         Role::BottomTrack,
         Role::TopTrack,
         Role::TopPlate,
@@ -115,6 +118,7 @@ impl Role {
         Role::Knee,
         Role::Stringer,
         Role::Tread,
+        Role::RimWeb,
     ];
 
     /// Its name, as each trade calls it.
@@ -155,6 +159,7 @@ impl Role {
             Role::Knee => "Tornapunta",
             Role::Stringer => "Zanca",
             Role::Tread => "Soporte de peldaño",
+            Role::RimWeb => "Montante o diagonal del zuncho",
         }
     }
 
@@ -168,6 +173,7 @@ impl Role {
                 | Role::SillTrack
                 | Role::Noggin
                 | Role::Rim
+                | Role::RimWeb
                 | Role::Blocking
                 | Role::RoofRim
         )
@@ -617,6 +623,9 @@ pub fn header_section(f: &Framing, span: f64, room: f64) -> FrameSection {
 /// The members of a framed wall (none if its type is not framed), panel
 /// by panel. Straight or curved; its top follows its profile or the roof
 /// it is trimmed under (gables, lean-tos).
+/// The narrowest stretch of wall that gets diagonals to its corners.
+const CORNER_BRACE_MIN: f64 = 0.5;
+
 pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
     let Some(w) = model.wall(id) else {
         return Vec::new();
@@ -680,7 +689,10 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
     );
     let beside = (jacks + kings + 0.5) * sw;
     let in_hole = |u: f64| holes.iter().any(|h| u > h.0 - beside && u < h.1 + beside);
-    let lay_out = f.layout;
+    let mut lay_out = f.layout;
+    if let Some(b) = edits.bracing {
+        lay_out.bracing = b;
+    }
     // Which way the studs open: along the wall, or back (flipped).
     let open_k = if lay_out.flipped { -1.0 } else { 1.0 };
     // The regular studs, at the spacing from the start (or from the
@@ -1096,6 +1108,87 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
                 );
             }
         }
+        // Diagonals to the corners: from the top of the stud at each end
+        // of a stretch clear of holes (the end of the panel, a jamb, a T)
+        // down to the bottom track a stud or more inwards, as the walls of
+        // light steel framing are braced where a pillar would stand. They
+        // run whole from corner to track: the rows of blocking stop at
+        // them. Each: where along the wall and how high at its two ends.
+        let mut corner_braces: Vec<((f64, f64), (f64, f64))> = Vec::new();
+        if lay_out.bracing == Bracing::Corners && !line.curved {
+            let mut full: Vec<f64> = studs
+                .iter()
+                .filter(|s| (s.1 - stud_lo).abs() < 1e-6 && (s.2 - stud_hi(s.0)).abs() < 1e-6)
+                .map(|s| s.0)
+                .collect();
+            full.sort_by(f64::total_cmp);
+            full.dedup_by(|x, y| (*x - *y).abs() < sw * 1.2);
+            // The stretches: the panel less its holes, broken at the Ts.
+            let mut breaks: Vec<(f64, f64)> = header_spans.iter().map(|h| (h.0, h.1)).collect();
+            breaks.extend(posts.iter().map(|&u| (u, u)));
+            breaks.sort_by(|x, y| x.0.total_cmp(&y.0));
+            let mut stretches = Vec::new();
+            let mut from = pa;
+            for (b0, b1) in breaks {
+                if b0 > from {
+                    stretches.push((from, b0.min(pb)));
+                }
+                from = from.max(b1);
+            }
+            if pb > from {
+                stretches.push((from, pb));
+            }
+            for (c0, c1) in stretches {
+                let ends: Vec<f64> = full
+                    .iter()
+                    .copied()
+                    .filter(|&u| u >= c0 - sw && u <= c1 + sw)
+                    .collect();
+                let (Some(&e0), Some(&e1)) = (ends.first(), ends.last()) else {
+                    continue;
+                };
+                let width = e1 - e0;
+                if width < CORNER_BRACE_MIN {
+                    continue;
+                }
+                let high = stud_hi(e0).min(stud_hi(e1));
+                // About 55° when there is room; meeting in a V when not.
+                let reach = ((high - stud_lo) * 0.7).min(width / 2.0);
+                for (end, inward) in [(e0, 1.0), (e1, -1.0)] {
+                    let goal = end + inward * reach;
+                    let Some(&foot) = ends
+                        .iter()
+                        .filter(|&&u| (u - end) * inward > sw)
+                        .min_by(|a, b| (*a - goal).abs().total_cmp(&(*b - goal).abs()))
+                    else {
+                        continue;
+                    };
+                    let top = stud_hi(end) - tw * 0.5;
+                    corner_braces.push(((end, top), (foot, stud_lo)));
+                    let (p0, p1) = (at(end, top), at(foot, stud_lo));
+                    let axis = sub(p1, p0);
+                    let open = cross(n3(end), axis);
+                    let open = mul(open, 1.0 / len(open).max(1e-9));
+                    push(
+                        Role::Diagonal,
+                        (end.min(foot), if end < foot { p0 } else { p1 }),
+                        (end.max(foot), if end < foot { p1 } else { p0 }),
+                        n3((end + foot) / 2.0),
+                        open,
+                        pi,
+                        None,
+                    );
+                }
+            }
+        }
+        // Where along the wall the corner diagonals cross the height `z`.
+        let crossings = |z: f64| -> Vec<f64> {
+            corner_braces
+                .iter()
+                .filter(|((_, za), (_, zb))| z < za.max(*zb) && z > za.min(*zb))
+                .map(|((ua, za), (ub, zb))| ua + (ub - ua) * (z - za) / (zb - za))
+                .collect()
+        };
         // Rows of blocking between the full-height studs, evenly up the
         // wall: noggins (in line or alternately higher) and straps.
         let rows = lay_out.block_rows(f.noggins);
@@ -1146,15 +1239,33 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
                         {
                             continue;
                         }
-                        push(
-                            Role::Noggin,
-                            (s0, at(s0, z)),
-                            (s1, at(s1, z)),
-                            n3((s0 + s1) / 2.0),
-                            UP,
-                            pi,
-                            None,
-                        );
+                        // Stopped at a corner diagonal that crosses it.
+                        let gap = sw * 0.75;
+                        let mut pieces = vec![(s0, s1)];
+                        for c in crossings(z) {
+                            pieces = pieces
+                                .into_iter()
+                                .flat_map(|(a, b)| {
+                                    if c > a && c < b {
+                                        vec![(a, c - gap), (c + gap, b)]
+                                    } else {
+                                        vec![(a, b)]
+                                    }
+                                })
+                                .filter(|(a, b)| b - a > 0.05)
+                                .collect();
+                        }
+                        for (n0, n1) in pieces {
+                            push(
+                                Role::Noggin,
+                                (n0, at(n0, z)),
+                                (n1, at(n1, z)),
+                                n3((n0 + n1) / 2.0),
+                                UP,
+                                pi,
+                                None,
+                            );
+                        }
                     }
                 }
                 if lay_out.blocking.straps() {
@@ -1196,7 +1307,7 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
         // A St Andrew's cross of straps over each panel clear of holes,
         // with a gusset plate at each end.
         let faces: &[f64] = match lay_out.bracing {
-            Bracing::None | Bracing::Lattice => &[],
+            Bracing::None | Bracing::Lattice | Bracing::Corners => &[],
             Bracing::OneFace => &[-1.0],
             Bracing::BothFaces => &[-1.0, 1.0],
         };
@@ -1416,7 +1527,39 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
             }
         }
     }
-    // The pieces put by hand.
+    // Drawn by hand: only the pieces.
+    if edits.own {
+        out.clear();
+    }
+    // The pieces put by hand. Drawn whole by hand, they take their
+    // part by where they stand: a slanting stud is a diagonal, a track at
+    // the foot or the head of the wall its bottom or top track.
+    let (foot, head) = edits
+        .pieces
+        .iter()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), p| {
+            (lo.min(p.from.1.min(p.to.1)), hi.max(p.from.1.max(p.to.1)))
+        });
+    let own_role = |p: &archisim_core::LoosePiece, role: Role| -> Role {
+        if !edits.own {
+            return role;
+        }
+        let (dx, dz) = ((p.to.0 - p.from.0).abs(), (p.to.1 - p.from.1).abs());
+        match p.kind {
+            archisim_core::LooseKind::Stud if dx > 0.02 && dz > 0.02 => Role::Diagonal,
+            archisim_core::LooseKind::Track if dz < 0.01 => {
+                let z = (p.from.1 + p.to.1) / 2.0;
+                if z < foot + 0.01 {
+                    Role::BottomTrack
+                } else if z > head - 0.01 {
+                    Role::TopTrack
+                } else {
+                    Role::Noggin
+                }
+            }
+            _ => role,
+        }
+    };
     for p in &edits.pieces {
         let (a, b) = (p.from, p.to);
         let (pa, pb) = (at(a.0, base + a.1), at(b.0, base + b.1));
@@ -1457,7 +1600,7 @@ pub fn wall_members(model: &Model, id: WallId) -> Vec<Member> {
         };
         out.push(Member {
             owner,
-            role,
+            role: own_role(p, role),
             material: f.material,
             section,
             start,
@@ -1751,8 +1894,22 @@ pub fn slab_members(model: &Model, id: archisim_core::SlabId) -> Vec<Member> {
         JoistKind::Truss => deck
             .into_iter()
             .flat_map(|j| {
+                // The rims too: the edge of the floor is a truss as deep
+                // as the joists, the band of V webs of the photographs.
                 if j.role == Role::Joist {
                     floor_truss(&j, &f.track, j.section.depth)
+                } else if j.role == Role::Rim {
+                    floor_truss(&j, &f.track, j.section.depth)
+                        .into_iter()
+                        .map(|mut x| {
+                            x.role = match x.role {
+                                Role::Chord => Role::Rim,
+                                Role::Web => Role::RimWeb,
+                                r => r,
+                            };
+                            x
+                        })
+                        .collect()
                 } else {
                     vec![j]
                 }
@@ -3615,6 +3772,57 @@ pub(crate) mod tests {
         }
     }
 
+    /// Diagonals to the corners: one at each end of each stretch clear of
+    /// the door, from the top corner to the bottom track, whole; the rows
+    /// of blocking stop at them instead of crossing them.
+    #[test]
+    fn corner_diagonals_reach_the_corners_whole() {
+        let mut m = framed_house(FrameMaterial::Steel);
+        let w = m.walls().next().unwrap().id;
+        with_layout(&mut m, |l| {
+            l.bracing = Bracing::Corners;
+            l.blocking = BlockKind::Noggin;
+            l.rows = 2;
+        });
+        let all = wall_members(&m, w);
+        let diagonals: Vec<&Member> = all.iter().filter(|x| x.role == Role::Diagonal).collect();
+        assert!(
+            diagonals.len() >= 2 && diagonals.len().is_multiple_of(2),
+            "{}",
+            diagonals.len()
+        );
+        let studs: Vec<&Member> = all.iter().filter(|x| x.role == Role::Stud).collect();
+        let (lo, hi) = studs
+            .iter()
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), s| {
+                (
+                    lo.min(s.start[2].min(s.end[2])),
+                    hi.max(s.start[2].max(s.end[2])),
+                )
+            });
+        for d in &diagonals {
+            let (z0, z1) = (d.start[2].min(d.end[2]), d.start[2].max(d.end[2]));
+            assert!((z0 - lo).abs() < 0.01, "to the track: {z0} vs {lo}");
+            assert!(hi - z1 < 0.1, "from the corner: {z1} vs {hi}");
+            let run = (d.along[1] - d.along[0]).abs();
+            assert!(run > 0.3 && run < (z1 - z0) * 1.2, "about 55°: {run}");
+            // No noggin passes through it.
+            for n in all.iter().filter(|x| x.role == Role::Noggin) {
+                let z = n.start[2];
+                if z <= z0 || z >= z1 {
+                    continue;
+                }
+                let t = (z - d.start[2]) / (d.end[2] - d.start[2]);
+                let u = d.along[0] + (d.along[1] - d.along[0]) * t;
+                let (a, b) = (n.along[0].min(n.along[1]), n.along[0].max(n.along[1]));
+                assert!(
+                    !(u > a + 0.01 && u < b - 0.01),
+                    "a noggin crosses a diagonal at {u}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn openings_take_the_header_and_studs_of_the_frame() {
         let mut m = framed_house(FrameMaterial::Steel);
@@ -3832,10 +4040,14 @@ pub(crate) mod tests {
         let joists =
             |m: &Model, r: Role| slab_members(m, slab).iter().filter(|x| x.role == r).count();
         let plain = joists(&m, Role::Joist);
+        let rims = joists(&m, Role::Rim);
         set(&mut m, &|l| l.joists = JoistKind::Box);
         assert_eq!(joists(&m, Role::Joist), plain * 2);
+        // Trusses: the rims too, the band of V webs round the floor.
         set(&mut m, &|l| l.joists = JoistKind::Truss);
         assert_eq!(joists(&m, Role::Joist), 0);
+        assert_eq!(joists(&m, Role::Rim), rims * 2);
+        assert!(joists(&m, Role::RimWeb) > rims * 2);
         assert_eq!(joists(&m, Role::Chord), plain * 2);
         assert!(joists(&m, Role::Web) > plain * 6);
         for x in slab_members(&m, slab)

@@ -8,6 +8,12 @@ Cada versión empieza con una línea `## <versión>` (por ejemplo `## 0.81.0`): 
 
 
 
+## 0.150.0
+
+- **Cubiertas con patio**: las capas del forjado ya no se cierran en diagonal sobre la esquina del patio en 3D.
+- **Steel frame más real**: diagonales desde las esquinas y las jambas hasta el suelo, enteras, con los travesaños parándose en ellas (el arriostramiento por defecto); los forjados en celosía llevan también el borde en V.
+- **Dibujar el entramado cara a cara**: en las propiedades del muro, todo su entramado como líneas en su alzado para borrar, mover, copiar o dibujar piezas; al aceptar, el muro tiene ese entramado. Y cada muro puede tener su propio arriostramiento.
+
 ## 0.149.0
 
 - **Modelo analítico para el calculista**: Archivo → Exportar → «Modelo analítico de la estructura…» saca la estructura como barras, nudos y apoyos en IFC de análisis estructural (el que lee CYPE 3D), con la sección de cada perfil, para empezar el cálculo sin dibujarla otra vez.

@@ -12,9 +12,13 @@ use archisim_core::{
 /// How the walls hold against the wind and the earthquake.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SteelSystem {
+    /// Diagonals from the corners and the jambs to the bottom track (where
+    /// a pillar would stand), lattice headers and floors of V trusses,
+    /// rims included: the walls of the photographs of light steel framing.
+    #[default]
+    Corners,
     /// Diagonals between the studs from row to row of blocking, lattice
     /// headers and lattice joists (celosía).
-    #[default]
     Lattice,
     /// St Andrew's crosses of straps on both faces, box headers.
     Crosses,
@@ -23,7 +27,8 @@ pub enum SteelSystem {
 }
 
 impl SteelSystem {
-    pub const ALL: [SteelSystem; 3] = [
+    pub const ALL: [SteelSystem; 4] = [
+        SteelSystem::Corners,
         SteelSystem::Lattice,
         SteelSystem::Crosses,
         SteelSystem::Sheathed,
@@ -31,6 +36,9 @@ impl SteelSystem {
 
     pub fn name(self) -> &'static str {
         match self {
+            SteelSystem::Corners => {
+                "Diagonales a las esquinas, dinteles y forjados en celosía de V"
+            }
             SteelSystem::Lattice => "Celosía (diagonales, dinteles y viguetas en celosía)",
             SteelSystem::Crosses => "Cruces de San Andrés (flejes por las dos caras)",
             SteelSystem::Sheathed => "Arriostrado por tablero (OSB)",
@@ -58,7 +66,7 @@ pub struct SteelOptions {
 impl Default for SteelOptions {
     fn default() -> Self {
         SteelOptions {
-            system: SteelSystem::Lattice,
+            system: SteelSystem::Corners,
             walls: true,
             partitions: false,
             floors: true,
@@ -105,6 +113,15 @@ fn layout_for(system: SteelSystem, f: &mut Framing, floor: bool) {
     l.jacks = 1;
     l.kings = 1;
     match system {
+        SteelSystem::Corners => {
+            l.bracing = Bracing::Corners;
+            l.rows = 2;
+            l.blocking = BlockKind::Noggin;
+            l.header = HeaderKind::Truss;
+            l.joists = JoistKind::Truss;
+            l.truss = TrussKind::Warren;
+            f.noggins = true;
+        }
         SteelSystem::Lattice => {
             l.bracing = Bracing::Lattice;
             l.rows = 2;
@@ -314,7 +331,7 @@ mod tests {
         assert_eq!(r.framed, vec!["Fachada".to_string()]);
         assert_eq!(r.left.len(), 1);
         let f = m.type_framing(wt.0).unwrap();
-        assert_eq!(f.layout.bracing, Bracing::Lattice);
+        assert_eq!(f.layout.bracing, Bracing::Corners);
         assert_eq!(f.layout.header, HeaderKind::Truss);
         // Converted: its concrete is the joists' cavity, 25 cm deep.
         let o = SteelOptions {

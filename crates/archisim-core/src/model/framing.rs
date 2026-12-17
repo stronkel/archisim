@@ -453,14 +453,21 @@ pub enum Bracing {
     /// diagonal of the studs' section from row to row of blocking,
     /// alternating, so the wall works as a truss (version 134).
     Lattice,
+    /// Diagonals to the corners: at each end of a stretch clear of holes
+    /// (the end of the wall or panel, a jamb, a T-junction: where a
+    /// pillar would stand), one diagonal of the studs' section from the
+    /// top corner down to the bottom track about 55° inwards, whole,
+    /// with the rows of blocking stopping at it (version 138).
+    Corners,
 }
 
 impl Bracing {
-    pub const ALL: [Bracing; 4] = [
+    pub const ALL: [Bracing; 5] = [
         Bracing::None,
         Bracing::OneFace,
         Bracing::BothFaces,
         Bracing::Lattice,
+        Bracing::Corners,
     ];
 
     pub fn name(self) -> &'static str {
@@ -469,6 +476,7 @@ impl Bracing {
             Bracing::OneFace => "Cruz de San Andrés por una cara",
             Bracing::BothFaces => "Cruz de San Andrés por las dos caras",
             Bracing::Lattice => "Celosía (diagonales entre montantes)",
+            Bracing::Corners => "Diagonales a las esquinas (donde iría un pilar)",
         }
     }
 
@@ -478,6 +486,7 @@ impl Bracing {
             Bracing::OneFace => "one",
             Bracing::BothFaces => "both",
             Bracing::Lattice => "lattice",
+            Bracing::Corners => "corners",
         }
     }
 
@@ -643,6 +652,11 @@ pub struct FrameEdits {
     pub splits: Vec<f64>,
     /// Pieces put by hand on the wall, in its elevation.
     pub pieces: Vec<LoosePiece>,
+    /// Drawn by hand face to face (version 138): the frame is only its
+    /// `pieces`, nothing laid out from the type.
+    pub own: bool,
+    /// The wall's own bracing instead of its type's (version 138).
+    pub bracing: Option<Bracing>,
 }
 
 /// What a piece put by hand on a framed wall is.
@@ -707,6 +721,8 @@ impl FrameEdits {
             && self.rows.is_empty()
             && self.splits.is_empty()
             && self.pieces.is_empty()
+            && !self.own
+            && self.bracing.is_none()
     }
 
     /// The same modifiers on a wall `length` long that has been scaled by
@@ -755,6 +771,8 @@ impl FrameEdits {
                     ..*p
                 })
                 .collect(),
+            own: self.own,
+            bracing: self.bracing,
         }
     }
 }
